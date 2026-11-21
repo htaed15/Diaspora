@@ -1,0 +1,9 @@
+<div class="chips" aria-label="{{ T.city_all }}">
+  <a class="chip{% if not city %} is-active{% endif %}" href="?city=all{% if query %}&q={{ query|urlencode }}{% endif %}">{{ T.city_all }}</a>
+  {% for c in cities %}<a class="chip{% if c.active %} is-active{% endif %}" href="?city={{ c.slug }}{% if query %}&q={{ query|urlencode }}{% endif %}">{{ c.name }}</a>{% endfor %}
+</div>
+{% if countries|length > 1 %}
+<div class="chips chips--countries">
+  {% for c in countries %}<a class="chip{% if c.active %} is-active{% endif %}" href="?country={{ c.code }}&city=all">{{ c.name }}</a>{% endfor %}
+</div>
+{% endif %}

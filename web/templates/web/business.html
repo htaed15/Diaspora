@@ -1,0 +1,76 @@
+{% extends "web/base.html" %}
+{% block title %}{{ b.name }} — {{ item.category }}, {{ item.city }} | {{ brand }}{% endblock %}
+{% block description %}{{ description|truncatechars:155 }}{% endblock %}
+{% block meta %}
+  <meta property="og:title" content="{{ b.name }} — {{ item.category }}, {{ item.city }}">
+  <meta property="og:description" content="{{ description|truncatechars:200 }}">
+  {% if photos %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ photos.0 }}">{% endif %}
+{% endblock %}
+{% block content %}
+<div class="wrap">
+  <nav class="crumbs"><a href="/">{{ brand }}</a> › <a href="/c/{{ section.slug }}/">{{ section.label }}</a> › <a href="/c/{{ category_slug }}/">{{ item.category }}</a></nav>
+
+  <article class="biz{% if item.is_partner %} biz--partner{% endif %}">
+    <header class="biz__head">
+      <div class="card__badges">
+        {% if item.is_partner %}<span class="badge badge--partner">★ {{ T.badge_partner }}</span>{% endif %}
+        {% if item.is_verified %}<span class="badge badge--verified" title="{{ T.verified_hint }}">✓ {{ T.badge_verified }}</span>{% endif %}
+      </div>
+      <h1>{{ b.name }}</h1>
+      <p class="card__meta">{{ item.category }} · {{ item.city }}</p>
+      {% if b.rating_count %}<p class="rating rating--big"><span class="rating__stars">{{ item.stars }}</span> {{ item.rating_avg }} <span class="muted">· {{ reviews_count }}</span></p>{% endif %}
+    </header>
+
+    {% if photos or videos %}
+    <div class="gallery">
+      {% for src in photos %}<a href="{{ src }}" target="_blank" rel="noopener"><img src="{{ src }}" alt="{{ b.name }}" loading="lazy"></a>{% endfor %}
+      {% for src in videos %}<video src="{{ src }}" controls preload="metadata" playsinline></video>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="biz__layout">
+      <div class="biz__main">
+        {% if item.is_partner and b.partner_offer %}
+        <div class="note note--offer"><strong>🎁 {{ T.offer_title }}</strong><p>{{ b.partner_offer }}</p></div>
+        {% endif %}
+        {% if description %}<div class="biz__text">{{ description|linebreaks }}</div>{% endif %}
+        {% if b.is_verified and b.admin_review %}
+        <div class="note note--verified"><strong>✓ {{ T.admin_review_title }}</strong><p>{{ b.admin_review|linebreaksbr }}</p></div>
+        {% endif %}
+        {% if b.no_language_note %}
+        <div class="note"><strong>💬 {{ T.no_language_title }}</strong><p>{{ b.no_language_note }}</p></div>
+        {% endif %}
+
+        <section class="reviews">
+          <h2>{{ T.reviews_title }}{% if b.rating_count %} <span class="muted">({{ b.rating_count }})</span>{% endif %}</h2>
+          {% for r in reviews %}
+          <div class="review">
+            <p class="review__head"><span class="rating__stars">{{ r.stars }}</span> <strong>{{ r.author }}</strong> <span class="muted">{{ r.date|date:"d.m.Y" }}</span></p>
+            {% if r.text %}<p>{{ r.text|linebreaksbr }}</p>{% endif %}
+          </div>
+          {% empty %}
+          <p class="muted">{{ T.reviews_empty }}</p>
+          {% endfor %}
+          {% if review_url %}<a class="btn btn--ghost" href="{{ review_url }}">⭐ {{ T.btn_review }}</a>{% endif %}
+        </section>
+      </div>
+
+      <aside class="biz__side">
+        <h2>{{ T.contacts }}</h2>
+        <dl class="facts">
+          {% if b.phone %}<dt>{{ T.phone }}</dt><dd><a href="{{ phone_href }}">{{ b.phone }}</a></dd>{% endif %}
+          {% if b.address %}<dt>{{ T.address }}</dt><dd>{{ b.address }}{% if maps_url %} · <a href="{{ maps_url }}" target="_blank" rel="noopener">{{ T.route }}</a>{% endif %}</dd>{% endif %}
+          {% if b.hours %}<dt>{{ T.hours }}</dt><dd>{{ b.hours }}</dd>{% endif %}
+          {% if item.languages %}<dt>{{ T.languages }}</dt><dd>{{ item.languages }}</dd>{% endif %}
+        </dl>
+        <div class="contact-buttons">
+          {% if telegram_url %}<a class="btn" href="{{ telegram_url }}" target="_blank" rel="noopener">Telegram</a>{% endif %}
+          {% if instagram_url %}<a class="btn btn--ghost" href="{{ instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
+          {% if b.website %}<a class="btn btn--ghost" href="{{ b.website }}" target="_blank" rel="noopener nofollow">{{ T.website }}</a>{% endif %}
+          {% if open_in_bot_url %}<a class="btn btn--ghost" href="{{ open_in_bot_url }}">{{ T.btn_open_bot }}</a>{% endif %}
+        </div>
+      </aside>
+    </div>
+  </article>
+</div>
+{% endblock %}

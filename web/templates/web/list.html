@@ -1,0 +1,35 @@
+{% extends "web/base.html" %}
+{% block title %}{{ title }}{% if city_name %} · {{ city_name }}{% endif %} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <nav class="crumbs"><a href="/">{{ brand }}</a>{% if section %} › <a href="/c/{{ section.slug }}/">{{ section.label }}</a>{% endif %}</nav>
+  <h1 class="page-title">{% if emoji %}<span aria-hidden="true">{{ emoji }}</span> {% endif %}{{ title }}</h1>
+  {% include "web/_cities.html" %}
+  {% if children %}
+  <div class="chips chips--sub">
+    <a class="chip{% if section.active %} is-active{% endif %}" href="/c/{{ section.slug }}/">{{ T.all_in_section }}</a>
+    {% for c in children %}<a class="chip{% if c.active %} is-active{% endif %}" href="/c/{{ c.slug }}/">{{ c.label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  <p class="muted found">{{ found }}{% if city_name %} · {{ city_name }}{% endif %}</p>
+  {% include "web/_ad.html" %}
+
+  {% if items %}
+  <div class="grid">{% for it in items %}{% include "web/_card.html" %}{% endfor %}</div>
+  {% else %}
+  <div class="empty">
+    <p>{{ T.nothing }}</p>
+    {% if add_url %}<a class="btn" href="{{ add_url }}">{{ T.cta_btn }}</a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if page.has_other_pages %}
+  <nav class="pager">
+    {% if page.has_previous %}<a class="btn btn--ghost" href="{{ page_base }}page={{ page.previous_page_number }}">{{ T.page_prev }}</a>{% endif %}
+    <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn--ghost" href="{{ page_base }}page={{ page.next_page_number }}">{{ T.page_next }}</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

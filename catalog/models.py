@@ -1,0 +1,461 @@
+import random
+from urllib.parse import quote_plus
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Avg, Count, Q
+from django.utils import timezone
+
+from .i18n import LANGS, localized
+
+LANG_CHOICES = [("uk", "Українська"), ("ru", "Русский"), ("en", "English")]
+
+
+class TranslatedName(models.Model):
+    """Название на трёх языках. Украинское обязательно, остальные — по возможности."""
+
+    name_uk = models.CharField("Название (UA)", max_length=120)
+    name_ru = models.CharField("Название (RU)", max_length=120, blank=True)
+    name_en = models.CharField("Название (EN)", max_length=120, blank=True)
+
+    class Meta:
+        abstract = True
+
+    def get_name(self, lang="uk"):
+        return localized(self, "name", lang)
+
+    def __str__(self):
+        return self.name_ru or self.name_uk or self.name_en
+
+
+class Country(TranslatedName):
+    """Сервис общий для всех стран. Флаг «Открыта» решает, видят ли страну пользователи бота:
+    новую страну можно готовить (города, заведения, каналы) и открыть, когда она готова."""
+
+    code = models.CharField("Код страны", max_length=2, unique=True, help_text="HU, DE, PL…")
+    currency = models.CharField("Валюта", max_length=3, default="EUR")
+    is_active = models.BooleanField("Открыта", default=False, help_text="Видна пользователям бота")
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    channel_uk = models.CharField("Канал UA", max_length=100, blank=True, help_text="@username канала или числовой id")
+    channel_ru = models.CharField("Канал RU", max_length=100, blank=True)
+    channel_en = models.CharField("Канал EN", max_length=100, blank=True)
+
+    class Meta:
+        verbose_name = "Страна"
+        verbose_name_plural = "Страны"
+        ordering = ["order", "code"]
+
+    def channels(self):
+        """Новостные каналы страны: {язык: канал}, только заполненные. Бот должен быть их админом."""
+        return {lang: getattr(self, f"channel_{lang}") for lang in LANGS if getattr(self, f"channel_{lang}")}
+
+
+class City(TranslatedName):
+    country = models.ForeignKey(Country, on_delete=models.PROTECT, related_name="cities", verbose_name="Страна")
+    slug = models.SlugField("Слаг", max_length=60)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        verbose_name = "Город"
+        verbose_name_plural = "Города"
+        ordering = ["order", "name_uk"]
+        constraints = [models.UniqueConstraint(fields=["country", "slug"], name="unique_city_slug_per_country")]
+
+
+class Category(TranslatedName):
+    """Дерево из двух уровней: раздел (Еда, Красота…) → подкатегория (Парикмахеры…)."""
+
+    parent = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="children", verbose_name="Раздел"
+    )
+    slug = models.SlugField("Слаг", max_length=60, unique=True)
+    emoji = models.CharField("Эмодзи", max_length=8, blank=True)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    is_active = models.BooleanField("Активна", default=True)
+
+    class Meta:
+        verbose_name = "Категория"
+        verbose_name_plural = "Категории"
+        ordering = ["order", "name_uk"]
+
+    def label(self, lang="uk"):
+        name = self.get_name(lang)
+        return f"{self.emoji} {name}" if self.emoji else name
+
+    def __str__(self):
+        base = super().__str__()
+        return f"{self.parent} › {base}" if self.parent_id else base
+
+
+class TelegramUser(models.Model):
+    telegram_id = models.BigIntegerField("Telegram ID", unique=True)
+    username = models.CharField("Username", max_length=64, blank=True)
+    first_name = models.CharField("Имя", max_length=128, blank=True)
+    language = models.CharField("Язык", max_length=2, choices=LANG_CHOICES, blank=True, default="")
+    country = models.ForeignKey(Country, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Страна")
+    city = models.ForeignKey(City, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Город")
+    is_blocked = models.BooleanField("Заблокирован", default=False)
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+    last_seen_at = models.DateTimeField("Был в боте", auto_now=True)
+
+    class Meta:
+        verbose_name = "Пользователь бота"
+        verbose_name_plural = "Пользователи бота"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        handle = f"@{self.username}" if self.username else self.first_name or "—"
+        return f"{handle} ({self.telegram_id})"
+
+
+class Business(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "На модерации"
+        APPROVED = "approved", "Опубликовано"
+        REJECTED = "rejected", "Отклонено"
+        HIDDEN = "hidden", "Скрыто владельцем"
+
+    class TranslationStatus(models.TextChoices):
+        NONE = "none", "Не нужен"
+        PENDING = "pending", "В очереди"
+        DONE = "done", "Готово"
+        FAILED = "failed", "Не удалось"
+
+    owner = models.ForeignKey(
+        TelegramUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="businesses",
+        verbose_name="Владелец",
+    )
+    country = models.ForeignKey(Country, on_delete=models.PROTECT, verbose_name="Страна")
+    city = models.ForeignKey(City, on_delete=models.PROTECT, verbose_name="Город")
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="businesses", verbose_name="Категория")
+
+    name = models.CharField("Название", max_length=150)
+    description_uk = models.TextField("Описание (UA)", blank=True)
+    description_ru = models.TextField("Описание (RU)", blank=True)
+    description_en = models.TextField("Описание (EN)", blank=True)
+    source_language = models.CharField("Язык оригинала", max_length=2, choices=LANG_CHOICES, default="uk")
+
+    address = models.CharField("Адрес", max_length=255, blank=True)
+    phone = models.CharField("Телефон", max_length=50, blank=True)
+    telegram = models.CharField("Telegram (username)", max_length=100, blank=True)
+    instagram = models.CharField("Instagram (username)", max_length=100, blank=True)
+    website = models.URLField("Сайт", blank=True)
+    languages = models.JSONField("Языки обслуживания", default=list, blank=True, help_text='Например: ["uk", "ru", "hu"]')
+    hours = models.CharField("Часы работы", max_length=255, blank=True)
+    no_language_note = models.CharField(
+        "Как обслуживают без языка",
+        max_length=255,
+        blank=True,
+        help_text="Онлайн-запись, меню на английском, переводчик… Обязательно для партнёра, "
+        "который не говорит по-украински и по-русски.",
+    )
+
+    status = models.CharField("Статус", max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reject_reason = models.CharField("Причина отказа", max_length=255, blank=True)
+
+    # Знак «Проверено» (платная услуга): админ сам воспользовался услугой и написал честный отзыв
+    is_verified = models.BooleanField("Проверено", default=False)
+    verified_at = models.DateField("Дата проверки", null=True, blank=True)
+    admin_review = models.TextField(
+        "Отзыв админа", blank=True, help_text="Показывается в карточке рядом со знаком «Проверено»"
+    )
+    # Партнёрство (платная услуга): всегда вверху списка, выделено цветом, обязательное предложение
+    is_partner = models.BooleanField("Партнёр", default=False)
+    partner_until = models.DateField("Партнёр до", null=True, blank=True, help_text="Пусто — бессрочно")
+    partner_offer = models.CharField(
+        "Предложение партнёра",
+        max_length=255,
+        blank=True,
+        help_text="Обязательно для партнёра. Например: «−10% на первый визит для клиентов из Diaspora»",
+    )
+    priority = models.PositiveSmallIntegerField(
+        "Приоритет в выдаче", default=0, editable=False, help_text="2 — партнёр, 1 — проверено, 0 — обычное"
+    )
+    rating_avg = models.FloatField("Средняя оценка", default=0, editable=False)
+    rating_count = models.PositiveIntegerField("Отзывов", default=0, editable=False)
+    translation_status = models.CharField(
+        "Перевод", max_length=16, choices=TranslationStatus.choices, default=TranslationStatus.NONE
+    )
+    announced = models.BooleanField("Анонсировано в каналах", default=False)
+    owner_notified = models.BooleanField("Владелец уведомлён о решении", default=True)
+
+    views_count = models.PositiveIntegerField("Просмотры", default=0)
+    views_at_last_report = models.PositiveIntegerField("Просмотров на момент отчёта", default=0)
+    last_report_at = models.DateTimeField("Последний отчёт владельцу", null=True, blank=True)
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+    updated_at = models.DateTimeField("Изменено", auto_now=True)
+    approved_at = models.DateTimeField("Опубликовано", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Заведение"
+        verbose_name_plural = "Заведения"
+        ordering = ["-priority", "-rating_avg", "name"]
+        indexes = [models.Index(fields=["status", "city", "category"])]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.priority = self.compute_priority()
+        if self.is_verified and not self.verified_at:
+            self.verified_at = timezone.localdate()
+        if self.city_id and not self.country_id:
+            self.country_id = self.city.country_id
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "priority" not in update_fields:
+            kwargs["update_fields"] = [*update_fields, "priority"]
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        errors = {}
+        if self.is_partner and not self.partner_offer.strip():
+            errors["partner_offer"] = (
+                "Партнёр обязательно даёт предложение клиентам платформы, например скидку на первый визит."
+            )
+        if self.is_partner and not set(self.languages or []) & {"uk", "ru"} and not self.no_language_note.strip():
+            errors["no_language_note"] = (
+                "Здесь не говорят по-украински и по-русски: опишите, как клиент получит услугу без языка."
+            )
+        if self.is_verified and not self.admin_review.strip():
+            errors["admin_review"] = "Знак «Проверено» даётся вместе с вашим отзывом."
+        if errors:
+            raise ValidationError(errors)
+
+    # --- выдача и рейтинг ---
+
+    def partner_active(self, today=None):
+        if not self.is_partner:
+            return False
+        return self.partner_until is None or self.partner_until >= (today or timezone.localdate())
+
+    def compute_priority(self):
+        if self.partner_active():
+            return 2
+        return 1 if self.is_verified else 0
+
+    def recalc_rating(self):
+        stats = self.reviews.filter(is_visible=True).aggregate(avg=Avg("rating"), count=Count("id"))
+        self.rating_avg = round(stats["avg"] or 0, 2)
+        self.rating_count = stats["count"] or 0
+        # update(), а не save(): пересчёт рейтинга не должен менять «Изменено» и статус
+        Business.objects.filter(pk=self.pk).update(rating_avg=self.rating_avg, rating_count=self.rating_count)
+
+    # --- описание на трёх языках ---
+
+    def get_description(self, lang):
+        return localized(self, "description", lang)
+
+    def set_description(self, text, lang):
+        """Новое описание от владельца: старые переводы больше не актуальны."""
+        for code in LANGS:
+            setattr(self, f"description_{code}", "")
+        setattr(self, f"description_{lang}", text)
+        self.source_language = lang
+        self.translation_status = self.TranslationStatus.NONE
+
+    def source_description(self):
+        return getattr(self, f"description_{self.source_language}", "") or self.get_description(self.source_language)
+
+    def missing_languages(self):
+        return [code for code in LANGS if not getattr(self, f"description_{code}", "")]
+
+    # --- модерация ---
+
+    def approve(self):
+        self.status = self.Status.APPROVED
+        self.reject_reason = ""
+        if not self.approved_at:
+            self.approved_at = timezone.now()
+        self.owner_notified = self.owner_id is None
+        if self.missing_languages() and self.source_description():
+            self.translation_status = self.TranslationStatus.PENDING
+        else:
+            self.translation_status = self.TranslationStatus.DONE
+
+    def reject(self, reason=""):
+        self.status = self.Status.REJECTED
+        self.reject_reason = reason
+        self.owner_notified = self.owner_id is None
+
+    # --- ссылки для карточки ---
+
+    def maps_url(self):
+        if not self.address:
+            return ""
+        city_name = self.city.name_en or self.city.name_uk if self.city_id else ""
+        query = f"{self.address}, {city_name}" if city_name else self.address
+        return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
+
+
+class BusinessPhoto(models.Model):
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="photos", verbose_name="Заведение")
+    file_id = models.CharField("Telegram file_id", max_length=255)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    created_at = models.DateTimeField("Добавлено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Фото"
+        verbose_name_plural = "Фото"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return f"Фото #{self.pk} — {self.business}"
+
+
+class BusinessVideo(models.Model):
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="videos", verbose_name="Заведение")
+    file_id = models.CharField("Telegram file_id", max_length=255)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    created_at = models.DateTimeField("Добавлено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Видео"
+        verbose_name_plural = "Видео"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return f"Видео #{self.pk} — {self.business}"
+
+
+class Review(models.Model):
+    """Отзыв пользователя бота: одна оценка от человека на заведение (повторная заменяет прежнюю)."""
+
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="reviews", verbose_name="Заведение")
+    author = models.ForeignKey(TelegramUser, on_delete=models.CASCADE, related_name="reviews", verbose_name="Автор")
+    rating = models.PositiveSmallIntegerField("Оценка", validators=[MinValueValidator(1), MaxValueValidator(5)])
+    text = models.TextField("Текст", blank=True)
+    language = models.CharField("Язык", max_length=2, choices=LANG_CHOICES, default="uk")
+    is_visible = models.BooleanField("Показывать", default=True, help_text="Снимите, чтобы скрыть спам или оскорбления")
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+    updated_at = models.DateTimeField("Изменён", auto_now=True)
+
+    class Meta:
+        verbose_name = "Отзыв"
+        verbose_name_plural = "Отзывы"
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["business", "author"], name="one_review_per_author")]
+
+    def __str__(self):
+        return f"{self.business} — {self.rating}★"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self.business.recalc_rating()
+
+    def delete(self, *args, **kwargs):
+        business = self.business
+        result = super().delete(*args, **kwargs)
+        business.recalc_rating()
+        return result
+
+    def author_name(self):
+        return (self.author.first_name or "").split(" ")[0][:30] or "—"
+
+
+class Ad(models.Model):
+    """Реклама: строка с кнопкой в списках бота и баннер на сайте."""
+
+    class Placement(models.TextChoices):
+        ALL = "all", "Бот и сайт"
+        BOT = "bot", "Только бот"
+        SITE = "site", "Только сайт"
+
+    title = models.CharField("Заголовок", max_length=80)
+    text = models.CharField("Текст", max_length=300, blank=True)
+    url = models.URLField("Ссылка", blank=True)
+    image = models.FileField("Картинка для сайта", upload_to="ads/", blank=True, help_text="JPG/PNG, лучше 1200×300")
+    country = models.ForeignKey(
+        Country, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Страна", help_text="Пусто — везде"
+    )
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Раздел",
+        help_text="Пусто — во всех разделах. Раздел включает его подкатегории.",
+    )
+    placement = models.CharField("Где показывать", max_length=8, choices=Placement.choices, default=Placement.ALL)
+    is_active = models.BooleanField("Включена", default=True)
+    starts_on = models.DateField("С", null=True, blank=True)
+    ends_on = models.DateField("По", null=True, blank=True)
+    shows = models.PositiveIntegerField("Показы", default=0, editable=False)
+    clicks = models.PositiveIntegerField("Переходы", default=0, editable=False)
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Реклама"
+        verbose_name_plural = "Реклама"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @classmethod
+    def pick(cls, placement, country_id=None, category_id=None):
+        """Случайное подходящее объявление (или None) с учётом страны, раздела и дат; считает показ."""
+        today = timezone.localdate()
+        qs = cls.objects.filter(is_active=True, placement__in=[cls.Placement.ALL, placement])
+        qs = qs.filter(Q(starts_on__isnull=True) | Q(starts_on__lte=today))
+        qs = qs.filter(Q(ends_on__isnull=True) | Q(ends_on__gte=today))
+        qs = qs.filter(Q(country__isnull=True) | Q(country_id=country_id))
+        if category_id:
+            parent_id = Category.objects.filter(id=category_id).values_list("parent_id", flat=True).first()
+            ids = [category_id] + ([parent_id] if parent_id else [])
+            qs = qs.filter(Q(category__isnull=True) | Q(category_id__in=ids))
+        else:
+            qs = qs.filter(category__isnull=True)
+        ads = list(qs[:20])
+        if not ads:
+            return None
+        ad = random.choice(ads)
+        cls.objects.filter(pk=ad.pk).update(shows=models.F("shows") + 1)
+        return ad
+
+
+class ChannelPost(models.Model):
+    """Очередь постов в новостные каналы. Отправляет воркер (runworker)."""
+
+    class Kind(models.TextChoices):
+        NEW_BUSINESS = "new_business", "Новое заведение"
+        DIGEST = "digest", "Дайджест недели"
+        MANUAL = "manual", "Ручной пост"
+
+    class PostStatus(models.TextChoices):
+        PENDING = "pending", "В очереди"
+        SENT = "sent", "Отправлен"
+        FAILED = "failed", "Ошибка"
+
+    business = models.ForeignKey(
+        Business, on_delete=models.CASCADE, null=True, blank=True, related_name="posts", verbose_name="Заведение"
+    )
+    kind = models.CharField("Тип", max_length=16, choices=Kind.choices, default=Kind.MANUAL)
+    country = models.ForeignKey(
+        Country, on_delete=models.CASCADE, null=True, blank=True, related_name="posts", verbose_name="Страна"
+    )
+    language = models.CharField("Язык", max_length=2, choices=LANG_CHOICES)
+    channel = models.CharField(
+        "Канал", max_length=100, blank=True, help_text="Пусто = канал этого языка из настроек страны"
+    )
+    text = models.TextField("Текст (HTML Telegram)")
+    photo_file_id = models.CharField("Фото (file_id)", max_length=255, blank=True)
+    status = models.CharField("Статус", max_length=16, choices=PostStatus.choices, default=PostStatus.PENDING)
+    attempts = models.PositiveSmallIntegerField("Попытки", default=0)
+    error = models.TextField("Ошибка", blank=True)
+    message_id = models.BigIntegerField("ID сообщения", null=True, blank=True)
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+    sent_at = models.DateTimeField("Отправлен", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Пост в канал"
+        verbose_name_plural = "Посты в каналы"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} [{self.language}] #{self.pk}"

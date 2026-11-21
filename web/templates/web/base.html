@@ -1,0 +1,42 @@
+{% load static %}<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ brand }} — {{ T.hero_title }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ T.hero_sub }}{% endblock %}">
+  {% block meta %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'web/site.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar__row">
+      <a class="logo" href="/"><span class="logo__mark" aria-hidden="true">◎</span>{{ brand }}</a>
+      {% block header_search %}
+      <form class="topbar__search" action="/search/" method="get" role="search">
+        <input type="search" name="q" value="{{ query|default:'' }}" placeholder="{{ T.search_placeholder }}" aria-label="{{ T.btn_search }}">
+      </form>
+      {% endblock %}
+      <nav class="topbar__nav">
+        <div class="langs">
+          {% for l in lang_links %}<a href="{{ l.url }}" class="{% if l.active %}is-active{% endif %}" hreflang="{{ l.code }}">{{ l.code|upper }}</a>{% endfor %}
+        </div>
+        {% if add_url %}<a class="btn btn--small" href="{{ add_url }}">{{ T.nav_add }}</a>{% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main>{% block content %}{% endblock %}</main>
+
+  <footer class="footer">
+    <div class="wrap footer__row">
+      <p>{{ T.footer_text }}</p>
+      <p class="footer__links">
+        {% if bot_url %}<a href="{{ bot_url }}">Telegram</a>{% endif %}
+        {% if support_contact %}<span>{{ T.footer_ads }}: {{ support_contact }}</span>{% endif %}
+        {% if privacy_url %}<a href="{{ privacy_url }}">{{ T.footer_privacy }}</a>{% endif %}
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,57 @@
+{% extends "web/base.html" %}
+{% block header_search %}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="wrap">
+    <p class="hero__country">{{ country_name }}{% if city_name %} · {{ city_name }}{% endif %}</p>
+    <h1>{{ T.hero_title }}</h1>
+    <p class="hero__sub">{{ T.hero_sub }}</p>
+    <form class="search" action="/search/" method="get" role="search">
+      <input type="search" name="q" placeholder="{{ T.search_placeholder }}" aria-label="{{ T.btn_search }}" required minlength="2">
+      <button class="btn" type="submit">{{ T.btn_search }}</button>
+    </form>
+    {% include "web/_cities.html" %}
+  </div>
+</section>
+
+<div class="wrap">
+  {% include "web/_ad.html" %}
+
+  <section class="block">
+    <h2>{{ T.sections_title }}</h2>
+    <div class="sections">
+      {% for s in sections %}
+      <a class="section" href="/c/{{ s.slug }}/">
+        <span class="section__emoji" aria-hidden="true">{{ s.emoji }}</span>
+        <span class="section__label">{{ s.label }}</span>
+        <span class="section__count">{{ s.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if partners %}
+  <section class="block">
+    <h2>{{ T.partners_title }}</h2>
+    <div class="grid">{% for it in partners %}{% include "web/_card.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
+
+  {% if newest %}
+  <section class="block">
+    <h2>{{ T.new_title }}</h2>
+    <div class="grid">{% for it in newest %}{% include "web/_card.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
+
+  {% if add_url %}
+  <section class="cta">
+    <div>
+      <h2>{{ T.cta_title }}</h2>
+      <p>{{ T.cta_text }}</p>
+    </div>
+    <a class="btn btn--light" href="{{ add_url }}">{{ T.cta_btn }}</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

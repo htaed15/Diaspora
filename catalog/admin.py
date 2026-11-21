@@ -1,0 +1,273 @@
+from django.contrib import admin, messages
+
+from .i18n import LANGS
+from .models import (
+    Ad,
+    Business,
+    BusinessPhoto,
+    BusinessVideo,
+    Category,
+    ChannelPost,
+    City,
+    Country,
+    Review,
+    TelegramUser,
+)
+
+
+@admin.register(Country)
+class CountryAdmin(admin.ModelAdmin):
+    list_display = ("code", "name_uk", "name_ru", "name_en", "is_active", "channels_list", "order")
+    list_editable = ("is_active", "order")
+    search_fields = ("code", "name_uk", "name_ru", "name_en")
+    fieldsets = (
+        (None, {"fields": ("code", "name_uk", "name_ru", "name_en", "currency", "order")}),
+        (
+            "Запуск",
+            {
+                "fields": ("is_active",),
+                "description": "Пока флаг снят, страну можно готовить: города, заведения, каналы. "
+                "Пользователи бота увидят её после включения.",
+            },
+        ),
+        (
+            "Новостные каналы",
+            {
+                "fields": ("channel_uk", "channel_ru", "channel_en"),
+                "description": "Бот должен быть админом каналов с правом публикации. Пустой язык — без постов.",
+            },
+        ),
+    )
+
+    @admin.display(description="Каналы")
+    def channels_list(self, obj):
+        return ", ".join(obj.channels().values()) or "—"
+
+
+@admin.register(City)
+class CityAdmin(admin.ModelAdmin):
+    list_display = ("name_uk", "name_ru", "name_en", "country", "order", "is_active")
+    list_filter = ("country", "is_active")
+    list_editable = ("order", "is_active")
+    search_fields = ("name_uk", "name_ru", "name_en", "slug")
+
+
+class SubcategoryInline(admin.TabularInline):
+    model = Category
+    fk_name = "parent"
+    extra = 0
+    fields = ("name_uk", "name_ru", "name_en", "slug", "order", "is_active")
+
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "emoji", "slug", "order", "is_active")
+    list_filter = ("is_active", ("parent", admin.RelatedOnlyFieldListFilter))
+    search_fields = ("name_uk", "name_ru", "name_en", "slug")
+    list_editable = ("order", "is_active")
+    inlines = [SubcategoryInline]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("parent")
+
+
+@admin.register(TelegramUser)
+class TelegramUserAdmin(admin.ModelAdmin):
+    list_display = (
+        "telegram_id", "username", "first_name", "language", "country", "city", "is_blocked", "created_at", "last_seen_at"
+    )
+    list_filter = ("language", "is_blocked", "country", "city")
+    search_fields = ("username", "first_name")
+    list_editable = ("is_blocked",)
+    readonly_fields = ("telegram_id", "created_at", "last_seen_at")
+
+
+class BusinessPhotoInline(admin.TabularInline):
+    model = BusinessPhoto
+    extra = 0
+    fields = ("file_id", "order")
+
+
+class BusinessVideoInline(admin.TabularInline):
+    model = BusinessVideo
+    extra = 0
+    fields = ("file_id", "order")
+
+
+class ReviewInline(admin.TabularInline):
+    model = Review
+    extra = 0
+    fields = ("rating", "text", "author", "is_visible", "created_at")
+    readonly_fields = ("rating", "text", "author", "created_at")
+    can_delete = True
+    show_change_link = True
+
+    def has_add_permission(self, request, obj=None):
+        return False  # отзывы пишут пользователи в боте
+
+
+@admin.register(Business)
+class BusinessAdmin(admin.ModelAdmin):
+    list_display = (
+        "name", "category", "city", "status", "is_partner", "is_verified", "rating_avg", "rating_count",
+        "views_count", "created_at",
+    )
+    list_filter = (
+        "status", "is_partner", "is_verified", "translation_status", "city",
+        ("category__parent", admin.RelatedOnlyFieldListFilter),
+    )
+    search_fields = ("name", "description_uk", "description_ru", "description_en", "phone", "address", "telegram")
+    list_select_related = ("category", "category__parent", "city")
+    autocomplete_fields = ("owner",)
+    readonly_fields = (
+        "created_at", "updated_at", "approved_at", "views_count", "announced", "owner_notified", "last_report_at",
+        "priority", "rating_avg", "rating_count",
+    )
+    inlines = [BusinessPhotoInline, BusinessVideoInline, ReviewInline]
+    actions = ["approve_selected", "reject_selected", "retranslate_selected", "hide_selected"]
+    fieldsets = (
+        ("Основное", {"fields": ("name", "category", "country", "city", "owner", "status", "reject_reason")}),
+        (
+            "Партнёрство и знак «Проверено»",
+            {
+                "fields": (
+                    "is_partner", "partner_until", "partner_offer", "is_verified", "verified_at", "admin_review",
+                    "no_language_note", "priority", "rating_avg", "rating_count",
+                ),
+                "description": "Партнёр — всегда вверху списка и выделен цветом; обязательно предложение для "
+                "клиентов платформы. «Проверено» — вы сами воспользовались услугой; нужен ваш отзыв.",
+            },
+        ),
+        (
+            "Описание",
+            {"fields": ("source_language", "description_uk", "description_ru", "description_en", "translation_status")},
+        ),
+        ("Контакты", {"fields": ("address", "phone", "telegram", "instagram", "website", "languages", "hours")}),
+        (
+            "Служебное",
+            {
+                "fields": (
+                    "announced", "owner_notified", "views_count", "last_report_at",
+                    "created_at", "updated_at", "approved_at",
+                )
+            },
+        ),
+    )
+
+    def save_model(self, request, obj, form, change):
+        # Статус, выставленный вручную в форме, проходит через ту же логику, что и кнопки в боте.
+        if "status" in form.changed_data:
+            if obj.status == Business.Status.APPROVED:
+                obj.approve()
+            elif obj.status == Business.Status.REJECTED:
+                obj.reject(obj.reject_reason)
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description="Одобрить и опубликовать")
+    def approve_selected(self, request, queryset):
+        count = 0
+        for business in queryset:
+            business.approve()
+            business.save()
+            count += 1
+        self.message_user(request, f"Одобрено: {count}", messages.SUCCESS)
+
+    @admin.action(description="Отклонить")
+    def reject_selected(self, request, queryset):
+        count = 0
+        for business in queryset:
+            business.reject(business.reject_reason)
+            business.save()
+            count += 1
+        self.message_user(request, f"Отклонено: {count}. Причину можно указать в карточке.", messages.WARNING)
+
+    @admin.action(description="Перевести описание заново")
+    def retranslate_selected(self, request, queryset):
+        count = 0
+        for business in queryset:
+            source = business.source_description()
+            if not source:
+                continue
+            for code in LANGS:
+                if code != business.source_language:
+                    setattr(business, f"description_{code}", "")
+            business.translation_status = Business.TranslationStatus.PENDING
+            business.save()
+            count += 1
+        self.message_user(request, f"Поставлено в очередь на перевод: {count}", messages.SUCCESS)
+
+    @admin.action(description="Скрыть из каталога")
+    def hide_selected(self, request, queryset):
+        updated = queryset.update(status=Business.Status.HIDDEN)
+        self.message_user(request, f"Скрыто: {updated}", messages.SUCCESS)
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    list_display = ("business", "rating", "short_text", "author", "is_visible", "created_at")
+    list_filter = ("is_visible", "rating", "language")
+    list_editable = ("is_visible",)
+    search_fields = ("text", "business__name", "author__username", "author__first_name")
+    autocomplete_fields = ("business", "author")
+    list_select_related = ("business", "author")
+    actions = ["hide_selected", "show_selected"]
+
+    @admin.display(description="Текст")
+    def short_text(self, obj):
+        return (obj.text[:80] + "…") if len(obj.text) > 80 else obj.text
+
+    def _set_visible(self, request, queryset, visible):
+        count = 0
+        for review in queryset:  # по одному, чтобы пересчитался рейтинг заведения
+            review.is_visible = visible
+            review.save()
+            count += 1
+        self.message_user(request, f"Изменено: {count}", messages.SUCCESS)
+
+    @admin.action(description="Скрыть отзывы")
+    def hide_selected(self, request, queryset):
+        self._set_visible(request, queryset, False)
+
+    @admin.action(description="Показать отзывы")
+    def show_selected(self, request, queryset):
+        self._set_visible(request, queryset, True)
+
+    def delete_queryset(self, request, queryset):
+        for review in queryset:  # массовое удаление тоже пересчитывает рейтинг
+            review.delete()
+
+
+@admin.register(Ad)
+class AdAdmin(admin.ModelAdmin):
+    list_display = ("title", "placement", "country", "category", "is_active", "starts_on", "ends_on", "shows", "clicks")
+    list_filter = ("is_active", "placement", "country")
+    list_editable = ("is_active",)
+    search_fields = ("title", "text", "url")
+    readonly_fields = ("shows", "clicks", "created_at")
+
+
+@admin.register(ChannelPost)
+class ChannelPostAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "kind", "country", "language", "channel", "status", "attempts", "created_at", "sent_at")
+    list_filter = ("kind", "country", "language", "status")
+    search_fields = ("text",)
+    readonly_fields = ("status", "attempts", "error", "message_id", "created_at", "sent_at")
+    fields = ("kind", "country", "language", "channel", "text", "photo_file_id", "business") + readonly_fields
+    autocomplete_fields = ("business",)
+    actions = ["resend_selected"]
+
+    def save_model(self, request, obj, form, change):
+        if not obj.channel and obj.country_id:
+            obj.channel = obj.country.channels().get(obj.language, "")
+        if not obj.channel:
+            self.message_user(
+                request,
+                "Канал не задан: выбери страну, у которой заполнен канал этого языка, или впиши канал вручную.",
+                messages.WARNING,
+            )
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description="Отправить ещё раз")
+    def resend_selected(self, request, queryset):
+        updated = queryset.update(status=ChannelPost.PostStatus.PENDING, attempts=0, error="")
+        self.message_user(request, f"Снова в очереди: {updated}", messages.SUCCESS)

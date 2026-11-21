@@ -1,0 +1,8 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.not_found }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap empty">
+  <h1>{{ T.not_found }}</h1>
+  <a class="btn" href="/">{{ T.back_home }}</a>
+</div>
+{% endblock %}

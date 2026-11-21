@@ -1,0 +1,15 @@
+# HTTPS для сайта. Домен берётся из SITE_DOMAIN в .env; сертификат Caddy получает сам.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# фото из Telegram (кэш) и картинки рекламы
+	handle_path /media/* {
+		root * /srv/media
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:8000
+	}
+}
