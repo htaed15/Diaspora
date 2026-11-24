@@ -106,7 +106,8 @@ async def on_value(message: Message, user: db.UserCtx, state: FSMContext, bot: B
         await message.answer(t(user.lang, "business_unavailable"), reply_markup=kb.main_menu(user.lang))
         return
     await message.answer(t(user.lang, "edited"), reply_markup=kb.main_menu(user.lang))
-    await notify_admins(bot, business_id, edited=True)
+    if not await notify_admins(bot, business_id, edited=True):
+        await db.retry_admin_notification(business_id)
 
 
 @router.message(EditForm.value)

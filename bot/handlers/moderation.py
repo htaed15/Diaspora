@@ -24,6 +24,13 @@ async def on_moderate(callback: CallbackQuery, callback_data: kb.ModCb, user: db
     if name is None:
         await callback.answer(t(lang, "business_unavailable"), show_alert=True)
         return
+    if not name:
+        await callback.answer(t(lang, "mod_already"), show_alert=True)
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except TelegramBadRequest:
+            pass
+        return
     await callback.answer()
     try:
         await callback.message.edit_reply_markup(reply_markup=None)

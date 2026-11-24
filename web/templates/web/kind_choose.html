@@ -1,0 +1,17 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.kind_choose_title }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+  <nav class="crumbs"><a href="/my/">{{ T.cabinet_title }}</a></nav>
+  <h1 class="page-title">{{ T.kind_choose_title }}</h1>
+  <p class="muted">{{ T.kind_choose_note }}</p>
+  <div class="kind-list">
+    {% for k in kinds %}
+    <a class="kind-item" href="/my/new/?kind={{ k.code }}">
+      <strong>{{ k.title }}</strong>
+      <span>{{ k.hint }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

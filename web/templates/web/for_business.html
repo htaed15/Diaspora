@@ -1,0 +1,38 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.nav_for_business }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow prose">
+{% if lang == "uk" %}
+  <h1>{{ brand }} для бізнесу</h1>
+  <p class="lead">Клієнти, які шукають сервіс рідною мовою, — у вашому місті.</p>
+  <div class="offer-grid">
+    <section class="offer"><h2>Безкоштовна картка</h2><p>Опис, до 5 фото й 2 відео, контакти, адреса на карті, відгуки клієнтів. Так само безкоштовно — вакансії, події та оголошення про житло. Додати можна на сайті за кілька хвилин, перевірка зазвичай займає кілька годин.</p></section>
+    <section class="offer offer--verified"><h2>Знак «Перевірено»</h2><p>Ми самі користуємося вашою послугою й пишемо чесний відгук, який видно в картці. Картка отримує зелений знак і стоїть вище звичайних. Відгук справді чесний — замовних похвал не пишемо.</p></section>
+    <section class="offer offer--partner"><h2>Партнерство</h2><p>Завжди вгорі свого розділу, виділення кольором і на карті. Умова — спеціальна пропозиція для клієнтів {{ brand }}, наприклад знижка на перший візит. Підходить будь-якому бізнесу, якщо клієнт може отримати послугу без знання мови: онлайн-запис, англійська, перекладач.</p></section>
+    <section class="offer"><h2>Реклама</h2><p>Банер на сайті — для потрібної країни й розділу. Видно покази й переходи.</p></section>
+  </div>
+  <p>Ціни — за запитом.{% if contact %} Напишіть нам: <strong>{{ contact }}</strong>{% endif %}</p>
+{% elif lang == "en" %}
+  <h1>{{ brand }} for business</h1>
+  <p class="lead">Customers looking for services in their own language — in your city.</p>
+  <div class="offer-grid">
+    <section class="offer"><h2>Free listing</h2><p>Description, up to 5 photos and 2 videos, contacts, map location and customer reviews. Jobs, events and housing listings are free too. Add it on the website in a few minutes; review usually takes a few hours.</p></section>
+    <section class="offer offer--verified"><h2>Verified badge</h2><p>We use your service ourselves and write an honest review shown on your listing. You get a green badge and rank above regular listings. The review is genuinely honest — we don't write paid praise.</p></section>
+    <section class="offer offer--partner"><h2>Partnership</h2><p>Always at the top of your category, highlighted in colour and on the map. The condition is a special offer for {{ brand }} customers, such as a first-visit discount. Any business can join if customers can be served without the local language: online booking, English, an interpreter.</p></section>
+    <section class="offer"><h2>Advertising</h2><p>A banner on the website — targeted by country and category, with impressions and clicks.</p></section>
+  </div>
+  <p>Prices on request.{% if contact %} Contact us: <strong>{{ contact }}</strong>{% endif %}</p>
+{% else %}
+  <h1>{{ brand }} для бизнеса</h1>
+  <p class="lead">Клиенты, которые ищут сервис на своём языке, — в вашем городе.</p>
+  <div class="offer-grid">
+    <section class="offer"><h2>Бесплатная карточка</h2><p>Описание, до 5 фото и 2 видео, контакты, адрес на карте, отзывы клиентов. Так же бесплатно — вакансии, события и объявления о жилье. Добавить можно на сайте за несколько минут, проверка обычно занимает несколько часов.</p></section>
+    <section class="offer offer--verified"><h2>Знак «Проверено»</h2><p>Мы сами пользуемся вашей услугой и пишем честный отзыв, который виден в карточке. Карточка получает зелёный знак и стоит выше обычных. Отзыв действительно честный — заказных похвал не пишем.</p></section>
+    <section class="offer offer--partner"><h2>Партнёрство</h2><p>Всегда вверху своего раздела, выделение цветом и на карте. Условие — специальное предложение для клиентов {{ brand }}, например скидка на первый визит. Подходит любому бизнесу, если клиент может получить услугу без знания языка: онлайн-запись, английский, переводчик.</p></section>
+    <section class="offer"><h2>Реклама</h2><p>Баннер на сайте — для нужной страны и раздела. Видно показы и переходы.</p></section>
+  </div>
+  <p>Цены — по запросу.{% if contact %} Напишите нам: <strong>{{ contact }}</strong>{% endif %}</p>
+{% endif %}
+  <p><a class="btn btn--big" href="{{ add_url }}">+ {{ T.cabinet_add }}</a></p>
+</div>
+{% endblock %}

@@ -72,6 +72,11 @@ class ValidatorsTest(unittest.TestCase):
         self.assertIsNone(normalize_phone("позвоните мне"))
         self.assertIsNone(normalize_phone("123"))
 
+    def test_too_long_for_database(self):
+        self.assertIsNone(normalize_website("https://example.com/" + "a" * 200))
+        self.assertEqual(normalize_website("example.com/menu"), "https://example.com/menu")
+        self.assertIsNone(normalize_phone("+36 30 123 4567" + " " * 2 + "(.)" * 20))
+
     def test_telegram(self):
         self.assertEqual(normalize_telegram("@my_salon"), "my_salon")
         self.assertEqual(normalize_telegram("https://t.me/my_salon"), "my_salon")
@@ -146,11 +151,11 @@ class BadgesTest(unittest.TestCase):
     def test_partner_verified_rating(self):
         text = build_card_text(
             lang="ru", name="Кафе", category="Кафе", city="Будапешт", description="Описание кафе",
-            brand="Diaspora", is_partner=True, partner_offer="−10% <на первый>", is_verified=True,
+            brand="Diasporain", is_partner=True, partner_offer="−10% <на первый>", is_verified=True,
             admin_review="Проверили лично", rating_avg=4.5, rating_count=12, no_language_note="Меню на английском",
         )
-        self.assertIn("⭐ Партнёр Diaspora", text)
-        self.assertIn("✅ Проверено Diaspora", text)
+        self.assertIn("⭐ Партнёр Diasporain", text)
+        self.assertIn("✅ Проверено Diasporain", text)
         self.assertIn("отзывов: 12", text)
         self.assertIn("&lt;на первый&gt;", text)
         self.assertIn("Проверили лично", text)

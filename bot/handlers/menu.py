@@ -13,7 +13,7 @@ from .. import keyboards as kb
 from ..texts import LANG_PROMPT, t, variants
 from ..utils import escape
 from . import add_business, my_business, reviews, search
-from .common import ask_city, ask_country, privacy_text, safe_edit, show_menu
+from .common import ask_city, ask_country, privacy_text, remove_markup, safe_edit, show_menu
 
 router = Router(name="menu")
 
@@ -48,9 +48,22 @@ async def run_payload(message: Message, user: db.UserCtx, state: FSMContext, bot
     return True
 
 
+async def confirm_site_login(message: Message, user: db.UserCtx, token: str):
+    result = await db.confirm_login(token, user.id)
+    await message.answer(t(user.lang, "login_ok" if result == "ok" else "login_expired"))
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, bot: Bot, command: CommandObject):
     await state.clear()
+    args = (command.args or "").strip()
+    if args.startswith("login_"):  # вход на сайт — язык и город для этого не нужны
+        # Не подтверждаем сразу: ссылку мог прислать посторонний, чтобы войти на сайт от чужого имени.
+        token = args.removeprefix("login_")[:48]
+        await message.answer(
+            t(user.lang, "login_confirm", name=escape(settings.PROJECT_NAME)), reply_markup=kb.login_confirm(token, user.lang)
+        )
+        return
     if not user.lang_chosen:
         # Сначала язык; действие из ссылки выполним сразу после выбора
         if command.args:
@@ -64,6 +77,17 @@ async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, bot: 
         await ask_city(message, user)
         return
     await show_menu(message, user)
+
+
+@router.callback_query(F.data.startswith("login:"))
+async def on_login_confirm(callback: CallbackQuery, user: db.UserCtx):
+    await callback.answer()
+    await remove_markup(callback.message)
+    token = callback.data.removeprefix("login:")
+    if token == "no":
+        await callback.message.answer(t(user.lang, "login_cancelled"))
+        return
+    await confirm_site_login(callback.message, user, token)
 
 
 @router.message(Command("cancel"))

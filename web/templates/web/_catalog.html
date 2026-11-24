@@ -1,0 +1,54 @@
+{# Каталог: надразделы → разделы → подкатегории. На компьютере надразделы слева, справа разделы того, #}
+{# на который навели; на телефоне всё раскрывается под надразделом. #}
+{# map_mode — фильтр карты (ссылки /map/?g=… и ?c=…), иначе ссылки на страницы каталога. #}
+{# cur — текущий раздел или подкатегория, cur_group — его надраздел, group_page — открыт сам надраздел, cur_label — подпись кнопки на карте. #}
+{% with groups=catalog_menu.groups %}
+<details class="cat{% if map_mode %} cat--inline{% endif %}" data-cat>
+  <summary class="cat__button">
+    {% if map_mode %}
+    <span>{% if cur_label %}{{ cur_label }}{% else %}{{ T.map_all_sections }}{% endif %}</span>
+    <span class="cat__caret" aria-hidden="true">▾</span>
+    {% else %}
+    <span class="cat__icon" aria-hidden="true"></span>
+    <span>{{ T.catalog }}</span>
+    {% endif %}
+  </summary>
+  <div class="cat__panel">
+    <ul class="cat__groups">
+      {% if map_mode %}
+      <li class="cat__group{% if not cur and not cur_group %} is-current{% endif %}"><a class="cat__group-link" href="/map/">{{ T.map_all_sections }}</a></li>
+      {% endif %}
+      {% for g in groups %}
+      <li class="cat__group{% if g.slug and g.slug == cur_group %} is-current is-open{% endif %}" data-cat-item data-has-subs>
+        <a class="cat__group-link" data-cat-link href="{% if not g.slug %}#{% elif map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{% endif %}">
+          <span>{{ g.label }}</span>{% if not map_mode %}<span class="cat__count">{{ g.count }}</span>{% endif %}
+        </a>
+        <div class="cat__subs">
+          {% if g.slug %}
+          <a class="cat__all{% if group_page and g.slug == cur_group %} is-current{% endif %}" href="{% if map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{% endif %}">
+            <span>{{ T.all_in_section }}: {{ g.label }}</span>{% if not map_mode %}<span class="cat__count">{{ g.count }}</span>{% endif %}
+          </a>
+          {% endif %}
+          <div class="cat__columns">
+            {% for s in g.sections %}
+            <div class="cat__block">
+              <a class="cat__section{% if cur == s.slug %} is-current{% endif %}" href="{% if map_mode %}/map/?c={{ s.slug }}{% else %}/c/{{ s.slug }}/{% endif %}">
+                <span>{{ s.label }}</span>{% if not map_mode %}<span class="cat__count">{{ s.count }}</span>{% endif %}
+              </a>
+              {% if s.subs %}
+              <ul>
+                {% for c in s.subs %}
+                <li><a class="{% if cur == c.slug %}is-current{% endif %}" href="{% if map_mode %}/map/?c={{ c.slug }}{% else %}/c/{{ c.slug }}/{% endif %}"><span>{{ c.label }}</span>{% if not map_mode %}<span class="cat__count">{{ c.count }}</span>{% endif %}</a></li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</details>
+{% endwith %}

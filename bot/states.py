@@ -5,6 +5,7 @@ class AddForm(StatesGroup):
     name = State()
     category = State()
     city = State()
+    city_name = State()  # название, если выбран «Другой город»
     address = State()
     phone = State()
     links = State()

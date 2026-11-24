@@ -1,0 +1,33 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.login_title }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+  <div class="panel center">
+    <h1>{{ T.login_title }}</h1>
+    {% if unavailable %}
+      <p class="muted">{{ T.login_unavailable }}</p>
+    {% else %}
+      <p>{{ T.login_text }}</p>
+      <a class="btn btn--big" href="{{ bot_url }}" target="_blank" rel="noopener">{{ T.login_button }}</a>
+      <p class="muted" id="login-status">{{ T.login_waiting }}</p>
+      <script>
+        (function () {
+          var status = document.getElementById("login-status");
+          var expired = "{{ T.login_expired|escapejs }}";
+          function check() {
+            fetch("/login/check/", {credentials: "same-origin", cache: "no-store"})
+              .then(function (r) { return r.json(); })
+              .then(function (data) {
+                if (data.status === "ok") { window.location.href = data.next || "/"; return; }
+                if (data.status === "expired") { status.textContent = expired; return; }
+                setTimeout(check, 2000);
+              })
+              .catch(function () { setTimeout(check, 4000); });
+          }
+          setTimeout(check, 2000);
+        })();
+      </script>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

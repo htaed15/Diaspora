@@ -1,0 +1,41 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.nav_about }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow prose">
+{% if lang == "uk" %}
+  <h1>Про {{ brand }}</h1>
+  <p class="lead">Каталог закладів і послуг для тих, хто переїхав і хоче, щоб його зрозуміли: перукар, лікар, автосервіс, перевізник чи кафе — вашою мовою.</p>
+  <h2>Як це працює</h2>
+  <ul>
+    <li>Підприємці самі додають свої послуги: опис, фото, відео, контакти.</li>
+    <li>Ви шукаєте за розділами, на карті або просто словом і фільтруєте за мовою обслуговування.</li>
+    <li>Відгуки й рейтинг залишають люди, які скористалися послугою.</li>
+    <li>Знак «Перевірено» означає, що ми самі там були. «Партнер» — спеціальна пропозиція для наших користувачів.</li>
+  </ul>
+  <p>Інтерфейс українською, російською та англійською. Зараз працюємо в країні {{ country_name }}, далі — інші країни.</p>
+{% elif lang == "en" %}
+  <h1>About {{ brand }}</h1>
+  <p class="lead">A directory of places and services for people who moved abroad and want to be understood: a hairdresser, doctor, car service, mover or café — in your language.</p>
+  <h2>How it works</h2>
+  <ul>
+    <li>Business owners list their services themselves: description, photos, videos, contacts.</li>
+    <li>You browse categories, the map or just search, and filter by the language spoken.</li>
+    <li>Reviews and ratings come from people who used the service.</li>
+    <li>“Verified” means we have been there ourselves. “Partner” means a special offer for our users.</li>
+  </ul>
+  <p>Available in Ukrainian, Russian and English. We start in {{ country_name }}, more countries will follow.</p>
+{% else %}
+  <h1>О {{ brand }}</h1>
+  <p class="lead">Каталог заведений и услуг для тех, кто переехал и хочет, чтобы его поняли: парикмахер, врач, автосервис, перевозчик или кафе — на вашем языке.</p>
+  <h2>Как это работает</h2>
+  <ul>
+    <li>Предприниматели сами добавляют свои услуги: описание, фото, видео, контакты.</li>
+    <li>Вы ищете по разделам, на карте или просто словом и фильтруете по языку обслуживания.</li>
+    <li>Отзывы и рейтинг оставляют люди, которые воспользовались услугой.</li>
+    <li>Знак «Проверено» значит, что мы сами там были. «Партнёр» — специальное предложение для наших пользователей.</li>
+  </ul>
+  <p>Интерфейс на украинском, русском и английском. Сейчас работаем в стране {{ country_name }}, дальше — другие страны.</p>
+{% endif %}
+  <p>{% if contact %}{{ T.contacts }}: <strong>{{ contact }}</strong>{% endif %}{% if bot_url %} · <a href="{{ bot_url }}">Telegram</a>{% endif %}</p>
+</div>
+{% endblock %}

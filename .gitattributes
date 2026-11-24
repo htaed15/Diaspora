@@ -1,0 +1,8 @@
+# скрипты для сервера — с окончаниями строк Linux, для Windows — свои
+*.sh text eol=lf
+*.bat text eol=crlf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.jpg binary
+*.mp4 binary

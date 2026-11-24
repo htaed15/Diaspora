@@ -1,9 +1,34 @@
-<div class="chips" aria-label="{{ T.city_all }}">
-  <a class="chip{% if not city %} is-active{% endif %}" href="?city=all{% if query %}&q={{ query|urlencode }}{% endif %}">{{ T.city_all }}</a>
-  {% for c in cities %}<a class="chip{% if c.active %} is-active{% endif %}" href="?city={{ c.slug }}{% if query %}&q={{ query|urlencode }}{% endif %}">{{ c.name }}</a>{% endfor %}
-</div>
-{% if countries|length > 1 %}
-<div class="chips chips--countries">
-  {% for c in countries %}<a class="chip{% if c.active %} is-active{% endif %}" href="?country={{ c.code }}&city=all">{{ c.name }}</a>{% endfor %}
-</div>
+{# Выбор места в шапке: кнопка «Страна · Город» и панель со списком стран и поиском по городам. #}
+{# На страницах с заведениями (loc_here) место меняется на этой же странице с сохранением поиска и фильтров, на остальных ведёт на главную. #}
+{% if place.country %}
+<details class="loc" data-loc>
+  <summary class="loc__button">
+    <span class="loc__country">{{ place.country_name }}</span>
+    <span class="loc__sep">·</span>
+    <strong>{% if place.city %}{{ place.city_name }}{% else %}{{ T.city_all }}{% endif %}</strong>
+    <span class="loc__caret" aria-hidden="true">▾</span>
+  </summary>
+  <div class="loc__panel">
+    <div class="loc__col loc__col--countries">
+      <p class="loc__label">{{ T.loc_country }}</p>
+      <ul class="loc__list">
+        {% for c in place.countries %}
+        <li><a class="{% if c.active %}is-active{% endif %}" href="{% if loc_here %}?country={{ c.code }}&amp;city=all{{ place.keep }}{% else %}/?country={{ c.code }}&amp;city=all{% endif %}">{{ c.name }}</a></li>
+        {% endfor %}
+      </ul>
+      {% if place.countries|length == 1 %}<p class="loc__soon">{{ T.loc_soon }}</p>{% endif %}
+    </div>
+    <div class="loc__col loc__col--cities">
+      <p class="loc__label">{{ T.loc_city }}</p>
+      <input class="loc__search" type="search" placeholder="{{ T.loc_search }}" aria-label="{{ T.loc_search }}" data-loc-search autocomplete="off">
+      <ul class="loc__list loc__list--cities" data-loc-list>
+        <li><a class="{% if not place.city %}is-active{% endif %}" href="{% if loc_here %}?city=all{{ place.keep }}{% else %}/?city=all{% endif %}">{{ T.city_all }} <span class="loc__count">{{ place.total }}</span></a></li>
+        {% for c in place.cities %}
+        <li data-search="{{ c.search }}"><a class="{% if c.active %}is-active{% endif %}" href="{% if loc_here %}?city={{ c.slug }}{{ place.keep }}{% else %}/?city={{ c.slug }}{% endif %}">{{ c.name }} <span class="loc__count">{{ c.count }}</span></a></li>
+        {% endfor %}
+      </ul>
+      <p class="loc__empty" data-loc-empty hidden>{{ T.loc_nothing }}</p>
+    </div>
+  </div>
+</details>
 {% endif %}

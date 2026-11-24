@@ -6,18 +6,22 @@
 Всё состояние хранится в базе, поэтому воркер можно перезапускать в любой момент."""
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
-from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import close_old_connections, models
 from django.utils import timezone
 
-from catalog.models import Business, ChannelPost, Country
+from catalog import kinds
+from catalog.geo import geocode
+from catalog.models import LISTING_DAYS, Business, ChannelPost, Country, Review, SiteLogin
 
-from .cards import CAPTION_LIMIT, MESSAGE_LIMIT, fit_card_text
-from .db import card_fields
+from .cards import CAPTION_LIMIT, MESSAGE_LIMIT, fit_card_text, stars
+from .db import card_fields, site_url
+from .sender import notify_admins
 from .texts import t
 from .utils import escape
 
@@ -107,7 +111,8 @@ def _queue_announcements(bot_link, limit=10):
                 language=lang,
                 channel=channel,
                 text=text,
-                photo_file_id=photo.file_id if photo else "",
+                # подпись к фото в Telegram — до 1024 символов; длинный пост уходит текстом без фото
+                photo_file_id=photo.file_id if photo and len(text) <= CAPTION_LIMIT else "",
             )
             queued += 1
         business.announced = True
@@ -208,15 +213,26 @@ async def process_translations(translator):
 async def notify_owners(bot):
     for business_id, chat_id, lang, name, status, reason in await _pending_owner_notifications():
         if status == Status.APPROVED:
-            text = t(lang, "notify_approved", name=escape(name))
+            page = site_url(f"/b/{business_id}/")
+            text = t(lang, "notify_approved", name=escape(name), link=f"\n{page}" if page else "")
         else:
             reason_text = t(lang, "reason", reason=escape(reason)) if reason else ""
-            text = t(lang, "notify_rejected", name=escape(name), reason=reason_text)
+            # где исправлять: в полном боте — в «Моих заведениях», иначе — в кабинете на сайте
+            cabinet = site_url("/my/")
+            if settings.BOT_MODE == "full":
+                where = t(lang, "fix_in_bot")
+            elif cabinet:
+                where = t(lang, "fix_on_site", url=cabinet)
+            else:
+                where = ""
+            text = t(lang, "notify_rejected", name=escape(name), reason=reason_text, where=where).rstrip()
         try:
             await bot.send_message(chat_id, text)
         except TelegramRetryAfter as error:
             await asyncio.sleep(error.retry_after)
             return  # отправим на следующем круге
+        except TelegramNetworkError:
+            return  # нет связи с Telegram — повторим на следующем круге
         except TelegramAPIError as error:
             logger.warning("Не удалось уведомить владельца заведения #%s: %s", business_id, error)
         await _mark_owner_notified(business_id)
@@ -235,6 +251,8 @@ async def send_posts(bot):
         except TelegramRetryAfter as error:
             await asyncio.sleep(error.retry_after)
             return
+        except TelegramNetworkError:
+            return
         except TelegramAPIError as error:
             logger.warning("Пост #%s в %s не отправлен: %s", post_id, channel, error)
             await _post_result(post_id, error=error)
@@ -243,20 +261,171 @@ async def send_posts(bot):
         await asyncio.sleep(PAUSE_BETWEEN_POSTS)
 
 
+# --- заявки и отзывы с сайта -----------------------------------------------------------
+
+@sync_to_async
+def _pending_admin_notifications(limit=10):
+    qs = Business.objects.filter(admin_notified=False, status=Status.PENDING).order_by("updated_at")[:limit]
+    return [(b.id, b.approved_at is not None) for b in qs]
+
+
+@sync_to_async
+def _mark_admin_notified(business_id):
+    Business.objects.filter(id=business_id).update(admin_notified=True)
+
+
+async def notify_admins_about_site_listings(bot):
+    for business_id, edited in await _pending_admin_notifications():
+        if not await notify_admins(bot, business_id, edited=edited):
+            return  # Telegram недоступен или просит подождать — повторим на следующем круге
+        await _mark_admin_notified(business_id)
+
+
+@sync_to_async
+def _pending_review_notifications(limit=20):
+    qs = (
+        Review.objects.filter(owner_notified=False, is_visible=True, business__owner__isnull=False)
+        .select_related("business", "business__owner")
+        .order_by("updated_at")[:limit]
+    )
+    return [
+        (r.id, r.business.owner.telegram_id, r.business.owner.language or "uk", r.business.name, r.rating, r.text,
+         r.business.owner.is_blocked)
+        for r in qs
+    ]
+
+
+@sync_to_async
+def _mark_review_notified(review_id):
+    Review.objects.filter(id=review_id).update(owner_notified=True)
+
+
+async def notify_owners_about_reviews(bot):
+    for review_id, chat_id, lang, name, rating, text, blocked in await _pending_review_notifications():
+        if not blocked:
+            quote = f"\n«{escape(text[:500])}»" if text else ""
+            try:
+                await bot.send_message(chat_id, t(lang, "notify_review", name=escape(name), stars=stars(rating), text=quote))
+            except TelegramRetryAfter as error:
+                await asyncio.sleep(error.retry_after)
+                return
+            except TelegramNetworkError:
+                return
+            except TelegramAPIError as error:
+                logger.info("Уведомление об отзыве #%s не доставлено: %s", review_id, error)
+        await _mark_review_notified(review_id)
+
+
+# --- срок показа вакансий и жилья подходит к концу ------------------------------------------
+
+EXPIRY_NOTICE = timedelta(days=2)  # за сколько до конца срока предупреждаем владельца
+
+
+@sync_to_async
+def _expiring_listings(limit=20):
+    """Вакансии и жильё, которые через два дня (или уже) перестанут показываться, — владелец ещё не предупреждён."""
+    qs = (
+        Business.objects.filter(
+            status=Status.APPROVED, expiry_notified=False, owner__isnull=False,
+            expires_at__isnull=False, expires_at__lte=timezone.now() + EXPIRY_NOTICE,
+        )
+        .filter(
+            models.Q(category__group__kind__in=kinds.EXPIRING) | models.Q(category__parent__group__kind__in=kinds.EXPIRING)
+        )
+        .select_related("owner")
+        .order_by("expires_at")[:limit]
+    )
+    return [
+        (b.id, b.owner.telegram_id, b.owner.language or "uk", b.name, b.expires_at, b.owner.is_blocked) for b in qs
+    ]
+
+
+@sync_to_async
+def _mark_expiry_notified(business_id):
+    Business.objects.filter(id=business_id).update(expiry_notified=True)
+
+
+async def notify_owners_about_expiry(bot):
+    cabinet = site_url("/my/")
+    for business_id, chat_id, lang, name, expires_at, blocked in await _expiring_listings():
+        if not blocked:
+            text = t(
+                lang, "notify_expiring", name=escape(name), date=kinds.day_text(expires_at, lang), days=LISTING_DAYS,
+                link=f"\n{cabinet}" if cabinet else "",
+            )
+            try:
+                await bot.send_message(chat_id, text)
+            except TelegramRetryAfter as error:
+                await asyncio.sleep(error.retry_after)
+                return
+            except TelegramNetworkError:
+                return
+            except TelegramAPIError as error:
+                logger.info("Напоминание о сроке показа #%s не доставлено: %s", business_id, error)
+        await _mark_expiry_notified(business_id)
+
+
+# --- координаты для карты (OpenStreetMap Nominatim: не чаще 1 запроса в секунду) ----------
+
+GEOCODE_PER_TICK = 2
+
+
+@sync_to_async
+def _geocode_pending():
+    """Ищет координаты по адресу. Координаты, вписанные вручную в админке, не трогает."""
+    if not settings.GEOCODING_ENABLED:
+        return 0
+    done = 0
+    qs = (
+        Business.objects.filter(status=Status.APPROVED)
+        .exclude(address="")
+        .select_related("city", "country")
+        .order_by("-updated_at")[:300]
+    )
+    for business in qs:
+        if done >= GEOCODE_PER_TICK:
+            break
+        if business.latitude is not None and not business.geocoded_address:
+            continue  # вписано вручную
+        query = f"{business.full_address()}, {business.country.name_en or business.country.code}"
+        if business.geocoded_address == query:
+            continue
+        try:
+            point = geocode(query, business.country.code)
+        except Exception as error:  # сеть, лимиты — попробуем на следующем круге
+            logger.info("Геокодинг заведения #%s не удался: %s", business.id, error)
+            return done
+        latitude, longitude = point if point else (None, None)
+        Business.objects.filter(id=business.id).update(latitude=latitude, longitude=longitude, geocoded_address=query)
+        done += 1
+        time.sleep(1.1)
+    return done
+
+
+@sync_to_async
+def _cleanup_logins():
+    SiteLogin.objects.filter(created_at__lt=timezone.now() - timedelta(days=1)).delete()
+
+
 async def tick(bot, translator, bot_link):
     await sync_to_async(close_old_connections)()
     await _expire_partners()
+    await _cleanup_logins()
+    await notify_admins_about_site_listings(bot)
+    await notify_owners_about_reviews(bot)
     if translator.enabled:
         await process_translations(translator)
     else:
         await _skip_translations()
     await notify_owners(bot)
+    await notify_owners_about_expiry(bot)
     await send_owner_reports(bot)
     queued = await _queue_announcements(bot_link)
     queued += await _queue_digest_if_due(bot_link)
     if queued:
         logger.info("В очередь постов добавлено: %s", queued)
     await send_posts(bot)
+    await _geocode_pending()
 
 
 REPORT_HOURS = range(10, 20)  # отчёты владельцам — только днём по местному времени
@@ -297,6 +466,8 @@ async def send_owner_reports(bot):
         except TelegramRetryAfter as error:
             await asyncio.sleep(error.retry_after)
             return
+        except TelegramNetworkError:
+            return
         except TelegramAPIError as error:
             logger.warning("Отчёт владельцу заведения #%s не отправлен: %s", business_id, error)
         await _mark_reported(business_id, total)
@@ -313,6 +484,8 @@ def _skip_translations():
 async def run(bot, translator, interval):
     me = await bot.get_me()
     bot_link = f"https://t.me/{me.username}"
+    if settings.BOT_MODE != "full" and site_url():
+        bot_link = site_url()  # бот только для входа: посты в каналах ведут на сайт
     logger.info("Воркер запущен (@%s), интервал %s с, перевод: %s", me.username, interval, translator.enabled)
     while True:
         try:

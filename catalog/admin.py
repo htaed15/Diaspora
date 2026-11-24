@@ -7,6 +7,7 @@ from .models import (
     BusinessPhoto,
     BusinessVideo,
     Category,
+    CategoryGroup,
     ChannelPost,
     City,
     Country,
@@ -59,16 +60,34 @@ class SubcategoryInline(admin.TabularInline):
     fields = ("name_uk", "name_ru", "name_en", "slug", "order", "is_active")
 
 
+class SectionInline(admin.TabularInline):
+    model = Category
+    fk_name = "group"
+    extra = 0
+    fields = ("name_uk", "name_ru", "name_en", "slug", "emoji", "order", "is_active")
+    verbose_name = "Раздел"
+    verbose_name_plural = "Разделы надраздела"
+
+
+@admin.register(CategoryGroup)
+class CategoryGroupAdmin(admin.ModelAdmin):
+    list_display = ("name_ru", "name_uk", "name_en", "kind", "emoji", "slug", "order", "is_active")
+    list_editable = ("order", "is_active")
+    list_filter = ("kind",)
+    search_fields = ("name_uk", "name_ru", "name_en", "slug")
+    inlines = [SectionInline]
+
+
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "emoji", "slug", "order", "is_active")
-    list_filter = ("is_active", ("parent", admin.RelatedOnlyFieldListFilter))
+    list_display = ("__str__", "group", "emoji", "slug", "order", "is_active")
+    list_filter = ("is_active", "group", ("parent", admin.RelatedOnlyFieldListFilter))
     search_fields = ("name_uk", "name_ru", "name_en", "slug")
     list_editable = ("order", "is_active")
     inlines = [SubcategoryInline]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("parent")
+        return super().get_queryset(request).select_related("parent", "group")
 
 
 @admin.register(TelegramUser)
@@ -85,13 +104,13 @@ class TelegramUserAdmin(admin.ModelAdmin):
 class BusinessPhotoInline(admin.TabularInline):
     model = BusinessPhoto
     extra = 0
-    fields = ("file_id", "order")
+    fields = ("image", "file_id", "order")
 
 
 class BusinessVideoInline(admin.TabularInline):
     model = BusinessVideo
     extra = 0
-    fields = ("file_id", "order")
+    fields = ("video", "file_id", "order")
 
 
 class ReviewInline(admin.TabularInline):
@@ -121,7 +140,7 @@ class BusinessAdmin(admin.ModelAdmin):
     autocomplete_fields = ("owner",)
     readonly_fields = (
         "created_at", "updated_at", "approved_at", "views_count", "announced", "owner_notified", "last_report_at",
-        "priority", "rating_avg", "rating_count",
+        "priority", "rating_avg", "rating_count", "geocoded_address",
     )
     inlines = [BusinessPhotoInline, BusinessVideoInline, ReviewInline]
     actions = ["approve_selected", "reject_selected", "retranslate_selected", "hide_selected"]
@@ -144,10 +163,26 @@ class BusinessAdmin(admin.ModelAdmin):
         ),
         ("Контакты", {"fields": ("address", "phone", "telegram", "instagram", "website", "languages", "hours")}),
         (
+            "Вакансия, событие, жильё, туристическое место",
+            {
+                "fields": ("details", "starts_at", "expires_at", "expiry_notified"),
+                "description": "«Поля анкеты» — то, что автор заполнил сверх общего: зарплата, цена, комнаты, вход. "
+                "«Показывать до»: вакансии и жильё видны 30 дней после публикации, событие — до конца своего дня; "
+                "пусто — бессрочно. Тип анкеты задаёт надраздел категории.",
+            },
+        ),
+        (
+            "Карта",
+            {
+                "fields": ("latitude", "longitude", "geocoded_address"),
+                "description": "Координаты воркер находит по адресу сам. Можно вписать вручную — тогда их не тронет.",
+            },
+        ),
+        (
             "Служебное",
             {
                 "fields": (
-                    "announced", "owner_notified", "views_count", "last_report_at",
+                    "announced", "owner_notified", "admin_notified", "views_count", "last_report_at",
                     "created_at", "updated_at", "approved_at",
                 )
             },
@@ -161,6 +196,8 @@ class BusinessAdmin(admin.ModelAdmin):
                 obj.approve()
             elif obj.status == Business.Status.REJECTED:
                 obj.reject(obj.reject_reason)
+        elif "starts_at" in form.changed_data and "expires_at" not in form.changed_data and obj.kind == "event":
+            obj.refresh_expiry()  # дату события перенесли — срок показа считается от новой даты
         super().save_model(request, obj, form, change)
 
     @admin.action(description="Одобрить и опубликовать")

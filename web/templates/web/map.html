@@ -1,0 +1,44 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.map_title }}{% if city_name %} · {{ city_name }}{% endif %} — {{ brand }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1 class="page-title">{{ T.map_title }}</h1>
+  {% include "web/_catalog.html" with map_mode=True cur=map_cat cur_group=map_group group_page=map_group_page cur_label=map_label %}
+  <p class="muted">{{ T.map_hint }}</p>
+  {% if points %}
+  <div id="map" class="big-map"></div>
+  {% else %}
+  <div class="empty"><p>{{ T.map_empty }}</p></div>
+  {% endif %}
+</div>
+{% if points %}
+{{ points|json_script:"points-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  (function () {
+    var points = JSON.parse(document.getElementById("points-data").textContent);
+    var map = L.map("map");
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap", referrerPolicy: "strict-origin-when-cross-origin"
+    }).addTo(map);
+    function esc(text) {
+      var div = document.createElement("div");
+      div.textContent = text || "";
+      return div.innerHTML;
+    }
+    var bounds = [];
+    points.forEach(function (p) {
+      var color = p.partner ? "#f4a51c" : (p.verified ? "#1a9b5f" : "#1f5eff");
+      var marker = L.circleMarker([p.lat, p.lng], {
+        radius: p.partner ? 11 : 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1
+      }).addTo(map);
+      var rating = p.rating ? "<br>★ " + esc(p.rating) : "";
+      marker.bindPopup('<a href="' + p.url + '"><b>' + esc(p.name) + "</b></a><br>" + esc(p.category) + rating);
+      bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length === 1) { map.setView(bounds[0], 15); } else { map.fitBounds(bounds, {padding: [30, 30]}); }
+  })();
+</script>
+{% endif %}
+{% endblock %}

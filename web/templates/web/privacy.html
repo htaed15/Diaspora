@@ -1,0 +1,79 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.footer_privacy }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow prose">
+{% if lang == "uk" %}
+  <h1>Політика конфіденційності</h1>
+  <p>Ця політика пояснює, як {{ brand }} (сайт і Telegram-бот) обробляє персональні дані. Відповідальний за обробку: {{ operator|default:"власник проєкту" }}{% if contact %}, контакт: {{ contact }}{% endif %}.</p>
+  <h2>Які дані ми обробляємо</h2>
+  <ul>
+    <li><b>Бот і вхід на сайт:</b> Telegram ID, ім'я, username, мова, обрані країна й місто.</li>
+    <li><b>Картки закладів:</b> те, що публікує власник: назва, контакти, адреса, опис, фото, відео. Ці дані публічні.</li>
+    <li><b>Відгуки:</b> оцінка, текст і ваше ім'я (перше слово) — публічні.</li>
+    <li><b>Технічні дані:</b> журнали сервера (IP-адреса, час запиту) для безпеки.</li>
+  </ul>
+  <h2>Навіщо й на якій підставі</h2>
+  <ul>
+    <li>Робота каталогу, пошуку, відгуків і входу — виконання вашого запиту (ст. 6(1)(b) GDPR).</li>
+    <li>Публікація картки закладу — згода власника (ст. 6(1)(a) GDPR), її можна відкликати.</li>
+    <li>Безпека й захист від спаму — законний інтерес (ст. 6(1)(f) GDPR).</li>
+  </ul>
+  <h2>Кому передаються дані</h2>
+  <p>Хостинг-провайдеру сервера; Telegram — для роботи бота; сервісу автоперекладу Anthropic — лише тексти описів закладів; OpenStreetMap — лише адреса закладу для пошуку координат. Карта на сайті завантажується з серверів OpenStreetMap, вони бачать вашу IP-адресу. Ми не продаємо дані.</p>
+  <h2>Cookies</h2>
+  <p>Лише необхідні: мова, місто й сесія входу. Рекламних трекерів немає.</p>
+  <h2>Строки зберігання</h2>
+  <p>Дані зберігаються, поки існують ваш акаунт або картка. Після запиту на видалення ми видаляємо їх протягом 30 днів. Журнали сервера зберігаються обмежений час.</p>
+  <h2>Ваші права</h2>
+  <p>Ви можете отримати копію своїх даних, виправити чи видалити їх, обмежити обробку, заперечити проти неї та відкликати згоду{% if contact %} — напишіть на {{ contact }}{% endif %}. Ви також можете подати скаргу до наглядового органу; в Угорщині це NAIH (naih.hu).</p>
+{% elif lang == "en" %}
+  <h1>Privacy policy</h1>
+  <p>This policy explains how {{ brand }} (the website and Telegram bot) processes personal data. Controller: {{ operator|default:"the project owner" }}{% if contact %}, contact: {{ contact }}{% endif %}.</p>
+  <h2>What data we process</h2>
+  <ul>
+    <li><b>Bot and website sign-in:</b> Telegram ID, name, username, language, chosen country and city.</li>
+    <li><b>Business listings:</b> what the owner publishes: name, contacts, address, description, photos, videos. This data is public.</li>
+    <li><b>Reviews:</b> rating, text and your first name — public.</li>
+    <li><b>Technical data:</b> server logs (IP address, request time) for security.</li>
+  </ul>
+  <h2>Why and on what basis</h2>
+  <ul>
+    <li>Running the directory, search, reviews and sign-in — performing your request (Art. 6(1)(b) GDPR).</li>
+    <li>Publishing a business listing — the owner's consent (Art. 6(1)(a) GDPR), which can be withdrawn.</li>
+    <li>Security and spam protection — legitimate interest (Art. 6(1)(f) GDPR).</li>
+  </ul>
+  <h2>Who receives data</h2>
+  <p>Our hosting provider; Telegram, to run the bot; the Anthropic translation service — only business description texts; OpenStreetMap — only a business address to find its coordinates. The website map loads from OpenStreetMap servers, which see your IP address. We do not sell data.</p>
+  <h2>Cookies</h2>
+  <p>Only necessary ones: language, city and sign-in session. No advertising trackers.</p>
+  <h2>Retention</h2>
+  <p>Data is kept while your account or listing exists. After a deletion request we delete it within 30 days. Server logs are kept for a limited time.</p>
+  <h2>Your rights</h2>
+  <p>You can get a copy of your data, correct or delete it, restrict or object to processing and withdraw consent{% if contact %} — write to {{ contact }}{% endif %}. You can also complain to a supervisory authority; in Hungary this is NAIH (naih.hu).</p>
+{% else %}
+  <h1>Политика конфиденциальности</h1>
+  <p>Эта политика объясняет, как {{ brand }} (сайт и Telegram-бот) обрабатывает персональные данные. Ответственный за обработку: {{ operator|default:"владелец проекта" }}{% if contact %}, контакт: {{ contact }}{% endif %}.</p>
+  <h2>Какие данные мы обрабатываем</h2>
+  <ul>
+    <li><b>Бот и вход на сайт:</b> Telegram ID, имя, username, язык, выбранные страна и город.</li>
+    <li><b>Карточки заведений:</b> то, что публикует владелец: название, контакты, адрес, описание, фото, видео. Эти данные публичны.</li>
+    <li><b>Отзывы:</b> оценка, текст и ваше имя (первое слово) — публичны.</li>
+    <li><b>Технические данные:</b> журналы сервера (IP-адрес, время запроса) для безопасности.</li>
+  </ul>
+  <h2>Зачем и на каком основании</h2>
+  <ul>
+    <li>Работа каталога, поиска, отзывов и входа — исполнение вашего запроса (ст. 6(1)(b) GDPR).</li>
+    <li>Публикация карточки заведения — согласие владельца (ст. 6(1)(a) GDPR), его можно отозвать.</li>
+    <li>Безопасность и защита от спама — законный интерес (ст. 6(1)(f) GDPR).</li>
+  </ul>
+  <h2>Кому передаются данные</h2>
+  <p>Хостинг-провайдеру сервера; Telegram — для работы бота; сервису автоперевода Anthropic — только тексты описаний заведений; OpenStreetMap — только адрес заведения для поиска координат. Карта на сайте загружается с серверов OpenStreetMap, они видят ваш IP-адрес. Мы не продаём данные.</p>
+  <h2>Cookies</h2>
+  <p>Только необходимые: язык, город и сессия входа. Рекламных трекеров нет.</p>
+  <h2>Сроки хранения</h2>
+  <p>Данные хранятся, пока существуют ваш аккаунт или карточка. После запроса на удаление мы удаляем их в течение 30 дней. Журналы сервера хранятся ограниченное время.</p>
+  <h2>Ваши права</h2>
+  <p>Вы можете получить копию своих данных, исправить или удалить их, ограничить обработку, возразить против неё и отозвать согласие{% if contact %} — напишите на {{ contact }}{% endif %}. Вы также можете подать жалобу в надзорный орган; в Венгрии это NAIH (naih.hu).</p>
+{% endif %}
+</div>
+{% endblock %}

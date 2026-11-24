@@ -10,8 +10,20 @@ from django.db import close_old_connections, transaction
 from django.db.models import F
 from django.utils import timezone
 
-from catalog import queries
-from catalog.models import Ad, Business, BusinessPhoto, BusinessVideo, Category, City, Country, Review, TelegramUser
+from catalog import kinds, queries, services
+from catalog.models import (
+    Ad,
+    Business,
+    BusinessPhoto,
+    BusinessVideo,
+    Category,
+    CategoryGroup,
+    City,
+    Country,
+    Review,
+    SiteLogin,
+    TelegramUser,
+)
 
 from .cards import Card, build_card_text, build_links, stars
 from .texts import t
@@ -142,10 +154,14 @@ def set_country(user_id, country_id, lang):
 
 @sync_to_async
 def list_cities(country_id, lang):
-    qs = City.objects.filter(country_id=country_id, country__is_active=True, is_active=True).order_by(
-        "order", "name_uk"
-    )
-    return [(city.id, city.get_name(lang)) for city in qs]
+    # города, вписанные авторами анкет, — только с опубликованными заведениями; «Другой город» последним
+    cities = services.listed_cities(City.objects.filter(country_id=country_id, country__is_active=True))
+    return [(city.id, city.get_name(lang)) for city in cities]
+
+
+@sync_to_async
+def is_other_city(city_id):
+    return City.objects.filter(id=city_id, slug=services.OTHER_CITY_SLUG).exists()
 
 
 @sync_to_async
@@ -156,23 +172,48 @@ def city_name(city_id, lang):
 
 # --- категории ------------------------------------------------------------------
 
+# Каталог: надраздел → раздел → подкатегория. В кнопках надраздел передаётся отрицательным id
+# (-group.id), раздел и подкатегория — своим id, 0 — корень каталога.
+
+def _sections():
+    return Category.objects.filter(is_active=True, parent__isnull=True)
+
+
 @sync_to_async
 def list_categories(parent_id, lang):
-    qs = Category.objects.filter(is_active=True)
-    qs = qs.filter(parent__isnull=True) if not parent_id else qs.filter(parent_id=parent_id)
+    """0 — надразделы (и разделы без надраздела), <0 — разделы надраздела, >0 — подкатегории раздела."""
+    if parent_id < 0:
+        qs = _sections().filter(group_id=-parent_id)
+    elif parent_id > 0:
+        qs = Category.objects.filter(is_active=True, parent_id=parent_id)
+    else:
+        groups = CategoryGroup.objects.filter(
+            is_active=True, sections__is_active=True, sections__parent__isnull=True
+        ).distinct().order_by("order", "name_uk")
+        items = [(-g.id, g.label(lang)) for g in groups]
+        loose = _sections().exclude(group__is_active=True).order_by("order", "name_uk")
+        return items + [(cat.id, cat.label(lang)) for cat in loose]
     return [(cat.id, cat.label(lang)) for cat in qs.order_by("order", "name_uk")]
 
 
 @sync_to_async
 def category_info(cat_id, lang):
-    cat = Category.objects.filter(id=cat_id, is_active=True).first()
+    """back_to — куда ведёт «Назад» из списка подпунктов: из раздела — в его надраздел, из надраздела — в корень."""
+    if cat_id < 0:
+        group = CategoryGroup.objects.filter(id=-cat_id, is_active=True).first()
+        if not group:
+            return None
+        return {"id": cat_id, "label": group.label(lang), "parent_id": None, "has_children": True, "back_to": 0}
+    cat = Category.objects.filter(id=cat_id, is_active=True).select_related("group").first()
     if not cat:
         return None
+    group_back = -cat.group_id if cat.group_id and cat.group.is_active else 0
     return {
         "id": cat.id,
         "label": cat.label(lang),
         "parent_id": cat.parent_id,
         "has_children": cat.children.filter(is_active=True).exists(),
+        "back_to": cat.parent_id or group_back,
     }
 
 
@@ -219,14 +260,25 @@ def _attach_ad(result, lang, city_id, category_id=None):
 
 @sync_to_async
 def list_by_category(cat_id, city_id, page, lang):
-    cat = Category.objects.filter(id=cat_id).first()
+    """cat_id < 0 — всё в надразделе -cat_id."""
+    if cat_id < 0:
+        group = CategoryGroup.objects.filter(id=-cat_id).first()
+        if not group:
+            return None
+        qs = queries.in_group(queries.published().filter(city_id=city_id), group.id)
+        result = _page(qs, page, group.label(lang))
+        result.back_to = cat_id  # к разделам надраздела
+        return _attach_ad(result, lang, city_id)
+    cat = Category.objects.filter(id=cat_id).select_related("group").first()
     if not cat:
         return None
     qs = queries.in_category(queries.published().filter(city_id=city_id), cat_id)
     result = _page(qs, page, cat.label(lang))
     has_children = cat.children.filter(is_active=True).exists()
-    # «Назад»: из подкатегории — к её разделу, из «Всё в разделе» — к подкатегориям, иначе — к корню
-    result.back_to = cat.parent_id or (cat.id if has_children else 0)
+    # «Назад»: из подкатегории — к её разделу, из «Всё в разделе» — к подкатегориям,
+    # из раздела без подкатегорий — к его надразделу
+    group_back = -cat.group_id if cat.group_id and cat.group.is_active else 0
+    result.back_to = cat.parent_id or (cat.id if has_children else group_back)
     return _attach_ad(result, lang, city_id, cat_id)
 
 
@@ -247,14 +299,19 @@ def _business(bid):
     )
 
 
-def card_fields(business, lang):
-    """Поля карточки для build_card_text — общие для бота и постов в каналы."""
+def card_fields(business, lang, description=None):
+    """Поля карточки для build_card_text — общие для бота и постов в каналы.
+    У вакансии, события, жилья и места перед описанием идут поля их анкеты: зарплата, дата, цена."""
+    text = business.get_description(lang) if description is None else description
+    rows = kinds.detail_rows(business, business.kind, lang)
+    if rows:
+        text = "\n".join(f"{row['label']}: {row['value']}" for row in rows) + "\n\n" + text
     return {
         "lang": lang,
         "name": business.name,
         "category": business.category.get_name(lang),
         "city": business.city.get_name(lang),
-        "description": business.get_description(lang),
+        "description": text,
         "address": business.address,
         "phone": business.phone,
         "hours": business.hours,
@@ -271,9 +328,7 @@ def card_fields(business, lang):
 
 
 def _card(business, lang, description=None):
-    fields = card_fields(business, lang)
-    if description is not None:
-        fields["description"] = description
+    fields = card_fields(business, lang, description)
     links = build_links(
         lang,
         telegram=business.telegram,
@@ -283,12 +338,24 @@ def _card(business, lang, description=None):
     )
     return Card(
         text=build_card_text(**fields),
-        photos=[p.file_id for p in business.photos.all()],
-        videos=[v.file_id for v in business.videos.all()],
+        photos=[media_ref(p.pk, p.file_id, p.image) for p in business.photos.all()],
+        videos=[media_ref(v.pk, v.file_id, v.video) for v in business.videos.all()],
         links=links,
         business_id=business.id,
         review_count=business.rating_count,
     )
+
+
+def media_ref(pk, file_id, upload):
+    """file_id из Telegram или ('file', pk, путь) для файла, загруженного на сайте."""
+    if file_id:
+        return file_id
+    if upload:
+        try:
+            return ("file", pk, upload.path)
+        except (ValueError, NotImplementedError):
+            return None
+    return None
 
 
 @sync_to_async
@@ -307,12 +374,13 @@ def preview_card(data, lang):
     """Карточка из данных анкеты (ещё не сохранена в базе)."""
     category = Category.objects.get(id=data["category_id"])
     city = City.objects.get(id=data["city_id"])
+    typed_city = data.get("city_name", "")  # выбран «Другой город» и название вписано
     draft = Business(city=city, category=category, address=data.get("address", ""))
     text = build_card_text(
         lang=lang,
         name=data["name"],
         category=category.get_name(lang),
-        city=city.get_name(lang),
+        city=typed_city or city.get_name(lang),
         description=data.get("description", ""),
         address=data.get("address", ""),
         phone=data.get("phone", ""),
@@ -354,7 +422,9 @@ def admin_card(bid, edited=False):
 @sync_to_async
 def create_business(owner_id, data, lang):
     with transaction.atomic():
-        city = City.objects.get(id=data["city_id"])
+        city = City.objects.select_related("country").get(id=data["city_id"])
+        if data.get("city_name"):
+            city = services.find_or_create_city(city.country, data["city_name"])
         business = Business(
             owner_id=owner_id,
             country_id=city.country_id,
@@ -383,15 +453,24 @@ def create_business(owner_id, data, lang):
 
 @sync_to_async
 def moderate(bid, approve):
+    """Название заведения; None — заведения нет; "" — заявку уже рассмотрели (другой админ или админка)."""
     business = Business.objects.filter(id=bid).first()
     if not business:
         return None
+    if business.status != Business.Status.PENDING:
+        return ""
     if approve:
         business.approve()
     else:
         business.reject()
     business.save()
     return business.name
+
+
+@sync_to_async
+def retry_admin_notification(bid):
+    """Заявка не дошла до админов из-за сбоя связи — воркер отправит её ещё раз."""
+    Business.objects.filter(id=bid, status=Business.Status.PENDING).update(admin_notified=False)
 
 
 # --- «Мои заведения» ---------------------------------------------------------------
@@ -462,19 +541,7 @@ def review_target(bid, user_id):
 @sync_to_async
 def save_review(bid, user_id, rating, text, lang):
     """Сохраняет (или заменяет) отзыв. Возвращает данные для уведомления владельца или None."""
-    business = queries.published().select_related("owner").filter(id=bid).first()
-    if not business or business.owner_id == user_id or not 1 <= rating <= 5:
-        return None
-    review = Review.objects.filter(business=business, author_id=user_id).first() or Review(
-        business=business, author_id=user_id
-    )
-    review.rating, review.text, review.language = rating, text, lang
-    review.is_visible = True
-    review.save()
-    owner = business.owner
-    if not owner or owner.is_blocked:
-        return {"owner_chat": None, "name": business.name}
-    return {"owner_chat": owner.telegram_id, "owner_lang": owner.language or "uk", "name": business.name}
+    return services.submit_review(bid, user_id, rating, text, lang)
 
 
 @sync_to_async
@@ -487,3 +554,21 @@ def list_reviews(bid, limit=5):
         (stars(r.rating), r.author_name(), r.text, timezone.localtime(r.created_at).strftime("%d.%m.%Y"))
         for r in reviews
     ]
+
+
+# --- вход на сайт --------------------------------------------------------------------
+
+@sync_to_async
+def confirm_login(token, user_id):
+    return SiteLogin.confirm(token, user_id)
+
+
+# --- фото и видео, загруженные на сайте ---------------------------------------------
+
+@sync_to_async
+def save_media_file_ids(photo_ids, video_ids):
+    """После первой отправки файла с сайта сохраняем его file_id — дальше бот шлёт по нему."""
+    for pk, file_id in photo_ids.items():
+        BusinessPhoto.objects.filter(pk=pk, file_id="").update(file_id=file_id)
+    for pk, file_id in video_ids.items():
+        BusinessVideo.objects.filter(pk=pk, file_id="").update(file_id=file_id)

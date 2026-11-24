@@ -9,6 +9,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from django.conf import settings
 
+from catalog import services
 from catalog.i18n import SERVED_LANGS, format_served_langs
 
 from .. import db
@@ -76,6 +77,7 @@ async def after_links(message, user, state):
     data = await state.get_data()
     if not (data.get("phone") or data.get("telegram") or data.get("instagram") or data.get("website")):
         await message.answer(t(user.lang, "err_no_contacts"))
+        await ask_phone(message, user, state)
         return
     await ask_languages(message, user, state)
 
@@ -108,7 +110,7 @@ async def on_category(callback: CallbackQuery, callback_data: kb.CatCb, user: db
         await safe_edit(
             callback.message,
             t(lang, "choose_subcategory", category=escape(info["label"])),
-            kb.categories(items, "a", lang, back_to=0),
+            kb.categories(items, "a", lang, back_to=info["back_to"]),
         )
         return
     await state.update_data(category_id=info["id"])
@@ -133,10 +135,25 @@ async def on_city(callback: CallbackQuery, callback_data: kb.CityCb, user: db.Us
     name = await db.city_name(callback_data.id, user.lang)
     if not name:
         return
-    await state.update_data(city_id=callback_data.id)
+    await state.update_data(city_id=callback_data.id, city_name="")
     await safe_edit(callback.message, f"✅ {escape(name)}")
+    if await db.is_other_city(callback_data.id):
+        await state.set_state(AddForm.city_name)
+        await callback.message.answer(t(user.lang, "ask_city_name"))
+        return
     await state.set_state(AddForm.address)
     await callback.message.answer(t(user.lang, "ask_address"), reply_markup=kb.skip(user.lang))
+
+
+@router.message(AddForm.city_name, F.text)
+async def on_city_name(message: Message, user: db.UserCtx, state: FSMContext):
+    name = services.clean_city_name(message.text)
+    if not name:
+        await message.answer(t(user.lang, "err_city_name"))
+        return
+    await state.update_data(city_name=name)
+    await state.set_state(AddForm.address)
+    await message.answer(t(user.lang, "ask_address"), reply_markup=kb.skip(user.lang))
 
 
 @router.callback_query(
@@ -300,7 +317,8 @@ async def on_submit(callback: CallbackQuery, user: db.UserCtx, state: FSMContext
     await state.clear()
     await remove_markup(callback.message)
     await callback.message.answer(t(user.lang, "submitted"), reply_markup=kb.main_menu(user.lang))
-    await notify_admins(bot, business_id)
+    if not await notify_admins(bot, business_id):
+        await db.retry_admin_notification(business_id)
 
 
 @router.callback_query(AddForm.preview, kb.AddCb.filter(F.action == "restart"))
@@ -322,6 +340,6 @@ async def on_expect_photo(message: Message, user: db.UserCtx):
     await message.answer(t(user.lang, "err_photo"), reply_markup=kb.done(user.lang))
 
 
-@router.message(StateFilter(AddForm.name, AddForm.address, AddForm.phone, AddForm.links, AddForm.hours, AddForm.description))
+@router.message(StateFilter(AddForm.name, AddForm.city_name, AddForm.address, AddForm.phone, AddForm.links, AddForm.hours, AddForm.description))
 async def on_expect_text(message: Message, user: db.UserCtx):
     await message.answer(t(user.lang, "err_text"))

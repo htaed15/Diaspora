@@ -1,68 +1,40 @@
-"""Публичный сайт-каталог. Заведения добавляются и оцениваются через бота;
-сайт показывает каталог и ведёт в бота кнопками со ссылками t.me/<бот>?start=…"""
+"""Публичный сайт-каталог: списки, страница объявления, карта. Объявления добавляются в кабинете (views_account.py).
+В режиме BOT_MODE=full у объявления есть ещё кнопка «Открыть в Telegram»."""
+from urllib.parse import urlencode
+
 from django.conf import settings
 from django.core.paginator import Paginator
-from django.db.models import F
-from django.http import Http404, HttpResponseRedirect
+from django.db.models import F, Q
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 
-from catalog import queries
-from catalog.i18n import format_served_langs
-from catalog.models import Ad, Business, BusinessPhoto, BusinessVideo, Category, City, Country
+from catalog import kinds, queries
+from catalog.i18n import SERVED_LANG_LABELS, SERVED_LANGS, format_served_langs
+from catalog.models import Ad, Business, BusinessPhoto, BusinessVideo, Category, CategoryGroup, Review
 
 from . import telegram
+from .location import get_place
 from .texts import tr
 
 PAGE_SIZE = 20
-CITY_COOKIE = "site_city"
-COUNTRY_COOKIE = "site_country"
-YEAR = 60 * 60 * 24 * 365
+PARTNERS_ROW = 30  # столько партнёров в ряду на главной
 
 
-# --- страна и город -----------------------------------------------------------------
-
-def _country(request):
-    countries = list(Country.objects.filter(is_active=True).order_by("order", "code"))
-    if not countries:
-        raise Http404("Каталог ещё не открыт")
-    code = (request.GET.get("country") or request.COOKIES.get(COUNTRY_COOKIE) or "").upper()
-    return next((c for c in countries if c.code == code), countries[0]), countries
-
-
-def _city(request, country):
-    """Город из ?city=slug (запоминается) или из cookie; «all» — все города."""
-    slug = request.GET.get("city")
-    if slug is None:
-        slug = request.COOKIES.get(CITY_COOKIE, "")
-    if not slug or slug == "all":
-        return None
-    return City.objects.filter(country=country, slug=slug, is_active=True).first()
-
-
-def _remember(request, response, country, city):
-    if "country" in request.GET:
-        response.set_cookie(COUNTRY_COOKIE, country.code, max_age=YEAR, samesite="Lax")
-    if "city" in request.GET:
-        response.set_cookie(CITY_COOKIE, city.slug if city else "all", max_age=YEAR, samesite="Lax")
-    return response
-
+# --- страна и город (см. web/location.py) ---------------------------------------------
 
 def _base(request):
-    lang = request.site_lang
-    country, countries = _country(request)
-    city = _city(request, country)
-    cities = [
-        {"slug": c.slug, "name": c.get_name(lang), "active": city is not None and c.id == city.id}
-        for c in country.cities.filter(is_active=True).order_by("order", "name_uk")
-    ]
+    """Общий контекст страниц, которые показывают заведения выбранного места."""
+    place = get_place(request)
+    if place.country is None:
+        raise Http404("Каталог ещё не открыт")
     return {
-        "lang": lang,
-        "country": country,
-        "country_name": country.get_name(lang),
-        "countries": [{"code": c.code, "name": c.get_name(lang), "active": c.id == country.id} for c in countries],
-        "city": city,
-        "city_name": city.get_name(lang) if city else "",
-        "cities": cities,
+        "lang": request.site_lang,
+        "country": place.country,
+        "country_name": place.country_name,
+        "city": place.city,
+        "city_name": place.city_name,
+        # выбор места в шапке меняет город на этой же странице, сохраняя поиск и фильтры
+        "loc_here": True,
     }
 
 
@@ -70,10 +42,25 @@ def _published(ctx):
     qs = queries.published().filter(country=ctx["country"])
     if ctx["city"]:
         qs = qs.filter(city=ctx["city"])
-    return qs.select_related("category", "city").prefetch_related("photos")
+    # надраздел категории нужен, чтобы знать тип объявления (вакансия, событие…) без лишних запросов
+    return qs.select_related(
+        "category", "category__group", "category__parent", "category__parent__group", "city"
+    ).prefetch_related("photos")
 
 
 # --- представление заведений для шаблонов --------------------------------------------
+
+def photo_url(photo):
+    if photo.image:
+        return photo.image.url
+    return telegram.media_url(photo.file_id, "photo") if photo.file_id else ""
+
+
+def video_url(video):
+    if video.video:
+        return video.video.url
+    return telegram.media_url(video.file_id, "video") if video.file_id else ""
+
 
 def _stars(rating):
     full = max(0, min(5, round(rating)))
@@ -89,8 +76,10 @@ def _item(business, lang):
         "name": business.name,
         "category": business.category.get_name(lang),
         "city": business.city.get_name(lang),
+        # главное про вакансию, событие, жильё или место: зарплата, дата, цена
+        "fact": kinds.card_fact(business, business.kind, lang),
         "description": description[:160] + ("…" if len(description) > 160 else ""),
-        "photo": telegram.media_url(photos[0].file_id, "photo") if photos else "",
+        "photo": photo_url(photos[0]) if photos else "",
         "is_partner": business.partner_active(),
         "partner_offer": business.partner_offer,
         "is_verified": business.is_verified,
@@ -113,8 +102,43 @@ def _ad(ctx, category_id=None):
     }
 
 
-def _paginate(request, qs):
-    page = Paginator(qs.order_by("-priority", "-rating_avg", "name"), PAGE_SIZE).get_page(request.GET.get("page"))
+def _filters(request, qs):
+    """Фильтры списка: ?speaks=ru — язык обслуживания, ?verified=1, ?rating=4."""
+    speaks = request.GET.get("speaks", "")
+    verified = request.GET.get("verified") == "1"
+    good = request.GET.get("rating") == "4"
+    if speaks in SERVED_LANGS:
+        # языки хранятся списком в JSON — ищем код в кавычках, это работает и в SQLite, и в PostgreSQL
+        qs = qs.filter(languages__icontains=f'"{speaks}"')
+    else:
+        speaks = ""
+    if verified:
+        qs = qs.filter(is_verified=True)
+    if good:
+        qs = qs.filter(rating_avg__gte=4)
+    reset_params = {k: v for k, v in request.GET.items() if k in {"q"}}
+    return qs, {
+        "speaks": speaks,
+        "verified": verified,
+        "rating": good,
+        "active": bool(speaks or verified or good),
+        "speaks_options": [{"code": c, "label": SERVED_LANG_LABELS[c], "selected": c == speaks} for c in SERVED_LANGS],
+        "reset_url": "?" + urlencode(reset_params) if reset_params else "?",
+    }
+
+
+# Порядок в списке: заведения — партнёры и проверенные выше, дальше по рейтингу; вакансии и жильё — так же,
+# но дальше свежие первыми; события — просто по дате, ближайшие первыми (без даты — в конце).
+ORDER = {
+    kinds.EVENT: [F("starts_at").asc(nulls_last=True), "-priority", "name", "id"],
+    kinds.JOB: ["-priority", "-approved_at", "-id"],
+    kinds.HOUSING: ["-priority", "-approved_at", "-id"],
+}
+DEFAULT_ORDER = ["-priority", "-rating_avg", "name", "id"]
+
+
+def _paginate(request, qs, kind=kinds.BUSINESS):
+    page = Paginator(qs.order_by(*ORDER.get(kind, DEFAULT_ORDER)), PAGE_SIZE).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)
     params.pop("lang", None)
@@ -128,42 +152,88 @@ def home(request):
     ctx = _base(request)
     lang = ctx["lang"]
     qs = _published(ctx)
-    sections = []
-    for section in queries.sections():
-        count = queries.in_category(qs, section.id).count()
-        sections.append({"slug": section.slug, "label": section.get_name(lang), "emoji": section.emoji, "count": count})
+    # партнёры — отдельным рядом, который листается вбок; остальные — по 20 на страницу, сначала новые
+    page = Paginator(qs.exclude(priority=2).order_by("-approved_at", "-id"), PAGE_SIZE).get_page(request.GET.get("page"))
     ctx.update(
-        sections=sections,
-        partners=[_item(b, lang) for b in qs.filter(priority=2).order_by("-rating_avg", "name")[:6]],
-        newest=[_item(b, lang) for b in qs.order_by("-approved_at")[:8]],
+        partners=[_item(b, lang) for b in qs.filter(priority=2).order_by("-rating_avg", "name")[:PARTNERS_ROW]],
+        newest=[_item(b, lang) for b in page.object_list],
+        page=page,
         ad=_ad(ctx),
         total=qs.count(),
     )
-    return _remember(request, render(request, "web/home.html", ctx), ctx["country"], ctx["city"])
+    return render(request, "web/home.html", ctx)
+
+
+def _crumbs(lang, group=None, section=None):
+    crumbs = []
+    if group is not None:
+        crumbs.append({"url": f"/g/{group.slug}/", "label": group.get_name(lang)})
+    if section is not None:
+        crumbs.append({"url": f"/c/{section.slug}/", "label": section.get_name(lang)})
+    return crumbs
+
+
+def _list_page(request, ctx, qs, ad_category_id=None, kind=kinds.BUSINESS, **extra):
+    """Общая часть страниц со списком заведений: фильтры, страницы, реклама."""
+    lang = ctx["lang"]
+    qs, filters = _filters(request, qs)
+    # у вакансий, жилья и мест нет «языков обслуживания», у вакансий и жилья — отзывов
+    filters["show_speaks"] = kind in kinds.WITH_SPEAKS_FILTER
+    filters["show_rating"] = kind in kinds.WITH_REVIEWS
+    page, page_base = _paginate(request, qs, kind)
+    ctx.update(
+        items=[_item(b, lang) for b in page.object_list],
+        page=page,
+        page_base=page_base,
+        found=tr(lang, "found", count=page.paginator.count),
+        ad=_ad(ctx, ad_category_id),
+        filters=filters,
+        **extra,
+    )
+    return render(request, "web/list.html", ctx)
+
+
+def group(request, slug):
+    """Надраздел: все заведения его разделов, разделы — чипами."""
+    ctx = _base(request)
+    lang = ctx["lang"]
+    grp = get_object_or_404(CategoryGroup, slug=slug, is_active=True)
+    sections = list(grp.sections.filter(is_active=True, parent__isnull=True).order_by("order", "name_uk"))
+    chips = [{"url": f"/g/{grp.slug}/", "label": tr(lang, "all_in_section"), "active": True}]
+    chips += [{"url": f"/c/{x.slug}/", "label": x.get_name(lang), "active": False} for x in sections]
+    return _list_page(
+        request,
+        ctx,
+        queries.in_group(_published(ctx), grp.id),
+        title=grp.get_name(lang),
+        crumbs=_crumbs(lang, grp),
+        chips=chips if sections else [],
+        cat_group=grp.slug,
+        cat_group_page=True,
+        kind=grp.kind,
+    )
 
 
 def category(request, slug):
     ctx = _base(request)
     lang = ctx["lang"]
-    cat = get_object_or_404(Category.objects.select_related("parent"), slug=slug, is_active=True)
+    cat = get_object_or_404(Category.objects.select_related("parent", "parent__group", "group"), slug=slug, is_active=True)
     section = cat.parent or cat
-    qs = queries.in_category(_published(ctx), cat.id)
-    page, page_base = _paginate(request, qs)
-    ctx.update(
+    children = list(section.children.filter(is_active=True).order_by("order", "name_uk"))
+    chips = [{"url": f"/c/{section.slug}/", "label": tr(lang, "all_in_section"), "active": cat.id == section.id}]
+    chips += [{"url": f"/c/{c.slug}/", "label": c.get_name(lang), "active": c.id == cat.id} for c in children]
+    return _list_page(
+        request,
+        ctx,
+        queries.in_category(_published(ctx), cat.id),
+        ad_category_id=cat.id,
         title=cat.get_name(lang),
-        emoji=section.emoji,
-        section={"slug": section.slug, "label": section.get_name(lang), "active": cat.id == section.id},
-        children=[
-            {"slug": c.slug, "label": c.get_name(lang), "active": c.id == cat.id}
-            for c in section.children.filter(is_active=True).order_by("order", "name_uk")
-        ],
-        items=[_item(b, lang) for b in page.object_list],
-        page=page,
-        page_base=page_base,
-        found=tr(lang, "found", count=page.paginator.count),
-        ad=_ad(ctx, cat.id),
+        crumbs=_crumbs(lang, section.group, section),
+        chips=chips if children else [],
+        cat_current=cat.slug,
+        cat_group=section.group.slug if section.group else "",
+        kind=section.group.kind if section.group else kinds.BUSINESS,
     )
-    return _remember(request, render(request, "web/list.html", ctx), ctx["country"], ctx["city"])
 
 
 def search(request):
@@ -172,24 +242,21 @@ def search(request):
     query = " ".join(request.GET.get("q", "").split())[:64]
     if len(query) < 2:
         return redirect("web:home")
-    qs = queries.text_search(_published(ctx), query)
-    page, page_base = _paginate(request, qs)
-    ctx.update(
+    return _list_page(
+        request,
+        ctx,
+        queries.text_search(_published(ctx), query),
         title=tr(lang, "search_title", query=query),
         query=query,
-        items=[_item(b, lang) for b in page.object_list],
-        page=page,
-        page_base=page_base,
-        found=tr(lang, "found", count=page.paginator.count),
-        ad=_ad(ctx),
     )
-    return _remember(request, render(request, "web/list.html", ctx), ctx["country"], ctx["city"])
 
 
 def business(request, pk):
     lang = request.site_lang
     obj = get_object_or_404(
-        queries.published().select_related("category", "category__parent", "city", "country").prefetch_related(
+        queries.published().select_related(
+            "category", "category__parent", "category__group", "category__parent__group", "city", "country"
+        ).prefetch_related(
             "photos", "videos"
         ),
         pk=pk,
@@ -199,23 +266,43 @@ def business(request, pk):
         {"stars": _stars(r.rating), "author": r.author_name(), "text": r.text, "date": r.created_at}
         for r in obj.reviews.filter(is_visible=True).select_related("author")[:30]
     ]
+    user = request.tg_user
+    my_review = Review.objects.filter(business=obj, author=user).first() if user else None
     section = obj.category.parent or obj.category
+    kind = obj.kind
+    hours_key = f"hours_label.{kind}"
     ctx = {
         "b": obj,
+        "kind": kind,
+        # поля анкеты по типу: зарплата и условия, дата и вход, цена и комнаты, как добраться
+        "rows": kinds.detail_rows(obj, kind, lang),
+        "show_reviews": kind in kinds.WITH_REVIEWS,
+        # у события без точной даты расписание уже показано в строке «Когда»
+        "hours_text": "" if kind == kinds.EVENT and not obj.starts_at else obj.hours,
+        "hours_label": kinds.tx(lang, hours_key) if hours_key in kinds.TEXTS else tr(lang, "hours"),
         "item": _item(obj, lang),
         "description": obj.get_description(lang),
-        "photos": [telegram.media_url(p.file_id, "photo") for p in obj.photos.all()],
-        "videos": [telegram.media_url(v.file_id, "video") for v in obj.videos.all()],
-        "section": {"slug": section.slug, "label": section.get_name(lang)},
-        "category_slug": obj.category.slug,
+        "photos": [url for url in (photo_url(p) for p in obj.photos.all()) if url],
+        "videos": [url for url in (video_url(v) for v in obj.videos.all()) if url],
+        "crumbs": _crumbs(lang, section.group, section),
+        "category_slug": obj.category.slug if obj.category_id != section.id else "",
+        "cat_current": obj.category.slug,
+        "cat_group": section.group.slug if section.group else "",
         "maps_url": obj.maps_url(),
+        "website_url": obj.website if obj.website.lower().startswith(("http://", "https://")) else "",
         "telegram_url": f"https://t.me/{obj.telegram}" if obj.telegram else "",
         "instagram_url": f"https://instagram.com/{obj.instagram}" if obj.instagram else "",
         "phone_href": "tel:" + "".join(ch for ch in obj.phone if ch.isdigit() or ch == "+") if obj.phone else "",
         "reviews": reviews,
-        "review_url": telegram.bot_link(f"review_{obj.id}"),
-        "open_in_bot_url": telegram.bot_link(f"biz_{obj.id}"),
+        # в боте карточку можно открыть, только когда он работает полностью (BOT_MODE=full)
+        "open_in_bot_url": telegram.bot_link(f"biz_{obj.id}") if settings.BOT_MODE == "full" else "",
         "reviews_count": tr(lang, "reviews_count", count=obj.rating_count),
+        "is_owner": user is not None and obj.owner_id == user.id,
+        "my_review": my_review,
+        "login_url": "/login/?" + urlencode({"next": f"/b/{obj.id}/#reviews"}),
+        "point": {"lat": obj.latitude, "lng": obj.longitude, "name": obj.name}
+        if obj.latitude is not None and obj.longitude is not None
+        else None,
     }
     return render(request, "web/business.html", ctx)
 
@@ -223,7 +310,13 @@ def business(request, pk):
 def tg_file(request, kind, file_id):
     """Скачивает фото/видео заведения из Telegram (один раз) и перенаправляет на файл."""
     model = {"photo": BusinessPhoto, "video": BusinessVideo}.get(kind)
-    if model is None or not model.objects.filter(file_id=file_id, business__status=Business.Status.APPROVED).exists():
+    if model is None:
+        raise Http404
+    # опубликованные видят все; свои заведения (на модерации, скрытые) — только владелец в кабинете
+    allowed = Q(business__status=Business.Status.APPROVED)
+    if request.tg_user:
+        allowed |= Q(business__owner=request.tg_user)
+    if not model.objects.filter(allowed, file_id=file_id).exists():
         raise Http404
     name = telegram.fetch(file_id, kind)
     if not name:
@@ -236,8 +329,88 @@ def tg_file(request, kind, file_id):
 def ad_click(request, pk):
     ad = get_object_or_404(Ad, pk=pk, is_active=True)
     Ad.objects.filter(pk=pk).update(clicks=F("clicks") + 1)
-    return HttpResponseRedirect(ad.url or "/")
+    # ссылку рекламы задаёт админ; переходим только по http(s)
+    target = ad.url if ad.url.lower().startswith(("http://", "https://")) else "/"
+    return HttpResponseRedirect(target)
 
 
 def not_found(request, exception=None):
     return render(request, "web/404.html", status=404)
+
+
+# --- карта и страницы -------------------------------------------------------------------
+
+def map_view(request):
+    ctx = _base(request)
+    lang = ctx["lang"]
+    qs = _published(ctx).filter(latitude__isnull=False, longitude__isnull=False)
+    # фильтр: надраздел /map/?g=venues, раздел /map/?c=food, подкатегория /map/?c=restaurants
+    slug = request.GET.get("c", "")
+    cat = (
+        Category.objects.select_related("parent__group", "group").filter(slug=slug, is_active=True).first()
+        if slug else None
+    )
+    group_slug = request.GET.get("g", "")
+    grp = CategoryGroup.objects.filter(slug=group_slug, is_active=True).first() if group_slug and not cat else None
+    if cat:
+        qs = queries.in_category(qs, cat.id)
+    elif grp:
+        qs = queries.in_group(qs, grp.id)
+    cat_group = (cat.parent or cat).group if cat else grp
+    points = [
+        {
+            "lat": b.latitude,
+            "lng": b.longitude,
+            "name": b.name,
+            "url": f"/b/{b.id}/",
+            "category": b.category.get_name(lang),
+            "partner": b.partner_active(),
+            "verified": b.is_verified,
+            "rating": f"{b.rating_avg:.1f}" if b.rating_count else "",
+        }
+        for b in qs.order_by("-priority", "name")[:1000]
+    ]
+    ctx.update(
+        points=points,
+        map_cat=cat.slug if cat else "",
+        map_group=cat_group.slug if cat_group else "",
+        map_group_page=grp is not None,
+        map_label=(cat or grp).get_name(lang) if (cat or grp) else "",
+    )
+    return render(request, "web/map.html", ctx)
+
+
+def page(request, name):
+    templates = {"about": "web/about.html", "for-business": "web/for_business.html", "privacy": "web/privacy.html"}
+    if name not in templates:
+        raise Http404
+    return render(
+        request,
+        templates[name],
+        {
+            "country_name": get_place(request).country_name,
+            "operator": settings.OPERATOR_NAME,
+            "contact": settings.SUPPORT_CONTACT,
+        },
+    )
+
+
+# --- для поисковиков --------------------------------------------------------------------
+
+def robots_txt(request):
+    lines = ["User-agent: *", "Disallow: /my/", "Disallow: /login/", "Disallow: /go/", "Disallow: /search/", "Disallow: /tg/"]
+    if settings.SITE_URL.startswith("https://"):
+        lines.append(f"Sitemap: {settings.SITE_URL.rstrip('/')}/sitemap.xml")
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; charset=utf-8")
+
+
+def sitemap_xml(request):
+    """Главная, страницы, надразделы, разделы и опубликованные заведения (до 5000 самых свежих)."""
+    base = settings.SITE_URL.rstrip("/") if settings.SITE_URL else request.build_absolute_uri("/").rstrip("/")
+    paths = ["/", "/map/", "/about/", "/for-business/"]
+    paths += [f"/g/{slug}/" for slug in CategoryGroup.objects.filter(is_active=True).values_list("slug", flat=True)]
+    paths += [f"/c/{slug}/" for slug in Category.objects.filter(is_active=True).values_list("slug", flat=True)]
+    paths += [f"/b/{pk}/" for pk in queries.published().order_by("-approved_at").values_list("id", flat=True)[:5000]]
+    body = "".join(f"<url><loc>{base}{path}</loc></url>" for path in paths)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
+    return HttpResponse(xml, content_type="application/xml; charset=utf-8")

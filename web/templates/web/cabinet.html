@@ -1,0 +1,52 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.cabinet_title }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="page-head">
+    <h1 class="page-title">{{ T.cabinet_title }}</h1>
+    <a class="btn" href="/my/new/">+ {{ T.cabinet_add }}</a>
+  </div>
+  <p class="muted">{{ logged_in_as }}</p>
+
+  {% if items %}
+  <div class="my-list">
+    {% for it in items %}
+    <div class="my-item">
+      <div class="my-item__media">{% if it.photo %}<img src="{{ it.photo }}" alt="">{% else %}<span class="card__placeholder">{{ it.b.name|slice:":1" }}</span>{% endif %}</div>
+      <div class="my-item__body">
+        <h3>{{ it.b.name }}</h3>
+        <p class="card__meta">{{ it.category }} · {{ it.city }}</p>
+        <p><span class="status status--{% if it.expired %}rejected{% else %}{{ it.b.status }}{% endif %}">{% if it.expired %}{{ T.status_expired }}{% else %}{{ it.status }}{% endif %}</span>
+          {% if it.b.is_partner %}<span class="badge badge--partner">{{ T.badge_partner }}</span>{% endif %}
+          {% if it.b.is_verified %}<span class="badge badge--verified">{{ T.badge_verified }}</span>{% endif %}
+        </p>
+        {% if it.reason %}<p class="error-text">{{ it.reason }}</p>{% endif %}
+        {% if it.expiry %}<p class="{% if it.expired %}error-text{% else %}muted{% endif %}">{{ it.expiry }}</p>{% endif %}
+        <p class="muted">{{ it.views }}{% if it.b.rating_count %} · ★ {{ it.b.rating_avg|floatformat:1 }} ({{ it.b.rating_count }}){% endif %}</p>
+      </div>
+      <div class="my-item__actions">
+        {% if it.can_renew %}
+        <form action="/my/{{ it.b.id }}/renew/" method="post">{% csrf_token %}
+          <button class="btn btn--small{% if not it.expired %} btn--ghost{% endif %}" type="submit">{{ T.cabinet_renew }}</button>
+        </form>
+        {% endif %}
+        {% if it.b.status == "approved" and not it.expired %}<a class="btn btn--ghost btn--small" href="/b/{{ it.b.id }}/">{{ T.cabinet_open }}</a>{% endif %}
+        <a class="btn btn--ghost btn--small" href="/my/{{ it.b.id }}/edit/">{{ T.cabinet_edit }}</a>
+        {% if it.b.status == "approved" or it.b.status == "hidden" %}
+        <form action="/my/{{ it.b.id }}/visibility/" method="post">{% csrf_token %}
+          <button class="btn btn--ghost btn--small" type="submit">{% if it.b.status == "approved" %}{{ T.cabinet_hide }}{% else %}{{ T.cabinet_show }}{% endif %}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="note">{{ T.cabinet_upsell }} <a href="/for-business/">{{ T.nav_for_business }} →</a></p>
+  {% else %}
+  <div class="empty">
+    <p>{{ T.cabinet_empty }}</p>
+    <a class="btn" href="/my/new/">+ {{ T.cabinet_add }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -10,41 +10,39 @@
       <input type="search" name="q" placeholder="{{ T.search_placeholder }}" aria-label="{{ T.btn_search }}" required minlength="2">
       <button class="btn" type="submit">{{ T.btn_search }}</button>
     </form>
-    {% include "web/_cities.html" %}
   </div>
 </section>
 
 <div class="wrap">
   {% include "web/_ad.html" %}
 
-  <section class="block">
-    <h2>{{ T.sections_title }}</h2>
-    <div class="sections">
-      {% for s in sections %}
-      <a class="section" href="/c/{{ s.slug }}/">
-        <span class="section__emoji" aria-hidden="true">{{ s.emoji }}</span>
-        <span class="section__label">{{ s.label }}</span>
-        <span class="section__count">{{ s.count }}</span>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
-
   {% if partners %}
   <section class="block">
-    <h2>{{ T.partners_title }}</h2>
-    <div class="grid">{% for it in partners %}{% include "web/_card.html" %}{% endfor %}</div>
+    <div class="row-head">
+      <h2>{{ T.partners_title }}</h2>
+      <div class="row-head__arrows" data-row-arrows hidden>
+        <button class="row-arrow" type="button" data-row-prev aria-label="{{ T.page_prev }}">‹</button>
+        <button class="row-arrow" type="button" data-row-next aria-label="{{ T.page_next }}">›</button>
+      </div>
+    </div>
+    <div class="row-scroll" data-row>{% for it in partners %}{% include "web/_card.html" %}{% endfor %}</div>
   </section>
   {% endif %}
 
   {% if newest %}
-  <section class="block">
+  <section class="block" id="new">
     <h2>{{ T.new_title }}</h2>
     <div class="grid">{% for it in newest %}{% include "web/_card.html" %}{% endfor %}</div>
+    {% if page.has_other_pages %}
+    <nav class="pager">
+      {% if page.has_previous %}<a class="btn btn--ghost" href="?page={{ page.previous_page_number }}#new">{{ T.page_prev }}</a>{% endif %}
+      <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn btn--ghost" href="?page={{ page.next_page_number }}#new">{{ T.page_next }}</a>{% endif %}
+    </nav>
+    {% endif %}
   </section>
   {% endif %}
 
-  {% if add_url %}
   <section class="cta">
     <div>
       <h2>{{ T.cta_title }}</h2>
@@ -52,6 +50,5 @@
     </div>
     <a class="btn btn--light" href="{{ add_url }}">{{ T.cta_btn }}</a>
   </section>
-  {% endif %}
 </div>
 {% endblock %}

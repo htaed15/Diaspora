@@ -5,37 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ brand }} — {{ T.hero_title }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ T.hero_sub }}{% endblock %}">
+  <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+  <meta property="og:title" content="{{ brand }}">
+  <meta property="og:type" content="website">
   {% block meta %}{% endblock %}
-  <link rel="stylesheet" href="{% static 'web/site.css' %}">
+  <link rel="icon" type="image/svg+xml" href="{% static 'web/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'web/site.css' %}?v={{ assets_v }}">
+  <script src="{% static 'web/site.js' %}?v={{ assets_v }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="topbar">
     <div class="wrap topbar__row">
       <a class="logo" href="/"><span class="logo__mark" aria-hidden="true">◎</span>{{ brand }}</a>
+      <div class="topbar__tools">
+        {% include "web/_cities.html" %}
+        {% include "web/_catalog.html" with cur=cat_current cur_group=cat_group group_page=cat_group_page %}
+      </div>
       {% block header_search %}
       <form class="topbar__search" action="/search/" method="get" role="search">
         <input type="search" name="q" value="{{ query|default:'' }}" placeholder="{{ T.search_placeholder }}" aria-label="{{ T.btn_search }}">
       </form>
       {% endblock %}
       <nav class="topbar__nav">
+        <a class="topbar__link" href="/map/">{{ T.nav_map }}</a>
+        <a class="topbar__link hide-sm" href="/for-business/">{{ T.nav_for_business }}</a>
         <div class="langs">
           {% for l in lang_links %}<a href="{{ l.url }}" class="{% if l.active %}is-active{% endif %}" hreflang="{{ l.code }}">{{ l.code|upper }}</a>{% endfor %}
         </div>
-        {% if add_url %}<a class="btn btn--small" href="{{ add_url }}">{{ T.nav_add }}</a>{% endif %}
+        {% if site_user %}
+          <a class="btn btn--small" href="/my/">{{ T.nav_cabinet }}</a>
+        {% else %}
+          <a class="btn btn--small btn--ghost" href="/login/?next={{ request.get_full_path|urlencode }}">{{ T.nav_login }}</a>
+        {% endif %}
       </nav>
     </div>
   </header>
+
+  {% if messages %}
+  <div class="wrap messages">
+    {% for m in messages %}<p class="message message--{{ m.tags }}">{{ m }}</p>{% endfor %}
+  </div>
+  {% endif %}
 
   <main>{% block content %}{% endblock %}</main>
 
   <footer class="footer">
     <div class="wrap footer__row">
       <p>{{ T.footer_text }}</p>
-      <p class="footer__links">
+      <div class="footer__links">
+        <a href="/about/">{{ T.nav_about }}</a>
+        <a href="/for-business/">{{ T.nav_for_business }}</a>
+        <a href="/map/">{{ T.nav_map }}</a>
         {% if bot_url %}<a href="{{ bot_url }}">Telegram</a>{% endif %}
-        {% if support_contact %}<span>{{ T.footer_ads }}: {{ support_contact }}</span>{% endif %}
-        {% if privacy_url %}<a href="{{ privacy_url }}">{{ T.footer_privacy }}</a>{% endif %}
-      </p>
+        <a href="{{ privacy_url }}">{{ T.footer_privacy }}</a>
+        {% if site_user %}
+        <form class="inline-form" action="/logout/" method="post">{% csrf_token %}<button class="link-button" type="submit">{{ T.nav_logout }}</button></form>
+        {% endif %}
+      </div>
     </div>
   </footer>
 </body>

@@ -2,15 +2,31 @@
 {% block title %}{{ title }}{% if city_name %} · {{ city_name }}{% endif %} — {{ brand }}{% endblock %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs"><a href="/">{{ brand }}</a>{% if section %} › <a href="/c/{{ section.slug }}/">{{ section.label }}</a>{% endif %}</nav>
-  <h1 class="page-title">{% if emoji %}<span aria-hidden="true">{{ emoji }}</span> {% endif %}{{ title }}</h1>
-  {% include "web/_cities.html" %}
-  {% if children %}
+  <nav class="crumbs"><a href="/">{{ brand }}</a>{% for c in crumbs %} › <a href="{{ c.url }}">{{ c.label }}</a>{% endfor %}</nav>
+  <h1 class="page-title">{{ title }}</h1>
+  {% if chips %}
   <div class="chips chips--sub">
-    <a class="chip{% if section.active %} is-active{% endif %}" href="/c/{{ section.slug }}/">{{ T.all_in_section }}</a>
-    {% for c in children %}<a class="chip{% if c.active %} is-active{% endif %}" href="/c/{{ c.slug }}/">{{ c.label }}</a>{% endfor %}
+    {% for c in chips %}<a class="chip{% if c.active %} is-active{% endif %}" href="{{ c.url }}">{{ c.label }}</a>{% endfor %}
   </div>
   {% endif %}
+
+  <form class="filters" method="get">
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+    {% if filters.show_speaks %}
+    <label class="filters__item">{{ T.filter_speaks }}
+      <select name="speaks">
+        <option value="">{{ T.filter_any }}</option>
+        {% for o in filters.speaks_options %}<option value="{{ o.code }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label class="filters__item check"><input type="checkbox" name="verified" value="1"{% if filters.verified %} checked{% endif %}> {{ T.filter_verified }}</label>
+    {% if filters.show_rating %}
+    <label class="filters__item check"><input type="checkbox" name="rating" value="4"{% if filters.rating %} checked{% endif %}> {{ T.filter_rating }}</label>
+    {% endif %}
+    <button class="btn btn--small" type="submit">{{ T.filter_apply }}</button>
+    {% if filters.active %}<a class="filters__reset" href="{{ filters.reset_url }}">{{ T.filter_reset }}</a>{% endif %}
+  </form>
 
   <p class="muted found">{{ found }}{% if city_name %} · {{ city_name }}{% endif %}</p>
   {% include "web/_ad.html" %}
@@ -20,7 +36,7 @@
   {% else %}
   <div class="empty">
     <p>{{ T.nothing }}</p>
-    {% if add_url %}<a class="btn" href="{{ add_url }}">{{ T.cta_btn }}</a>{% endif %}
+    <a class="btn" href="{{ add_url }}">{{ T.cta_btn }}</a>
   </div>
   {% endif %}
 

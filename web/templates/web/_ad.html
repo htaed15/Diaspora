@@ -1,7 +1,7 @@
 {% if ad %}
 <aside class="ad">
   <span class="ad__label">{{ T.ad_label }}</span>
-  {% if ad.url %}<a class="ad__link" href="{{ ad.url }}" rel="sponsored noopener" target="_blank">{% else %}<div class="ad__link">{% endif %}
+  {% if ad.url %}<a class="ad__link" href="{{ ad.url }}" rel="sponsored noopener" target="_blank">{# ad.url — адрес /go/ad/<id>/ на нашем сайте #}{% else %}<div class="ad__link">{% endif %}
     {% if ad.image %}<img class="ad__image" src="{{ ad.image }}" alt="{{ ad.title }}">{% endif %}
     <span class="ad__text"><strong>{{ ad.title }}</strong>{% if ad.text %} — {{ ad.text }}{% endif %}</span>
   {% if ad.url %}</a>{% else %}</div>{% endif %}

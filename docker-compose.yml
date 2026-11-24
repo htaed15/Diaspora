@@ -1,9 +1,17 @@
 # Запуск на сервере:  docker compose up -d --build
 # Сайт и админка открываются по https://SITE_DOMAIN (Caddy получает сертификат сам).
 
+# логи контейнеров не растут бесконечно
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-app: &app
   build: .
   restart: unless-stopped
+  logging: *logging
   env_file: .env
   environment:
     DB_ENGINE: postgres
@@ -17,6 +25,7 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-community}
       POSTGRES_USER: ${POSTGRES_USER:-community}
@@ -44,13 +53,15 @@ services:
 
   web:
     <<: *app
-    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --access-logfile -
+    # потоки, а не процессы: медленная загрузка видео с телефона не останавливает сайт и не съедает память
+    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 6 --timeout 120 --access-logfile -
     volumes:
       - media:/app/media
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?Задай SITE_DOMAIN в .env}
     ports:
@@ -64,13 +75,18 @@ services:
     depends_on:
       - web
 
+  # бот и воркер отправляют в Telegram фото и видео, загруженные через сайт, поэтому им нужна та же папка media
   bot:
     <<: *app
     command: python manage.py runbot
+    volumes:
+      - media:/app/media
 
   worker:
     <<: *app
     command: python manage.py runworker
+    volumes:
+      - media:/app/media
 
 volumes:
   pgdata:

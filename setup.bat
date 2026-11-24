@@ -9,7 +9,7 @@ if %errorlevel%==0 set "PY=py -3"
 
 %PY% -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"
 if errorlevel 1 (
-  echo [!] Need Python 3.10 or newer: https://www.python.org/downloads/
+  echo [!] Need Python 3.12 or newer: https://www.python.org/downloads/
   echo     During install tick "Add python.exe to PATH".
   pause
   exit /b 1

@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.utils import translation
 
 from catalog.i18n import LANGS
 
@@ -13,6 +14,24 @@ def _from_header(header):
         if code in LANGS:
             return code
     return ""
+
+
+class SecurityHeadersMiddleware:
+    """Дополнительная защита страниц сайта. Основная защита от вставки чужого кода (XSS) — экранирование
+    в шаблонах; эти правила ограничивают вред, если вставка всё же случится:
+    - чужой сайт не может показать наш во фрейме (подмена кнопок);
+    - формы отправляются только на наш сайт (нельзя увести пароль или отзыв на чужой адрес);
+    - нельзя подменить базовый адрес ссылок и встроить плагины."""
+
+    POLICY = "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response.headers.setdefault("Content-Security-Policy", self.POLICY)
+        return response
 
 
 class SiteLanguageMiddleware:
@@ -30,7 +49,11 @@ class SiteLanguageMiddleware:
             or _from_header(request.headers.get("Accept-Language"))
             or (settings.SITE_DEFAULT_LANG if settings.SITE_DEFAULT_LANG in LANGS else "ru")
         )
-        response = self.get_response(request)
+        if request.path.startswith("/" + settings.ADMIN_PATH):
+            return self.get_response(request)  # админка всегда на LANGUAGE_CODE
+        # встроенные сообщения Django (ошибки форм) — на языке сайта
+        with translation.override(request.site_lang):
+            response = self.get_response(request)
         if chosen:
             response.set_cookie(COOKIE, chosen, max_age=YEAR, samesite="Lax")
         return response

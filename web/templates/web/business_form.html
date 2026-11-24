@@ -1,0 +1,105 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}{{ title }} — {{ brand }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+  <nav class="crumbs"><a href="/my/">{{ T.cabinet_title }}</a></nav>
+  <h1 class="page-title">{{ title }}</h1>
+  <p class="muted">{{ T.form_moderation_note }}</p>
+
+  <form class="panel form" method="post" enctype="multipart/form-data" novalidate data-biz-form data-kind="{{ kind }}" data-other-cities="{{ form.other_city_ids|join:',' }}">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+
+    {% for field in form %}
+      {% if field.name == "consent" %}
+        {% if not business %}
+        <label class="check">{{ field }} <span>{{ field.label }}{% if privacy_url %} · <a href="{{ privacy_url }}" target="_blank" rel="noopener">{{ T.footer_privacy }}</a>{% endif %}</span></label>
+        {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        {% endif %}
+      {% elif field.name == "latitude" or field.name == "longitude" %}
+        {# скрытые поля точки выводятся в блоке карты ниже #}
+      {% elif field.name == "city_name" %}
+        {# показывается, когда выбран «Другой город» (без JavaScript — всегда) #}
+        <div class="field{% if field.errors %} field--error{% endif %}" data-city-name>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          <p class="hint">{{ T.f_city_name_note }}</p>
+          {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% elif field.name == "location_ok" %}
+        {# место на карте: появляется, когда вписан адрес #}
+        <div class="field locate{% if field.errors %} field--error{% endif %}" data-locate hidden
+             data-msg-found="{{ T.loc_found }}" data-msg-street="{{ T.loc_street }}" data-msg-city="{{ T.loc_city_only }}" data-msg-manual="{{ T.loc_manual }}" data-msg-search="{{ T.loc_searching }}"
+             data-msg-changed="{{ T.loc_changed }}" data-msg-need-city="{{ T.f_city_name_error }}">
+          {{ form.latitude }}{{ form.longitude }}
+          <p class="locate__title">{{ T.loc_title }}</p>
+          <button class="btn btn--ghost" type="button" data-locate-find>{{ T.loc_find }}</button>
+          <p class="hint" data-locate-status aria-live="polite"></p>
+          <div class="locate__map" data-locate-map hidden></div>
+          <label class="check" data-locate-confirm hidden>{{ field }} <span>{{ field.label }}</span></label>
+          {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% elif field.name in form.extra_fields %}
+        {# поля этого типа анкеты (зарплата, цена, комнаты…) — одной сеткой, на месте первого из них #}
+        {% if field.name == form.extra_fields.0 %}
+        <div class="form__grid">
+          {% for extra in form.extra_bound %}
+          {% if extra.check %}
+          <div class="field form__wide{% if extra.field.errors %} field--error{% endif %}">
+            <label class="check">{{ extra.field }} <span>{{ extra.field.label }}</span></label>
+          </div>
+          {% else %}
+          <div class="field{% if extra.wide %} form__wide{% endif %}{% if extra.field.errors %} field--error{% endif %}">
+            <label for="{{ extra.field.id_for_label }}">{{ extra.field.label }}</label>
+            {{ extra.field }}
+            {% if extra.field.errors %}<p class="error-text">{{ extra.field.errors.0 }}</p>{% endif %}
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% elif field.name == "languages" %}
+        <fieldset class="field">
+          <legend>{{ field.label }}</legend>
+          <div class="checks">{% for box in field %}<label class="check">{{ box.tag }} {{ box.choice_label }}</label>{% endfor %}</div>
+          {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        </fieldset>
+      {% else %}
+        {% if field.name == "phone" %}<p class="form__note">{% if contacts_required %}{{ T.f_contacts_note }}{% else %}{{ T.f_contacts_optional }}{% endif %}</p>{% endif %}
+        <div class="field{% if field.errors %} field--error{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+
+    <fieldset class="field">
+      <legend>{{ T.f_photos }}</legend>
+      {% if photos %}
+      <div class="thumbs">
+        {% for p in photos %}<label class="thumb">{% if p.url %}<img src="{{ p.url }}" alt="">{% endif %}<span><input type="checkbox" name="remove_photo" value="{{ p.id }}"> {{ T.f_remove }}</span></label>{% endfor %}
+      </div>
+      {% endif %}
+      <input type="file" name="photos" accept="image/jpeg,image/png" multiple>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>{{ T.f_videos }}</legend>
+      {% if videos %}
+      <div class="thumbs">
+        {% for v in videos %}<label class="thumb">{% if v.url %}<video src="{{ v.url }}" preload="metadata" muted></video>{% endif %}<span><input type="checkbox" name="remove_video" value="{{ v.id }}"> {{ T.f_remove }}</span></label>{% endfor %}
+      </div>
+      {% endif %}
+      <input type="file" name="videos" accept="video/mp4,video/quicktime" multiple>
+    </fieldset>
+
+    <button class="btn btn--big" type="submit">{{ T.f_save }}</button>
+  </form>
+</div>
+{{ form.city_countries|json_script:"city-countries" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{% static 'web/form.js' %}?v={{ assets_v }}"></script>
+{% endblock %}

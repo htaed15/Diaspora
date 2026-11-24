@@ -1,4 +1,6 @@
 import random
+import secrets
+from datetime import timedelta
 from urllib.parse import quote_plus
 
 from django.core.exceptions import ValidationError
@@ -10,6 +12,7 @@ from django.utils import timezone
 from .i18n import LANGS, localized
 
 LANG_CHOICES = [("uk", "Українська"), ("ru", "Русский"), ("en", "English")]
+LISTING_DAYS = 30  # столько дней показываются вакансия и объявление о жилье; потом владелец продлевает
 
 
 class TranslatedName(models.Model):
@@ -64,9 +67,48 @@ class City(TranslatedName):
         constraints = [models.UniqueConstraint(fields=["country", "slug"], name="unique_city_slug_per_country")]
 
 
-class Category(TranslatedName):
-    """Дерево из двух уровней: раздел (Еда, Красота…) → подкатегория (Парикмахеры…)."""
+class Kind(models.TextChoices):
+    """Тип анкеты. От него зависит, какие поля спрашивает сайт и как показывается карточка (catalog/kinds.py)."""
 
+    BUSINESS = "business", "Заведение или услуга"
+    JOB = "job", "Вакансия"
+    EVENT = "event", "Событие"
+    HOUSING = "housing", "Жильё"
+    PLACE = "place", "Туристическое место"
+
+
+class CategoryGroup(TranslatedName):
+    """Надраздел каталога (Заведения, Мастера, Услуги…). Объединяет разделы, сам заведений не содержит."""
+
+    slug = models.SlugField("Слаг", max_length=60, unique=True)
+    kind = models.CharField("Тип анкеты", max_length=16, choices=Kind.choices, default="business")
+    emoji = models.CharField("Эмодзи (для бота)", max_length=8, blank=True)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        verbose_name = "Надраздел"
+        verbose_name_plural = "Надразделы"
+        ordering = ["order", "name_uk"]
+
+    def label(self, lang="uk"):
+        name = self.get_name(lang)
+        return f"{self.emoji} {name}" if self.emoji else name
+
+
+class Category(TranslatedName):
+    """Каталог: надраздел (CategoryGroup) → раздел (Еда, Красота…) → подкатегория (Парикмахеры…).
+    Надраздел указывается только у разделов; у раздела подкатегорий может и не быть."""
+
+    group = models.ForeignKey(
+        CategoryGroup,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sections",
+        verbose_name="Надраздел",
+        help_text="Только для разделов (у подкатегорий не заполняется)",
+    )
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, null=True, blank=True, related_name="children", verbose_name="Раздел"
     )
@@ -184,6 +226,22 @@ class Business(models.Model):
     )
     announced = models.BooleanField("Анонсировано в каналах", default=False)
     owner_notified = models.BooleanField("Владелец уведомлён о решении", default=True)
+    admin_notified = models.BooleanField(
+        "Заявка отправлена админам", default=True, help_text="Заявки с сайта отправляет в бот воркер"
+    )
+    latitude = models.FloatField("Широта", null=True, blank=True)
+    longitude = models.FloatField("Долгота", null=True, blank=True)
+    geocoded_address = models.CharField(
+        "Адрес для карты", max_length=300, blank=True, editable=False,
+        help_text="Какой адрес искали на карте; при смене адреса координаты ищутся заново",
+    )
+
+    # Поля, которые есть только у вакансии, события, жилья или туристического места (зарплата, цена, комнаты…)
+    details = models.JSONField("Поля анкеты", default=dict, blank=True)
+    starts_at = models.DateTimeField("Начало события", null=True, blank=True)
+    # Вакансии и жильё показываются 30 дней, событие — до конца своего дня; пусто — бессрочно
+    expires_at = models.DateTimeField("Показывать до", null=True, blank=True)
+    expiry_notified = models.BooleanField("Владелец предупреждён, что срок показа кончается", default=False)
 
     views_count = models.PositiveIntegerField("Просмотры", default=0)
     views_at_last_report = models.PositiveIntegerField("Просмотров на момент отчёта", default=0)
@@ -246,6 +304,30 @@ class Business(models.Model):
         # update(), а не save(): пересчёт рейтинга не должен менять «Изменено» и статус
         Business.objects.filter(pk=self.pk).update(rating_avg=self.rating_avg, rating_count=self.rating_count)
 
+    # --- тип анкеты и срок показа ---
+
+    @property
+    def kind(self):
+        """Тип анкеты задаёт надраздел: у вакансий — «Вакансии», у событий — «События» и т. д."""
+        category = self.category
+        section = category.parent if category.parent_id else category
+        return section.group.kind if section.group_id else Kind.BUSINESS.value
+
+    def refresh_expiry(self, now=None):
+        """Считает срок показа заново: при публикации и при продлении владельцем."""
+        now = now or timezone.now()
+        kind = self.kind
+        self.expiry_notified = False  # о новом сроке воркер предупредит заново
+        if kind in (Kind.JOB, Kind.HOUSING):
+            self.expires_at = now + timedelta(days=LISTING_DAYS)
+        elif kind == Kind.EVENT:
+            self.expires_at = self.starts_at + timedelta(days=1) if self.starts_at else None
+        else:
+            self.expires_at = None
+
+    def is_expired(self, now=None):
+        return self.expires_at is not None and self.expires_at <= (now or timezone.now())
+
     # --- описание на трёх языках ---
 
     def get_description(self, lang):
@@ -272,6 +354,7 @@ class Business(models.Model):
         self.reject_reason = ""
         if not self.approved_at:
             self.approved_at = timezone.now()
+        self.refresh_expiry()
         self.owner_notified = self.owner_id is None
         if self.missing_languages() and self.source_description():
             self.translation_status = self.TranslationStatus.PENDING
@@ -285,17 +368,27 @@ class Business(models.Model):
 
     # --- ссылки для карточки ---
 
-    def maps_url(self):
+    def full_address(self):
         if not self.address:
             return ""
-        city_name = self.city.name_en or self.city.name_uk if self.city_id else ""
-        query = f"{self.address}, {city_name}" if city_name else self.address
-        return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
+        city_name = (self.city.name_en or self.city.name_uk) if self.city_id else ""
+        return f"{self.address}, {city_name}" if city_name else self.address
+
+    def maps_url(self):
+        if self.latitude is not None and self.longitude is not None:
+            return f"https://www.google.com/maps/search/?api=1&query={self.latitude},{self.longitude}"
+        if not self.address:
+            return ""
+        return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(self.full_address())
 
 
 class BusinessPhoto(models.Model):
+    """Фото из бота (file_id в Telegram) или загруженное на сайте (image). Фото с сайта бот
+    отправляет файлом один раз, а полученный file_id сохраняет — дальше шлёт по нему."""
+
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="photos", verbose_name="Заведение")
-    file_id = models.CharField("Telegram file_id", max_length=255)
+    file_id = models.CharField("Telegram file_id", max_length=255, blank=True)
+    image = models.FileField("Файл (загружен на сайте)", upload_to="photos/%Y/%m/", blank=True)
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
 
@@ -310,7 +403,8 @@ class BusinessPhoto(models.Model):
 
 class BusinessVideo(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="videos", verbose_name="Заведение")
-    file_id = models.CharField("Telegram file_id", max_length=255)
+    file_id = models.CharField("Telegram file_id", max_length=255, blank=True)
+    video = models.FileField("Файл (загружен на сайте)", upload_to="videos/%Y/%m/", blank=True)
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
 
@@ -332,6 +426,9 @@ class Review(models.Model):
     text = models.TextField("Текст", blank=True)
     language = models.CharField("Язык", max_length=2, choices=LANG_CHOICES, default="uk")
     is_visible = models.BooleanField("Показывать", default=True, help_text="Снимите, чтобы скрыть спам или оскорбления")
+    owner_notified = models.BooleanField(
+        "Владелец уведомлён", default=True, help_text="Об отзывах с сайта владельцу пишет воркер"
+    )
     created_at = models.DateTimeField("Создан", auto_now_add=True)
     updated_at = models.DateTimeField("Изменён", auto_now=True)
 
@@ -459,3 +556,46 @@ class ChannelPost(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} [{self.language}] #{self.pk}"
+
+
+class SiteLogin(models.Model):
+    """Вход на сайт через бота: сайт выдаёт одноразовый код, человек открывает бота по ссылке
+    t.me/<бот>?start=login_<код>, бот подтверждает — браузер с этим кодом входит."""
+
+    TTL = timedelta(minutes=10)
+
+    token = models.CharField("Код", max_length=64, unique=True)
+    user = models.ForeignKey(
+        TelegramUser, on_delete=models.CASCADE, null=True, blank=True, related_name="site_logins", verbose_name="Пользователь"
+    )
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+    confirmed_at = models.DateTimeField("Подтверждён", null=True, blank=True)
+    used_at = models.DateTimeField("Использован", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Вход на сайт"
+        verbose_name_plural = "Входы на сайт"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Вход #{self.pk}"
+
+    @classmethod
+    def start(cls):
+        return cls.objects.create(token=secrets.token_urlsafe(24))
+
+    def is_expired(self):
+        return timezone.now() - self.created_at > self.TTL
+
+    @classmethod
+    def confirm(cls, token, user_id):
+        """Подтверждение из бота: 'ok' | 'expired' | 'unknown'."""
+        login = cls.objects.filter(token=token).first()
+        if not login or login.used_at or login.confirmed_at:
+            return "unknown"
+        if login.is_expired():
+            return "expired"
+        login.user_id = user_id
+        login.confirmed_at = timezone.now()
+        login.save(update_fields=["user", "confirmed_at"])
+        return "ok"

@@ -1,6 +1,7 @@
 """Настройки проекта. Все секреты и параметры берутся из переменных окружения (.env)."""
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,7 +38,16 @@ def env_list(name, default=""):
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", True)
+if not DEBUG and (SECRET_KEY.startswith(("dev-insecure", "замени")) or len(SECRET_KEY) < 32):
+    raise RuntimeError(
+        "В .env нужен свой DJANGO_SECRET_KEY — случайная строка от 32 символов. "
+        'Получить: python -c "import secrets; print(secrets.token_urlsafe(50))"'
+    )
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# домен сайта добавляется сам — из SITE_DOMAIN и SITE_URL
+for _host in (env("SITE_DOMAIN").strip(), urlparse(env("SITE_URL")).hostname):
+    if _host and _host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_host)
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
@@ -61,7 +71,10 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "web.middleware.SecurityHeadersMiddleware",
     "web.middleware.SiteLanguageMiddleware",
+    "web.location.LocationMiddleware",
+    "web.auth.SiteUserMiddleware",
 ]
 
 ROOT_URLCONF = "core.urls"
@@ -95,6 +108,7 @@ if env("DB_ENGINE", "sqlite") == "postgres":
             "HOST": env("POSTGRES_HOST", "localhost"),
             "PORT": env("POSTGRES_PORT", "5432"),
             "CONN_MAX_AGE": 60,
+            "CONN_HEALTH_CHECKS": True,
         }
     }
 else:
@@ -120,7 +134,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))  # картинки рекламы и кэш фото из Telegram
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))  # загрузки с сайта, реклама, кэш фото из Telegram
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # поля формы; сами файлы пишутся во временные файлы
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
@@ -130,6 +146,7 @@ if not DEBUG:  # на сервере за Caddy (HTTPS)
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # месяц: браузер сам открывает сайт по https
 
 LOGGING = {
     "version": 1,
@@ -142,17 +159,22 @@ LOGGING = {
 
 # --- Бот и платформа --------------------------------------------------------
 
-PROJECT_NAME = env("PROJECT_NAME", "Diaspora")  # рабочее название: в приветствии бота и шапке админки
-SITE_URL = env("SITE_URL")  # адрес сайта, например https://diaspora.example — для ссылок из бота
+PROJECT_NAME = env("PROJECT_NAME", "Diasporain")  # рабочее название: в приветствии бота и шапке админки
+SITE_URL = env("SITE_URL")  # адрес сайта, например https://diasporain.com — для ссылок из бота
 ADMIN_PATH = env("ADMIN_PATH", "admin/").strip("/") + "/"  # на сервере лучше неочевидный путь
 SITE_DEFAULT_LANG = env("SITE_DEFAULT_LANG", "ru")  # язык сайта, если браузер не подсказал свой
 
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME").lstrip("@")  # для кнопок сайта; пусто — узнаем по токену
 TELEGRAM_ADMIN_IDS = [int(x) for x in env_list("TELEGRAM_ADMIN_IDS")]
+# Что умеет бот: "auth" — только подтверждает вход на сайт (каталог, анкеты и отзывы живут на сайте);
+# "full" — в боте работает и весь каталог: поиск, анкеты, отзывы.
+BOT_MODE = "full" if env("BOT_MODE", "auth").strip().lower() == "full" else "auth"
 # Страны и их новостные каналы настраиваются в админке (Страны), а не здесь.
 ADMIN_LANGUAGE = env("ADMIN_LANGUAGE", "ru")  # язык сообщений админам в боте
-PRIVACY_URL = env("PRIVACY_URL")  # ссылка на политику конфиденциальности (например, telegra.ph)
+# Политика конфиденциальности: по умолчанию — страница /privacy/ на сайте
+PRIVACY_URL = env("PRIVACY_URL") or (f"{SITE_URL.rstrip('/')}/privacy/" if SITE_URL.startswith("https://") else "")
+OPERATOR_NAME = env("OPERATOR_NAME")  # кто отвечает за данные (имя или компания) — для политики конфиденциальности
 SUPPORT_CONTACT = env("SUPPORT_CONTACT")  # куда писать по вопросам данных: @username или e-mail
 
 # Автоперевод через Anthropic API. Без ключа показывается оригинал описания.
@@ -164,6 +186,12 @@ DIGEST_WEEKDAY = env_int("DIGEST_WEEKDAY", 6)  # 0 = понедельник, 6 =
 DIGEST_HOUR = env_int("DIGEST_HOUR", 18)
 # Отчёт владельцу о просмотрах: каждые N дней после публикации, в дневное время
 OWNER_REPORT_DAYS = env_int("OWNER_REPORT_DAYS", 30)
+# Карты OpenStreetMap показываются только если браузер сообщает серверу карт адрес нашего сайта (Referer).
+# Django по умолчанию это запрещает ("same-origin") — разрешаем передавать только домен, без пути страницы.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+# Координаты заведений по адресу для карты (OpenStreetMap Nominatim, бесплатно, 1 запрос в секунду)
+GEOCODING_ENABLED = env_bool("GEOCODING_ENABLED", True)
 
 SENTRY_DSN = env("SENTRY_DSN")
 if SENTRY_DSN:  # pragma: no cover

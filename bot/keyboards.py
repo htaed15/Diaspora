@@ -24,7 +24,7 @@ class CityCb(CallbackData, prefix="city"):
 
 
 class CatCb(CallbackData, prefix="cat"):
-    id: int  # 0 = корень
+    id: int  # 0 — корень, <0 — надраздел (-id), >0 — раздел или подкатегория
     ctx: str  # "s" — просмотр, "sa" — список заведений, "a" — выбор в анкете
 
 
@@ -123,7 +123,8 @@ def categories(items, ctx, lang, *, parent_id=0, back_to=None):
     """items: [(id, label)]. В режиме просмотра у раздела есть кнопка «Всё в разделе»."""
     builder = InlineKeyboardBuilder()
     for cat_id, label in items:
-        target_ctx = ctx if ctx == "a" else ("sa" if parent_id else "s")
+        # в подкатегориях — сразу список заведений; надразделы и разделы раскрываются дальше
+        target_ctx = ctx if ctx == "a" else ("sa" if parent_id > 0 else "s")
         builder.button(text=label, callback_data=CatCb(id=cat_id, ctx=target_ctx))
     builder.adjust(2)
     if parent_id and ctx != "a":
@@ -266,4 +267,13 @@ def edit_fields(business_id, lang):
     for field_name in EDITABLE_FIELDS:
         builder.button(text=t(lang, f"field_{field_name}"), callback_data=EditCb(id=business_id, field=field_name))
     builder.adjust(2)
+    return builder.as_markup()
+
+
+def login_confirm(token, lang):
+    """Подтверждение входа на сайт. Токен 32 символа: вместе с префиксом укладывается в 64 байта."""
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t(lang, "btn_login_yes"), callback_data=f"login:{token}")
+    builder.button(text=t(lang, "btn_login_no"), callback_data="login:no")
+    builder.adjust(1)
     return builder.as_markup()

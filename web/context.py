@@ -1,9 +1,26 @@
-from django.conf import settings
+from collections import defaultdict
+from pathlib import Path
 
+from django.conf import settings
+from django.db.models import Count
+from django.utils.functional import cached_property
+
+from catalog import queries
 from catalog.i18n import LANG_NAMES, LANGS
+from catalog.models import Category, CategoryGroup
 
 from . import telegram
-from .texts import all_texts
+from .location import get_place
+from .texts import all_texts, tr
+
+
+def _assets_version():
+    """Метка для ссылок на site.css и site.js: после обновления сайта браузер берёт свежие файлы, а не старые из памяти."""
+    folder = Path(__file__).resolve().parent / "static" / "web"
+    try:
+        return str(int(max((folder / name).stat().st_mtime for name in ("site.css", "site.js", "form.js"))))
+    except OSError:
+        return "1"
 
 
 def site(request):
@@ -20,8 +37,80 @@ def site(request):
         "T": all_texts(lang, settings.PROJECT_NAME),
         "brand": settings.PROJECT_NAME,
         "lang_links": lang_links,
-        "bot_url": telegram.bot_link(),
-        "add_url": telegram.bot_link("add"),
-        "privacy_url": settings.PRIVACY_URL,
+        # пока бот нужен только для входа (BOT_MODE=auth), сайт на него не ссылается
+        "bot_url": telegram.bot_link() if settings.BOT_MODE == "full" else "",
+        "add_url": "/my/new/",
+        "privacy_url": "/privacy/",
         "support_contact": settings.SUPPORT_CONTACT,
+        "site_user": _user_label(getattr(request, "tg_user", None)),
+        "place": get_place(request),
+        "assets_v": _assets_version(),  # два обращения к диску на страницу — недорого
+        "catalog_menu": CatalogMenu(request, lang),
     }
+
+
+class CatalogMenu:
+    """Каталог для кнопки «Каталог»: надразделы → разделы → подкатегории с числом заведений
+    в выбранных стране и городе. Считается при первом обращении из шаблона."""
+
+    def __init__(self, request, lang):
+        self.request = request
+        self.lang = lang
+
+    @cached_property
+    def groups(self):
+        place = get_place(self.request)
+        if place.country is None:
+            return []
+        qs = queries.published().filter(country=place.country)
+        if place.city:
+            qs = qs.filter(city=place.city)
+        counts = dict(qs.values_list("category_id").annotate(n=Count("id")).order_by())
+        categories = list(Category.objects.order_by("order", "name_uk"))
+        in_children = defaultdict(int)
+        children = defaultdict(list)
+        for c in categories:
+            if c.parent_id:
+                in_children[c.parent_id] += counts.get(c.id, 0)
+                if c.is_active:
+                    children[c.parent_id].append(c)
+        by_group = defaultdict(list)
+        for s in categories:
+            if s.parent_id is None and s.is_active:
+                by_group[s.group_id].append({
+                    "slug": s.slug,
+                    "label": s.get_name(self.lang),
+                    "count": counts.get(s.id, 0) + in_children[s.id],
+                    "subs": [
+                        {"slug": c.slug, "label": c.get_name(self.lang), "count": counts.get(c.id, 0)}
+                        for c in children[s.id]
+                    ],
+                })
+        result = []
+        shown = set()
+        for g in CategoryGroup.objects.filter(is_active=True).order_by("order", "name_uk"):
+            sections = by_group.get(g.id)
+            if sections:
+                shown.add(g.id)
+                result.append({
+                    "slug": g.slug,
+                    "label": g.get_name(self.lang),
+                    "count": sum(x["count"] for x in sections),
+                    "sections": sections,
+                })
+        # разделы без надраздела (или в выключенном) — в конце, в «Другом»
+        loose = [x for group_id, sections in by_group.items() if group_id not in shown for x in sections]
+        if loose:
+            result.append({
+                "slug": "",
+                "label": tr(self.lang, "cat_other"),
+                "count": sum(x["count"] for x in loose),
+                "sections": loose,
+            })
+        return result
+
+
+def _user_label(user):
+    if user is None:
+        return None
+    return {"name": user.first_name or (f"@{user.username}" if user.username else "Telegram")}

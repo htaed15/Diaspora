@@ -47,6 +47,25 @@ TEXTS = {
     "btn_city": {"uk": "🏙 Місто", "ru": "🏙 Город", "en": "🏙 City"},
     "btn_lang": {"uk": "🌐 Мова", "ru": "🌐 Язык", "en": "🌐 Language"},
     "cmd_start": {"uk": "Головне меню", "ru": "Главное меню", "en": "Main menu"},
+    # --- режим «только вход на сайт» (BOT_MODE=auth) ---
+    "cmd_start_auth": {"uk": "Вхід на сайт", "ru": "Вход на сайт", "en": "Sign in to the website"},
+    "auth_only": {
+        "uk": "Цей бот потрібен лише для входу на сайт {name}.\n\n"
+              "Каталог, оголошення й відгуки — на сайті. Щоб увійти, натисніть там «Увійти»: "
+              "сайт відкриє цей бот і попросить підтвердити вхід.",
+        "ru": "Этот бот нужен только для входа на сайт {name}.\n\n"
+              "Каталог, объявления и отзывы — на сайте. Чтобы войти, нажмите там «Войти»: "
+              "сайт откроет этот бот и попросит подтвердить вход.",
+        "en": "This bot is only for signing in to the {name} website.\n\n"
+              "The directory, listings and reviews are on the website. To sign in, press “Sign in” there: "
+              "the website opens this bot and asks you to confirm.",
+    },
+    "auth_only_short": {
+        "uk": "Ця кнопка більше не працює: усе тепер на сайті.",
+        "ru": "Эта кнопка больше не работает: всё теперь на сайте.",
+        "en": "This button no longer works: everything is on the website now.",
+    },
+    "btn_open_site": {"uk": "Відкрити сайт", "ru": "Открыть сайт", "en": "Open the website"},
     "cmd_cancel": {"uk": "Скасувати поточну дію", "ru": "Отменить текущее действие", "en": "Cancel current action"},
     "cmd_privacy": {"uk": "Конфіденційність", "ru": "Конфиденциальность", "en": "Privacy"},
     "privacy_link": {
@@ -73,9 +92,9 @@ TEXTS = {
     # --- поиск ---
     "choose_category": {"uk": "Оберіть категорію:", "ru": "Выберите категорию:", "en": "Choose a category:"},
     "choose_subcategory": {
-        "uk": "{category} — оберіть підкатегорію:",
-        "ru": "{category} — выберите подкатегорию:",
-        "en": "{category} — choose a subcategory:",
+        "uk": "{category} — оберіть розділ:",
+        "ru": "{category} — выберите раздел:",
+        "en": "{category} — choose a section:",
     },
     "all_in_category": {"uk": "Усе в розділі", "ru": "Всё в разделе", "en": "Everything in this section"},
     "results_title": {
@@ -121,6 +140,16 @@ TEXTS = {
         "uk": "У якому місті ви працюєте?",
         "ru": "В каком городе вы работаете?",
         "en": "Which city do you work in?",
+    },
+    "ask_city_name": {
+        "uk": "Напишіть назву міста.",
+        "ru": "Напишите название города.",
+        "en": "Type the name of the city.",
+    },
+    "err_city_name": {
+        "uk": "Назва міста — лише літери, від 2 до 60 символів. Спробуйте ще раз.",
+        "ru": "Название города — только буквы, от 2 до 60 символов. Попробуйте ещё раз.",
+        "en": "A city name is letters only, 2 to 60 characters. Please try again.",
     },
     "ask_address": {
         "uk": "Вкажіть адресу (вулиця, будинок). Якщо адреси немає — натисніть «Пропустити».",
@@ -207,9 +236,9 @@ TEXTS = {
         "en": "Couldn't recognise the links. Example:\n@my_salon\ninstagram.com/my_salon\nhttps://mysalon.hu",
     },
     "err_no_contacts": {
-        "uk": "Потрібен хоча б один контакт: телефон або посилання. Надішліть посилання.",
-        "ru": "Нужен хотя бы один контакт: телефон или ссылка. Отправьте ссылку.",
-        "en": "At least one contact is needed: a phone number or a link. Please send a link.",
+        "uk": "Потрібен хоча б один контакт: телефон або посилання. Почнімо з телефону ще раз.",
+        "ru": "Нужен хотя бы один контакт: телефон или ссылка. Давайте ещё раз, начиная с телефона.",
+        "en": "At least one contact is needed: a phone number or a link. Let's try again, starting with the phone.",
     },
     "err_languages": {
         "uk": "Позначте хоча б одну мову.",
@@ -280,7 +309,36 @@ TEXTS = {
         "ru": "⭐ Новый отзыв о «{name}»: {stars}{text}",
         "en": "⭐ New review of “{name}”: {stars}{text}",
     },
+    "notify_expiring": {
+        "uk": "⏳ Оголошення «{name}» показується в каталозі до {date}. "
+              "Якщо воно ще актуальне, продовжте його на {days} днів у кабінеті на сайті.{link}",
+        "ru": "⏳ Объявление «{name}» показывается в каталоге до {date}. "
+              "Если оно ещё актуально, продлите его на {days} дней в кабинете на сайте.{link}",
+        "en": "⏳ Your listing “{name}” is shown in the directory until {date}. "
+              "If it is still relevant, renew it for {days} days in your account on the website.{link}",
+    },
     "ad_prefix": {"uk": "📢 Реклама", "ru": "📢 Реклама", "en": "📢 Ad"},
+    "login_ok": {
+        "uk": "✅ Готово! Ви увійшли на сайт — поверніться в браузер.",
+        "ru": "✅ Готово! Вы вошли на сайт — вернитесь в браузер.",
+        "en": "✅ Done! You are signed in on the website — go back to your browser.",
+    },
+    "login_confirm": {
+        "uk": "Увійти на сайт {name}?\n\nПідтверджуйте, лише якщо ви самі щойно натиснули «Увійти» на сайті. "
+              "Якщо це посилання вам хтось надіслав — натисніть «Ні».",
+        "ru": "Войти на сайт {name}?\n\nПодтверждайте, только если вы сами только что нажали «Войти» на сайте. "
+              "Если эту ссылку вам кто-то прислал — нажмите «Нет».",
+        "en": "Sign in to the {name} website?\n\nConfirm only if you have just pressed “Sign in” on the website yourself. "
+              "If someone sent you this link, press “No”.",
+    },
+    "btn_login_yes": {"uk": "✅ Так, це я", "ru": "✅ Да, это я", "en": "✅ Yes, it's me"},
+    "btn_login_no": {"uk": "❌ Ні", "ru": "❌ Нет", "en": "❌ No"},
+    "login_cancelled": {"uk": "Вхід скасовано.", "ru": "Вход отменён.", "en": "Sign-in cancelled."},
+    "login_expired": {
+        "uk": "Посилання для входу застаріло. Натисніть «Увійти» на сайті ще раз.",
+        "ru": "Ссылка для входа устарела. Нажмите «Войти» на сайте ещё раз.",
+        "en": "This sign-in link has expired. Press “Sign in” on the website again.",
+    },
     # --- мои заведения ---
     "my_empty": {
         "uk": "У вас ще немає закладів. Натисніть «➕ Додати заклад».",
@@ -322,14 +380,24 @@ TEXTS = {
     },
     # --- уведомления владельцу ---
     "notify_approved": {
-        "uk": "✅ Ваш заклад «{name}» опубліковано в каталозі!",
-        "ru": "✅ Ваше заведение «{name}» опубликовано в каталоге!",
-        "en": "✅ Your business “{name}” is now published in the directory!",
+        "uk": "✅ «{name}» опубліковано в каталозі!{link}",
+        "ru": "✅ «{name}» опубликовано в каталоге!{link}",
+        "en": "✅ “{name}” is now published in the directory!{link}",
     },
     "notify_rejected": {
-        "uk": "❌ Заявку «{name}» відхилено.{reason}\nВиправити її можна в «📋 Мої заклади».",
-        "ru": "❌ Заявка «{name}» отклонена.{reason}\nИсправить её можно в «📋 Мои заведения».",
-        "en": "❌ Your listing “{name}” was rejected.{reason}\nYou can fix it in “📋 My businesses”.",
+        "uk": "❌ Заявку «{name}» відхилено.{reason}\n{where}",
+        "ru": "❌ Заявка «{name}» отклонена.{reason}\n{where}",
+        "en": "❌ Your listing “{name}” was rejected.{reason}\n{where}",
+    },
+    "fix_in_bot": {
+        "uk": "Виправити її можна в «📋 Мої заклади».",
+        "ru": "Исправить её можно в «📋 Мои заведения».",
+        "en": "You can fix it in “📋 My businesses”.",
+    },
+    "fix_on_site": {
+        "uk": "Виправити її можна в кабінеті на сайті: {url}",
+        "ru": "Исправить её можно в кабинете на сайте: {url}",
+        "en": "You can fix it in your account on the website: {url}",
     },
     "reason": {"uk": "\nПричина: {reason}", "ru": "\nПричина: {reason}", "en": "\nReason: {reason}"},
     "owner_report": {
@@ -350,6 +418,9 @@ TEXTS = {
     "mod_reject": {"uk": "❌ Відхилити", "ru": "❌ Отклонить", "en": "❌ Reject"},
     "mod_approved": {"uk": "✅ Схвалено ({admin})", "ru": "✅ Одобрено ({admin})", "en": "✅ Approved ({admin})"},
     "mod_rejected": {"uk": "❌ Відхилено ({admin})", "ru": "❌ Отклонено ({admin})", "en": "❌ Rejected ({admin})"},
+    "mod_already": {
+        "uk": "Цю заявку вже розглянуто.", "ru": "Эта заявка уже рассмотрена.", "en": "This listing has already been reviewed.",
+    },
     "mod_not_admin": {"uk": "Лише для адмінів.", "ru": "Только для админов.", "en": "Admins only."},
     # --- посты в каналы ---
     "post_new_business": {

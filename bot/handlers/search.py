@@ -48,7 +48,7 @@ async def on_browse(callback: CallbackQuery, callback_data: kb.CatCb, user: db.U
         await safe_edit(
             callback.message,
             t(lang, "choose_subcategory", category=escape(info["label"])),
-            kb.categories(items, "s", lang, parent_id=info["id"], back_to=0),
+            kb.categories(items, "s", lang, parent_id=info["id"], back_to=info["back_to"]),
         )
         return
     await show_category_list(callback.message, user, info["id"], 0)

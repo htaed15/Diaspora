@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import os
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -79,7 +80,7 @@ def fetch(file_id, kind):
         return name
     if not settings.TELEGRAM_BOT_TOKEN:
         return None
-    temp = target.with_suffix(target.suffix + f".{os.getpid()}.part")
+    temp = target.with_suffix(target.suffix + f".{os.getpid()}-{threading.get_ident()}.part")
     try:
         info = _api("getFile", file_id=file_id)
         if info.get("file_size", 0) > MAX_BYTES or not info.get("file_path"):

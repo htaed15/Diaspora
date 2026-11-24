@@ -10,3 +10,6 @@ backups/
 .idea/
 .vscode/
 .DS_Store
+
+# адрес сервера для deploy.bat
+deploy.cfg

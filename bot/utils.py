@@ -55,7 +55,8 @@ def normalize_phone(text):
     digits = re.sub(r"\D", "", value)
     if not 7 <= len(digits) <= 15:
         return None
-    return re.sub(r"\s+", " ", value)
+    value = re.sub(r"\s+", " ", value)
+    return value if len(value) <= 50 else None  # длина поля в базе
 
 
 def normalize_telegram(value):
@@ -89,7 +90,7 @@ def normalize_website(value):
         value = "https://" + value
     if not re.match(r"^https?://[A-Za-z0-9\-._~%]+\.[A-Za-z]{2,}(?:[:/?#].*)?$", value):
         return None
-    return value
+    return value if len(value) <= 200 else None  # длина поля в базе
 
 
 def parse_links(text):

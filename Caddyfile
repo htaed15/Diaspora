@@ -2,10 +2,16 @@
 {$SITE_DOMAIN} {
 	encode zstd gzip
 
+	# анкета заведения: до 5 фото по 10 МБ и 2 видео по 20 МБ
+	request_body {
+		max_size 100MB
+	}
+
 	# фото из Telegram (кэш) и картинки рекламы
 	handle_path /media/* {
 		root * /srv/media
 		header Cache-Control "public, max-age=604800"
+		header X-Content-Type-Options nosniff
 		file_server
 	}
 

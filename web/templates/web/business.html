@@ -6,15 +6,16 @@
   <meta property="og:description" content="{{ description|truncatechars:200 }}">
   {% if photos %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ photos.0 }}">{% endif %}
 {% endblock %}
+{% block head %}{% if point %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endif %}{% endblock %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs"><a href="/">{{ brand }}</a> › <a href="/c/{{ section.slug }}/">{{ section.label }}</a> › <a href="/c/{{ category_slug }}/">{{ item.category }}</a></nav>
+  <nav class="crumbs"><a href="/">{{ brand }}</a>{% for c in crumbs %} › <a href="{{ c.url }}">{{ c.label }}</a>{% endfor %}{% if category_slug %} › <a href="/c/{{ category_slug }}/">{{ item.category }}</a>{% endif %}</nav>
 
   <article class="biz{% if item.is_partner %} biz--partner{% endif %}">
     <header class="biz__head">
       <div class="card__badges">
-        {% if item.is_partner %}<span class="badge badge--partner">★ {{ T.badge_partner }}</span>{% endif %}
-        {% if item.is_verified %}<span class="badge badge--verified" title="{{ T.verified_hint }}">✓ {{ T.badge_verified }}</span>{% endif %}
+        {% if item.is_partner %}<span class="badge badge--partner">{{ T.badge_partner }}</span>{% endif %}
+        {% if item.is_verified %}<span class="badge badge--verified" title="{{ T.verified_hint }}">{{ T.badge_verified }}</span>{% endif %}
       </div>
       <h1>{{ b.name }}</h1>
       <p class="card__meta">{{ item.category }} · {{ item.city }}</p>
@@ -23,26 +24,51 @@
 
     {% if photos or videos %}
     <div class="gallery">
-      {% for src in photos %}<a href="{{ src }}" target="_blank" rel="noopener"><img src="{{ src }}" alt="{{ b.name }}" loading="lazy"></a>{% endfor %}
-      {% for src in videos %}<video src="{{ src }}" controls preload="metadata" playsinline></video>{% endfor %}
+      {# фото и видео открываются поверх страницы и листаются вместе (site.js); без JavaScript — в этой же вкладке #}
+      {% for src in photos %}<a href="{{ src }}" data-lightbox><img src="{{ src }}" alt="{{ b.name }}" loading="lazy"></a>{% endfor %}
+      {% for src in videos %}<a class="gallery__video" href="{{ src }}" data-lightbox data-video aria-label="{{ T.video }}"><video src="{{ src }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video><span class="gallery__play" aria-hidden="true"></span></a>{% endfor %}
     </div>
     {% endif %}
 
     <div class="biz__layout">
       <div class="biz__main">
         {% if item.is_partner and b.partner_offer %}
-        <div class="note note--offer"><strong>🎁 {{ T.offer_title }}</strong><p>{{ b.partner_offer }}</p></div>
+        <div class="note note--offer"><strong>{{ T.offer_title }}</strong><p>{{ b.partner_offer }}</p></div>
+        {% endif %}
+        {% if rows %}
+        {# поля анкеты по типу: зарплата и условия, дата и вход, цена и комнаты, как добраться #}
+        <dl class="facts facts--main">
+          {% for row in rows %}<div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>{% endfor %}
+        </dl>
         {% endif %}
         {% if description %}<div class="biz__text">{{ description|linebreaks }}</div>{% endif %}
         {% if b.is_verified and b.admin_review %}
-        <div class="note note--verified"><strong>✓ {{ T.admin_review_title }}</strong><p>{{ b.admin_review|linebreaksbr }}</p></div>
+        <div class="note note--verified"><strong>{{ T.admin_review_title }}</strong><p>{{ b.admin_review|linebreaksbr }}</p></div>
         {% endif %}
         {% if b.no_language_note %}
-        <div class="note"><strong>💬 {{ T.no_language_title }}</strong><p>{{ b.no_language_note }}</p></div>
+        <div class="note"><strong>{{ T.no_language_title }}</strong><p>{{ b.no_language_note }}</p></div>
         {% endif %}
 
-        <section class="reviews">
+        {% if show_reviews %}
+        <section class="reviews" id="reviews">
           <h2>{{ T.reviews_title }}{% if b.rating_count %} <span class="muted">({{ b.rating_count }})</span>{% endif %}</h2>
+          {% if site_user and not is_owner %}
+          <form class="review-form" action="/b/{{ b.id }}/review/" method="post">
+            {% csrf_token %}
+            <p class="review-form__title"><strong>{{ T.review_form_title }}</strong>{% if my_review %} <span class="muted">— {{ T.review_form_replace }}</span>{% endif %}</p>
+            <div class="star-input" role="radiogroup" aria-label="{{ T.review_form_rating }}">
+              <input type="radio" id="r5" name="rating" value="5"{% if my_review.rating == 5 %} checked{% endif %} required><label for="r5" title="5">★</label>
+              <input type="radio" id="r4" name="rating" value="4"{% if my_review.rating == 4 %} checked{% endif %}><label for="r4" title="4">★</label>
+              <input type="radio" id="r3" name="rating" value="3"{% if my_review.rating == 3 %} checked{% endif %}><label for="r3" title="3">★</label>
+              <input type="radio" id="r2" name="rating" value="2"{% if my_review.rating == 2 %} checked{% endif %}><label for="r2" title="2">★</label>
+              <input type="radio" id="r1" name="rating" value="1"{% if my_review.rating == 1 %} checked{% endif %}><label for="r1" title="1">★</label>
+            </div>
+            <textarea name="text" rows="3" maxlength="1000" placeholder="{{ T.review_form_text }}">{{ my_review.text|default:"" }}</textarea>
+            <button class="btn btn--small" type="submit">{{ T.review_form_submit }}</button>
+          </form>
+          {% elif not site_user %}
+          <p><a class="btn btn--ghost btn--small" href="{{ login_url }}">{{ T.review_login }}</a></p>
+          {% endif %}
           {% for r in reviews %}
           <div class="review">
             <p class="review__head"><span class="rating__stars">{{ r.stars }}</span> <strong>{{ r.author }}</strong> <span class="muted">{{ r.date|date:"d.m.Y" }}</span></p>
@@ -51,8 +77,8 @@
           {% empty %}
           <p class="muted">{{ T.reviews_empty }}</p>
           {% endfor %}
-          {% if review_url %}<a class="btn btn--ghost" href="{{ review_url }}">⭐ {{ T.btn_review }}</a>{% endif %}
         </section>
+        {% endif %}
       </div>
 
       <aside class="biz__side">
@@ -60,17 +86,32 @@
         <dl class="facts">
           {% if b.phone %}<dt>{{ T.phone }}</dt><dd><a href="{{ phone_href }}">{{ b.phone }}</a></dd>{% endif %}
           {% if b.address %}<dt>{{ T.address }}</dt><dd>{{ b.address }}{% if maps_url %} · <a href="{{ maps_url }}" target="_blank" rel="noopener">{{ T.route }}</a>{% endif %}</dd>{% endif %}
-          {% if b.hours %}<dt>{{ T.hours }}</dt><dd>{{ b.hours }}</dd>{% endif %}
+          {% if hours_text %}<dt>{{ hours_label }}</dt><dd>{{ hours_text }}</dd>{% endif %}
           {% if item.languages %}<dt>{{ T.languages }}</dt><dd>{{ item.languages }}</dd>{% endif %}
         </dl>
+        {% if point %}<div id="mini-map" class="mini-map"></div>{% endif %}
         <div class="contact-buttons">
           {% if telegram_url %}<a class="btn" href="{{ telegram_url }}" target="_blank" rel="noopener">Telegram</a>{% endif %}
           {% if instagram_url %}<a class="btn btn--ghost" href="{{ instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
-          {% if b.website %}<a class="btn btn--ghost" href="{{ b.website }}" target="_blank" rel="noopener nofollow">{{ T.website }}</a>{% endif %}
+          {% if website_url %}<a class="btn btn--ghost" href="{{ website_url }}" target="_blank" rel="noopener nofollow ugc">{{ T.website }}</a>{% endif %}
           {% if open_in_bot_url %}<a class="btn btn--ghost" href="{{ open_in_bot_url }}">{{ T.btn_open_bot }}</a>{% endif %}
         </div>
       </aside>
     </div>
   </article>
 </div>
+{% if point %}
+{{ point|json_script:"point-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  (function () {
+    var p = JSON.parse(document.getElementById("point-data").textContent);
+    var map = L.map("mini-map", {scrollWheelZoom: false}).setView([p.lat, p.lng], 15);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap", referrerPolicy: "strict-origin-when-cross-origin"
+    }).addTo(map);
+    L.marker([p.lat, p.lng]).addTo(map);
+  })();
+</script>
+{% endif %}
 {% endblock %}
