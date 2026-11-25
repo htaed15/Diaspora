@@ -39,6 +39,8 @@ if REAL_AIOGRAM:
 
         async def make_request(self, bot, method, timeout=None):
             self.requests.append(method)
+            if type(method).__name__ == "GetMe":
+                return User(id=42, is_bot=True, first_name="Diasporain", username="test_bot")
             if type(method).__name__ == "SendMessage":
                 chat = Chat(id=int(method.chat_id), type="private")
                 return Message(message_id=1000 + len(self.requests), date=_now(), chat=chat, text=method.text)
@@ -154,7 +156,10 @@ class RoutingTest(TestCase):
 
     def test_inline_query(self):
         query = InlineQuery(id="1", from_user=self.person(77), query="перукарня будапешт", offset="")
-        (name, request), = self.feed(inline_query=query)
+        requests = [(name, request) for name, request in self.feed(inline_query=query) if name != "GetMe"]
+        (name, request), = requests
         self.assertEqual(name, "AnswerInlineQuery")
         self.assertEqual([result.title for result in request.results], ["Демо: Перукарня «Оксана»"])
+        # вторая кнопка под карточкой ведёт в самого бота
+        self.assertEqual(request.results[0].reply_markup.inline_keyboard[-1][0].url, "https://t.me/test_bot")
         self.assertFalse(TelegramUser.objects.filter(telegram_id=77).exists())

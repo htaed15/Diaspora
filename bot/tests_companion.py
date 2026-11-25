@@ -106,6 +106,9 @@ class Bot:
     async def set_chat_menu_button(self, **kwargs):
         self.menu_buttons.append(kwargs)
 
+    async def me(self):
+        return SimpleNamespace(username="test_bot")
+
 
 def buttons(markup):
     """Все кнопки клавиатуры одним списком."""
@@ -425,19 +428,23 @@ class CompanionBotTest(TestCase):
             answers.append((results, kwargs))
 
         person = SimpleNamespace(id=5080, language_code="ru")
-        run(inline.on_inline_query, SimpleNamespace(query="перукарня будапешт", from_user=person, answer=answer))
+        run(inline.on_inline_query, SimpleNamespace(query="перукарня будапешт", from_user=person, answer=answer), Bot())
         results, options = answers[-1]
         self.assertEqual([r.title for r in results], ["Демо: Перукарня «Оксана»"])
         card = results[0]
         url = f"https://example.test/b/{self.salon.id}/"
-        self.assertEqual(card.reply_markup.inline_keyboard[0][0].url, url)
+        # под карточкой — объявление на сайте и сам бот: люди в чате видят, откуда она и как пользоваться
+        self.assertEqual(
+            [(b.text, b.url) for b in buttons(card.reply_markup)],
+            [("Открыть объявление", url), ("Открыть бота Diasporain", "https://t.me/test_bot")],
+        )
         self.assertIn("<b>Демо: Перукарня «Оксана»</b>", card.input_message_content.message_text)
-        self.assertIn(f'<a href="{url}">Diasporain</a>', card.input_message_content.message_text)
+        self.assertTrue(card.input_message_content.message_text.endswith(f'<a href="{url}">Diasporain</a> · @test_bot'))
         self.assertTrue(card.thumbnail_url.startswith("https://example.test/media/"))
         self.assertTrue(options["is_personal"])
         self.assertFalse(TelegramUser.objects.filter(telegram_id=5080).exists())  # ищущих в базу не пишем
 
-        run(inline.on_inline_query, SimpleNamespace(query="такого точно нет", from_user=person, answer=answer))
+        run(inline.on_inline_query, SimpleNamespace(query="такого точно нет", from_user=person, answer=answer), Bot())
         results, options = answers[-1]
         self.assertEqual(results, [])
         self.assertEqual(options["button"].start_parameter, "menu")

@@ -637,6 +637,7 @@ TEXTS = {
         "en": "Could not save the rating: the listing is gone or it is yours.",
     },
     # --- поиск из любого чата ---
+    "btn_open_bot": {"uk": "Відкрити бота {name}", "ru": "Открыть бота {name}", "en": "Open the {name} bot"},
     "inline_empty_title": {"uk": "Нічого не знайдено", "ru": "Ничего не найдено", "en": "Nothing found"},
     # --- админу: сводка, жалобы, заявки на продвижение ---
     "stats_title": {"uk": "📊 Зведення за {days} днів", "ru": "📊 Сводка за {days} дней", "en": "📊 {days}-day summary"},

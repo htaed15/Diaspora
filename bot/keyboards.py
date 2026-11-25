@@ -325,6 +325,18 @@ def url_button(text, url):
     return builder.as_markup()
 
 
+def shared_listing(lang, url="", bot_url="", brand=""):
+    """Под карточкой, отправленной в чат через поиск: открыть объявление на сайте и открыть самого бота —
+    так люди в чате видят, как им пользоваться."""
+    builder = InlineKeyboardBuilder()
+    if url:
+        builder.button(text=t(lang, "btn_open_listing"), url=url)
+    if bot_url:
+        builder.button(text=t(lang, "btn_open_bot", name=brand), url=bot_url)
+    builder.adjust(1)
+    return builder.as_markup() if (url or bot_url) else None
+
+
 def my_listings(items, lang, add_url=""):
     builder = InlineKeyboardBuilder()
     for item in items:
