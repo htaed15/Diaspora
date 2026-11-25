@@ -1,6 +1,6 @@
-"""Выбранные страна и город. Берутся из ?country= и ?city= (запоминаются в cookie) или из cookie.
-Один объект на запрос: им пользуются страницы, шапка (выбор места и каталог) и LocationMiddleware.
-Всё считается при первом обращении, поэтому страницы без шапки сайта (админка) запросов не делают."""
+"""Выбранные страна и город. Берутся из адреса раздела (/c/parikmakhery/budapest/), из ?country= и ?city=
+(запоминаются в cookie) или из cookie. Один объект на запрос: им пользуются страницы, шапка (выбор места и каталог)
+и LocationMiddleware. Всё считается при первом обращении, поэтому страницы без шапки сайта (админка) запросов не делают."""
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -30,6 +30,27 @@ class Place:
     def __init__(self, request):
         self.request = request
         self.lang = getattr(request, "site_lang", settings.SITE_DEFAULT_LANG)
+        self.remember = False  # город пришёл из адреса страницы — запомнить его в cookie
+        self.base = ""  # страница раздела без города («/c/hairdressers/»): выбор города ведёт на её адреса
+
+    def use_city(self, city):
+        """Город из адреса раздела (/g/…/<город>/) важнее cookie и запоминается, как выбранный в шапке."""
+        self.__dict__["city"] = city
+        self.remember = True
+
+    @cached_property
+    def cookie_city(self):
+        """Город, запомненный в cookie (без учёта ?city= и адреса); None — все города."""
+        slug = self.request.COOKIES.get(CITY_COOKIE, "")
+        if self.country is None or not slug or slug == "all":
+            return None
+        return City.objects.filter(country=self.country, slug=slug, is_active=True).first()
+
+    def find_city(self, slug):
+        """Город выбранной страны по слагу; None — такого нет."""
+        if self.country is None:
+            return None
+        return City.objects.filter(country=self.country, slug=slug, is_active=True).first()
 
     @cached_property
     def all_countries(self):
@@ -111,6 +132,16 @@ class Place:
         kept = {k: v for k, v in self.request.GET.items() if k not in NOT_KEPT}
         return ("&" + urlencode(kept)) if kept else ""
 
+    @property
+    def keep_query(self):
+        """То же для адреса без своих параметров: «?q=…&verified=1»."""
+        return "?" + self.keep[1:] if self.keep else ""
+
+    @property
+    def city_part(self):
+        """Часть адреса раздела с городом: «budapest/» или пусто."""
+        return f"{self.city.slug}/" if self.city else ""
+
 
 class LocationMiddleware:
     """Запоминает выбранные страну и город в cookie на любой странице сайта."""
@@ -120,13 +151,14 @@ class LocationMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if "country" not in request.GET and "city" not in request.GET:
-            return response
         place = getattr(request, "_site_place", None)
+        from_path = place is not None and place.remember
+        if "country" not in request.GET and "city" not in request.GET and not from_path:
+            return response
         if place is None or response.status_code >= 400 or place.country is None:
             return response
         if "country" in request.GET:
             response.set_cookie(COUNTRY_COOKIE, place.country.code, max_age=YEAR, samesite="Lax")
-        if "city" in request.GET:
+        if "city" in request.GET or from_path:
             response.set_cookie(CITY_COOKIE, place.city.slug if place.city else "all", max_age=YEAR, samesite="Lax")
         return response

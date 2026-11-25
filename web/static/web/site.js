@@ -172,18 +172,22 @@
   });
 })();
 
-// Страница объявления: вошедший посетитель нажал на контакт (телефон, Telegram, Instagram, сайт).
-// Сайт запоминает это один раз, и через неделю бот спрашивает, как всё прошло, — так появляются отзывы.
+// Страница объявления: посетитель нажал на контакт (телефон, Telegram, Instagram, сайт, маршрут).
+// Это считается в статистике владельца («открыли контакты»); вошедшего через неделю бот спросит, как всё прошло.
+// В одной вкладке каждое объявление считается один раз.
 (function () {
   var side = document.querySelector("[data-contact-ping]");
   if (!side) { return; }
+  var url = side.getAttribute("data-contact-ping");
   var sent = false;
+  try { sent = window.sessionStorage.getItem("ping:" + url) === "1"; } catch (error) { /* хранилище недоступно */ }
   side.addEventListener("click", function (e) {
     var link = e.target.closest ? e.target.closest("a") : null;
     if (sent || !link || link.hasAttribute("data-no-ping")) { return; }
     sent = true;
+    try { window.sessionStorage.setItem("ping:" + url, "1"); } catch (error) { /* не страшно */ }
     try {
-      fetch(side.getAttribute("data-contact-ping"), {
+      fetch(url, {
         method: "POST",
         credentials: "same-origin",
         keepalive: true,

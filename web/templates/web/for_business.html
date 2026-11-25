@@ -35,5 +35,30 @@
   {% if contact %}<p>Чтобы подключить знак «Проверено», партнёрство или рекламу, напишите нам: <strong>{{ contact }}</strong></p>{% endif %}
 {% endif %}
   <p><a class="btn btn--big" href="{{ add_url }}">+ {{ T.cabinet_add }}</a></p>
+
+  {# заявка прямо отсюда: уходит админам в бот, ответ — в Telegram #}
+  <section class="promo-request" id="request">
+    <h2>{{ T.promo_form_title }}</h2>
+    {% if promo_login_url %}
+    <p>{{ T.promo_form_login }}</p>
+    <a class="btn" href="{{ promo_login_url }}">{{ T.nav_login }}</a>
+    {% else %}
+    <form class="promo-request__form" action="/for-business/request/" method="post">{% csrf_token %}
+      <fieldset>
+        <legend>{{ T.promo_form_what }}</legend>
+        <label class="check"><input type="radio" name="kind" value="verified" id="pr-verified" required> {{ T.promo_kind_verified }}</label>
+        <label class="check"><input type="radio" name="kind" value="partner" id="pr-partner"> {{ T.promo_kind_partner }}</label>
+        <label class="check"><input type="radio" name="kind" value="ad" id="pr-ad"> {{ T.promo_kind_ad }}</label>
+      </fieldset>
+      <label for="pr-business">{{ T.promo_form_listing }}</label>
+      <select name="business" id="pr-business">
+        {% for l in promo_listings %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+        <option value="">{{ T.promo_form_no_listing }}</option>
+      </select>
+      <button class="btn" type="submit">{{ T.promo_form_send }}</button>
+      <p class="muted">{{ T.promo_form_hint }}</p>
+    </form>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

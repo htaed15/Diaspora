@@ -1,4 +1,8 @@
+from datetime import timedelta
+
 from django.contrib import admin, messages
+from django.db.models import Q
+from django.utils import timezone
 
 from .i18n import LANGS
 from .models import (
@@ -13,9 +17,12 @@ from .models import (
     Complaint,
     ContactClick,
     Country,
+    DailyStat,
     EventReminder,
     PromoRequest,
     Review,
+    SavedListing,
+    SearchMiss,
     Subscription,
     TelegramUser,
 )
@@ -133,8 +140,8 @@ class ReviewInline(admin.TabularInline):
 @admin.register(Business)
 class BusinessAdmin(admin.ModelAdmin):
     list_display = (
-        "name", "category", "city", "status", "is_partner", "is_verified", "rating_avg", "rating_count",
-        "views_count", "created_at",
+        "name", "category", "city", "status", "is_partner", "is_verified", "verified_until", "rating_avg",
+        "rating_count", "views_count", "created_at",
     )
     list_filter = (
         "status", "is_partner", "is_verified", "translation_status", "city",
@@ -194,6 +201,14 @@ class BusinessAdmin(admin.ModelAdmin):
         ),
     )
 
+    @admin.display(description="«Проверено» до")
+    def verified_until(self, obj):
+        """Знак действует год; после этой даты — повторная проверка или снять знак (бот напомнит за 2 недели)."""
+        if not obj.is_verified or not obj.verified_at:
+            return "—"
+        until = obj.verified_at + timedelta(days=365)
+        return f"{until:%d.%m.%Y}" + (" — истёк" if until < timezone.localdate() else "")
+
     def save_model(self, request, obj, form, change):
         # Статус, выставленный вручную в форме, проходит через ту же логику, что и кнопки в боте.
         if "status" in form.changed_data:
@@ -204,6 +219,27 @@ class BusinessAdmin(admin.ModelAdmin):
         elif "starts_at" in form.changed_data and "expires_at" not in form.changed_data and obj.kind == "event":
             obj.refresh_expiry()  # дату события перенесли — срок показа считается от новой даты
         super().save_model(request, obj, form, change)
+        self._warn_partner_limit(request, obj)
+
+    PARTNERS_PER_CATEGORY = 3  # обещано на странице «Для бизнеса»: не больше трёх партнёров в категории города
+
+    def _warn_partner_limit(self, request, obj):
+        if not obj.partner_active():
+            return
+        today = timezone.localdate()
+        others = (
+            Business.objects.filter(category_id=obj.category_id, city_id=obj.city_id, is_partner=True)
+            .exclude(pk=obj.pk)
+            .filter(Q(partner_until__isnull=True) | Q(partner_until__gte=today))
+        )
+        if others.count() >= self.PARTNERS_PER_CATEGORY:
+            names = ", ".join(others.values_list("name", flat=True)[:5])
+            self.message_user(
+                request,
+                f"В категории «{obj.category}» города {obj.city} теперь {others.count() + 1} партнёра "
+                f"(обещано не больше {self.PARTNERS_PER_CATEGORY}). Другие партнёры: {names}.",
+                messages.WARNING,
+            )
 
     @admin.action(description="Одобрить и опубликовать")
     def approve_selected(self, request, queryset):
@@ -246,7 +282,7 @@ class BusinessAdmin(admin.ModelAdmin):
 
 @admin.register(Review)
 class ReviewAdmin(admin.ModelAdmin):
-    list_display = ("business", "rating", "short_text", "author", "is_visible", "created_at")
+    list_display = ("business", "rating", "short_text", "author", "has_reply", "is_visible", "created_at")
     list_filter = ("is_visible", "rating", "language")
     list_editable = ("is_visible",)
     search_fields = ("text", "business__name", "author__username", "author__first_name")
@@ -257,6 +293,10 @@ class ReviewAdmin(admin.ModelAdmin):
     @admin.display(description="Текст")
     def short_text(self, obj):
         return (obj.text[:80] + "…") if len(obj.text) > 80 else obj.text
+
+    @admin.display(description="Ответ владельца", boolean=True)
+    def has_reply(self, obj):
+        return bool(obj.reply)
 
     def _set_visible(self, request, queryset, visible):
         count = 0
@@ -385,4 +425,34 @@ class PromoRequestAdmin(admin.ModelAdmin):
     list_select_related = ("business", "user")
     autocomplete_fields = ("user", "business")
     readonly_fields = ("created_at", "admin_notified")
+
+
+@admin.register(SearchMiss)
+class SearchMissAdmin(admin.ModelAdmin):
+    """Что искали и не нашли — список тех, кого стоит позвать в каталог."""
+
+    list_display = ("query", "count", "city", "source", "last_at")
+    list_filter = ("source", "city")
+    search_fields = ("query",)
+    readonly_fields = ("query", "source", "city", "count", "first_at", "last_at")
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(DailyStat)
+class DailyStatAdmin(admin.ModelAdmin):
+    list_display = ("business", "day", "views", "contacts")
+    list_select_related = ("business",)
+    date_hierarchy = "day"
+    search_fields = ("business__name",)
+    autocomplete_fields = ("business",)
+
+
+@admin.register(SavedListing)
+class SavedListingAdmin(admin.ModelAdmin):
+    list_display = ("business", "user", "created_at")
+    list_select_related = ("business", "user")
+    autocomplete_fields = ("user", "business")
+    readonly_fields = ("created_at",)
 

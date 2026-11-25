@@ -24,6 +24,7 @@ from .models import (
     EventReminder,
     PromoRequest,
     Review,
+    SearchMiss,
     SiteLogin,
     Subscription,
     TelegramUser,
@@ -512,11 +513,18 @@ def decide_complaint(complaint_id, hide, reason_text=None):
 # --- этап 4: заявки на продвижение и конец партнёрства -----------------------------------------
 
 def add_promo_request(user_id, business_id, kind):
-    """Заявка владельца из кабинета. Возвращает (заявка, создана ли) или (None, False)."""
-    business = Business.objects.filter(id=business_id, owner_id=user_id).first()
-    if not business or kind not in PromoRequest.Kind.values:
+    """Заявка владельца: знак «Проверено» и партнёрство — для своего объявления, рекламу можно и без него.
+    Возвращает (заявка, создана ли) или (None, False)."""
+    if kind not in PromoRequest.Kind.values:
         return None, False
-    existing = PromoRequest.objects.filter(business=business, kind=kind, is_done=False).first()
+    business = None
+    if business_id:
+        business = Business.objects.filter(id=business_id, owner_id=user_id).first()
+        if business is None:
+            return None, False
+    elif kind != PromoRequest.Kind.AD:
+        return None, False
+    existing = PromoRequest.objects.filter(user_id=user_id, business=business, kind=kind, is_done=False).first()
     if existing:
         return existing, False
     return PromoRequest.objects.create(user_id=user_id, business=business, kind=kind), True
@@ -582,6 +590,69 @@ def partners_ending(limit=20):
 
 def mark_partner_reminded(business_id, until):
     Business.objects.filter(id=business_id).update(partner_reminded_for=until)
+
+
+VERIFIED_DAYS = 365  # знак «Проверено» действует год
+VERIFIED_NOTICE_DAYS = 14  # за сколько дней до конца года напоминаем
+
+
+def verified_ending(limit=20):
+    """Знаки «Проверено», которым скоро год, — о них ещё не напоминали. Сам знак не снимается: решает админ."""
+    border = timezone.localdate() - timedelta(days=VERIFIED_DAYS - VERIFIED_NOTICE_DAYS)
+    qs = (
+        Business.objects.filter(is_verified=True, verified_at__isnull=False, verified_at__lte=border)
+        .filter(Q(verified_reminded_for__isnull=True) | ~Q(verified_reminded_for=F("verified_at")))
+        .select_related("owner")
+        .order_by("verified_at")[:limit]
+    )
+    return [
+        {
+            "id": business.id,
+            "name": business.name,
+            "verified_at": business.verified_at,
+            "until": business.verified_at + timedelta(days=VERIFIED_DAYS),
+            "owner_chat": business.owner.telegram_id if business.owner and not business.owner.is_blocked else None,
+            "owner_lang": _lang(business.owner),
+            "owner": _person(business.owner),
+        }
+        for business in qs
+    ]
+
+
+def mark_verified_reminded(business_id, verified_at):
+    Business.objects.filter(id=business_id).update(verified_reminded_for=verified_at)
+
+
+# --- ответы владельцев на отзывы ------------------------------------------------------------------
+
+def pending_reply_notifications(limit=20):
+    qs = (
+        Review.objects.filter(reply_notified=False, is_visible=True)
+        .exclude(reply="")
+        .select_related("author", "business")
+        .order_by("reply_at")[:limit]
+    )
+    return [
+        {
+            "id": review.id,
+            "chat_id": review.author.telegram_id,
+            "lang": _lang(review.author),
+            "blocked": review.author.is_blocked,
+            "name": review.business.name,
+            "reply": review.reply,
+            "path": f"/b/{review.business_id}/#review-{review.id}",
+        }
+        for review in qs
+    ]
+
+
+def mark_reply_notified(review_id):
+    Review.objects.filter(id=review_id).update(reply_notified=True)
+
+
+def cleanup_search_misses(days=90):
+    """Единичные запросы без результатов старше трёх месяцев — шум; повторявшиеся храним."""
+    SearchMiss.objects.filter(count=1, last_at__lt=timezone.now() - timedelta(days=days)).delete()
 
 
 # --- этап 4: сводка за неделю ------------------------------------------------------------------
@@ -650,10 +721,12 @@ def inline_search(query, lang, limit=20):
         qs = queries.text_search(qs, word)
     order = ["-priority", "-rating_avg", "-approved_at", "-id"] if words else ["-priority", "-approved_at", "-id"]
     result = []
+    if words and not qs.exists():
+        SearchMiss.note(" ".join(words), SearchMiss.Source.BOT)  # кого не хватает в каталоге
     for business in qs.select_related(*_RELATED).prefetch_related("photos").order_by(*order)[:limit]:
         item = brief(business, lang, limit=160)
         photo = next(iter(business.photos.all()), None)
-        item["photo_path"] = photo.image.url if photo and photo.image else ""
+        item["photo_path"] = (photo.thumb or photo.image).url if photo and photo.image else ""
         item["photo_file_id"] = photo.file_id if photo and not photo.image else ""
         item["is_partner"] = business.partner_active()
         item["is_verified"] = business.is_verified

@@ -17,20 +17,23 @@ def _from_header(header):
 
 
 class SecurityHeadersMiddleware:
-    """Дополнительная защита страниц сайта. Основная защита от вставки чужого кода (XSS) — экранирование
-    в шаблонах; эти правила ограничивают вред, если вставка всё же случится:
-    - чужой сайт не может показать наш во фрейме (подмена кнопок);
-    - формы отправляются только на наш сайт (нельзя увести пароль или отзыв на чужой адрес);
-    - нельзя подменить базовый адрес ссылок и встроить плагины."""
+    """Админке — прежняя, мягкая политика безопасности страниц: в её шаблонах Django бывают встроенные скрипты.
+    Сайт получает строгую политику из настройки SECURE_CSP (core/settings.py): скрипты только свои,
+    с unpkg.com (карта) и telegram.org, а встроенные — только с одноразовым кодом nonce.
+    Основная защита от вставки чужого кода (XSS) — экранирование в шаблонах; политика ограничивает вред,
+    если вставка всё же случится."""
 
-    POLICY = "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+    ADMIN_POLICY = {
+        "base-uri": ["'self'"], "form-action": ["'self'"], "frame-ancestors": ["'none'"], "object-src": ["'none'"],
+    }
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         response = self.get_response(request)
-        response.headers.setdefault("Content-Security-Policy", self.POLICY)
+        if request.path.startswith("/" + settings.ADMIN_PATH) and not hasattr(response, "_csp_config"):
+            response._csp_config = self.ADMIN_POLICY
         return response
 
 

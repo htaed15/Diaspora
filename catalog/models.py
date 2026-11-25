@@ -5,7 +5,7 @@ from urllib.parse import quote_plus
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.db.models import Avg, Count, Q
 from django.utils import timezone
 
@@ -158,6 +158,7 @@ class Business(models.Model):
         APPROVED = "approved", "Опубликовано"
         REJECTED = "rejected", "Отклонено"
         HIDDEN = "hidden", "Скрыто владельцем"
+        CLOSED = "closed", "Закрыто владельцем (вакансия занята, жильё сдано)"
 
     class TranslationStatus(models.TextChoices):
         NONE = "none", "Не нужен"
@@ -247,6 +248,9 @@ class Business(models.Model):
     subs_sent = models.BooleanField("Разослано подписчикам раздела", default=False)
     partner_reminded_for = models.DateField(
         "Напомнили о конце партнёрства (для даты)", null=True, blank=True, editable=False
+    )
+    verified_reminded_for = models.DateField(
+        "Напомнили, что знаку «Проверено» скоро год (для даты проверки)", null=True, blank=True, editable=False
     )
 
     views_count = models.PositiveIntegerField("Просмотры", default=0)
@@ -396,6 +400,9 @@ class BusinessPhoto(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="photos", verbose_name="Заведение")
     file_id = models.CharField("Telegram file_id", max_length=255, blank=True)
     image = models.FileField("Файл (загружен на сайте)", upload_to="photos/%Y/%m/", blank=True)
+    # уменьшенная копия для карточек в списках; само фото после загрузки ужимается до 1600 точек по большей стороне
+    thumb = models.FileField("Миниатюра", upload_to="photos/%Y/%m/", blank=True)
+    optimized = models.BooleanField("Уменьшено", default=False, editable=False)
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
 
@@ -435,6 +442,11 @@ class Review(models.Model):
     is_visible = models.BooleanField("Показывать", default=True, help_text="Снимите, чтобы скрыть спам или оскорбления")
     owner_notified = models.BooleanField(
         "Владелец уведомлён", default=True, help_text="Об отзывах с сайта владельцу пишет воркер"
+    )
+    reply = models.TextField("Ответ владельца", blank=True)
+    reply_at = models.DateTimeField("Когда ответил владелец", null=True, blank=True)
+    reply_notified = models.BooleanField(
+        "Автору сообщили об ответе", default=True, help_text="Об ответе владельца автору отзыва пишет воркер"
     )
     created_at = models.DateTimeField("Создан", auto_now_add=True)
     updated_at = models.DateTimeField("Изменён", auto_now=True)
@@ -793,3 +805,84 @@ class BotState(models.Model):
     @classmethod
     def set(cls, key, value):
         cls.objects.update_or_create(key=key, defaults={"value": str(value)})
+
+
+# --- статистика, сохранённое, поиск без результатов ------------------------------------------
+
+class DailyStat(models.Model):
+    """Просмотры и открытия контактов объявления за день — для статистики в кабинете владельца."""
+
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="daily_stats", verbose_name="Объявление")
+    day = models.DateField("День")
+    views = models.PositiveIntegerField("Просмотры", default=0)
+    contacts = models.PositiveIntegerField("Открыли контакты", default=0)
+
+    class Meta:
+        verbose_name = "Статистика за день"
+        verbose_name_plural = "Статистика по дням"
+        ordering = ["-day"]
+        constraints = [models.UniqueConstraint(fields=["business", "day"], name="one_stat_per_day")]
+
+    def __str__(self):
+        return f"{self.business_id} · {self.day}"
+
+    @classmethod
+    def bump(cls, business_id, field, day=None):
+        """+1 к просмотрам или контактам за сегодня. Строка дня создаётся при первом событии."""
+        day = day or timezone.localdate()
+        if cls.objects.filter(business_id=business_id, day=day).update(**{field: models.F(field) + 1}):
+            return
+        try:
+            with transaction.atomic():
+                cls.objects.create(business_id=business_id, day=day, **{field: 1})
+        except IntegrityError:  # строку дня только что создал параллельный запрос
+            cls.objects.filter(business_id=business_id, day=day).update(**{field: models.F(field) + 1})
+
+
+class SavedListing(models.Model):
+    """Объявление, которое посетитель сохранил себе («☆ Сохранить»)."""
+
+    user = models.ForeignKey(TelegramUser, on_delete=models.CASCADE, related_name="saved", verbose_name="Пользователь")
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="saved_by", verbose_name="Объявление")
+    created_at = models.DateTimeField("Сохранено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Сохранённое объявление"
+        verbose_name_plural = "Сохранённые объявления"
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "business"], name="save_listing_once")]
+
+    def __str__(self):
+        return f"{self.user_id} → {self.business_id}"
+
+
+class SearchMiss(models.Model):
+    """Запрос, по которому ничего не нашлось: кого не хватает в каталоге. Кто искал — не храним."""
+
+    class Source(models.TextChoices):
+        SITE = "site", "Поиск на сайте"
+        BOT = "bot", "Поиск через бота в чате"
+
+    query = models.CharField("Запрос", max_length=64)
+    source = models.CharField("Где искали", max_length=8, choices=Source.choices, default=Source.SITE)
+    city = models.ForeignKey(City, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Город")
+    count = models.PositiveIntegerField("Сколько раз", default=1)
+    first_at = models.DateTimeField("Впервые", auto_now_add=True)
+    last_at = models.DateTimeField("Последний раз", auto_now=True)
+
+    class Meta:
+        verbose_name = "Поиск без результатов"
+        verbose_name_plural = "Поиски без результатов"
+        ordering = ["-count", "-last_at"]
+
+    def __str__(self):
+        return self.query
+
+    @classmethod
+    def note(cls, query, source, city=None):
+        query = " ".join(str(query or "").lower().split())[:64]
+        if len(query) < 2:
+            return
+        if not cls.objects.filter(query=query, source=source, city=city).update(count=models.F("count") + 1, last_at=timezone.now()):
+            cls.objects.create(query=query, source=source, city=city)
+

@@ -20,25 +20,25 @@
       {% endif %}
       {% for g in groups %}
       <li class="cat__group{% if g.slug and g.slug == cur_group %} is-current is-open{% endif %}" data-cat-item data-has-subs>
-        <a class="cat__group-link" data-cat-link href="{% if not g.slug %}#{% elif map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{% endif %}">
+        <a class="cat__group-link" data-cat-link href="{% if not g.slug %}#{% elif map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{{ place.city_part }}{% endif %}">
           <span>{{ g.label }}</span>{% if not map_mode %}<span class="cat__count">{{ g.count }}</span>{% endif %}
         </a>
         <div class="cat__subs">
           {% if g.slug %}
-          <a class="cat__all{% if group_page and g.slug == cur_group %} is-current{% endif %}" href="{% if map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{% endif %}">
+          <a class="cat__all{% if group_page and g.slug == cur_group %} is-current{% endif %}" href="{% if map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{{ place.city_part }}{% endif %}">
             <span>{{ T.all_in_section }}: {{ g.label }}</span>{% if not map_mode %}<span class="cat__count">{{ g.count }}</span>{% endif %}
           </a>
           {% endif %}
           <div class="cat__columns">
             {% for s in g.sections %}
             <div class="cat__block">
-              <a class="cat__section{% if cur == s.slug %} is-current{% endif %}" href="{% if map_mode %}/map/?c={{ s.slug }}{% else %}/c/{{ s.slug }}/{% endif %}">
+              <a class="cat__section{% if cur == s.slug %} is-current{% endif %}" href="{% if map_mode %}/map/?c={{ s.slug }}{% else %}/c/{{ s.slug }}/{{ place.city_part }}{% endif %}">
                 <span>{{ s.label }}</span>{% if not map_mode %}<span class="cat__count">{{ s.count }}</span>{% endif %}
               </a>
               {% if s.subs %}
               <ul>
                 {% for c in s.subs %}
-                <li><a class="{% if cur == c.slug %}is-current{% endif %}" href="{% if map_mode %}/map/?c={{ c.slug }}{% else %}/c/{{ c.slug }}/{% endif %}"><span>{{ c.label }}</span>{% if not map_mode %}<span class="cat__count">{{ c.count }}</span>{% endif %}</a></li>
+                <li><a class="{% if cur == c.slug %}is-current{% endif %}" href="{% if map_mode %}/map/?c={{ c.slug }}{% else %}/c/{{ c.slug }}/{{ place.city_part }}{% endif %}"><span>{{ c.label }}</span>{% if not map_mode %}<span class="cat__count">{{ c.count }}</span>{% endif %}</a></li>
                 {% endfor %}
               </ul>
               {% endif %}

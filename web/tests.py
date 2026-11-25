@@ -12,6 +12,7 @@ from django.utils import timezone
 from catalog.models import Ad, Business, BusinessPhoto, Category, CategoryGroup, City, Review, SiteLogin, TelegramUser
 
 NBSP = "\u00a0"  # суммы пишутся с неразрывными пробелами: «350 000 Ft»
+BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36"  # просмотры считаются только у людей
 
 MEDIA = tempfile.mkdtemp(prefix="diaspora-test-media-")
 
@@ -48,14 +49,19 @@ class SiteTest(TestCase):
         partners = [it["name"] for it in response.context["partners"]]
         self.assertEqual(len(partners), Business.objects.filter(priority=2).count())
         self.assertContains(response, "data-row")
-        # остальные — по 20 на страницу, партнёры в этом списке не повторяются
+        # события, вакансии и жильё — своими рядами; остальное — по 20 на страницу, без повторов
+        rows = {row["title"]: [it["name"] for it in row["items"]] for row in response.context["rows"]}
+        self.assertEqual(list(rows), ["Ближайшие события", "Свежие вакансии", "Жильё"])
+        self.assertIn("Демо: Повар в кафе", rows["Свежие вакансии"])
+        self.assertContains(response, 'href="/g/jobs/"')  # «Все →» у ряда вакансий
         first = [it["name"] for it in response.context["newest"]]
-        self.assertEqual(len(first), 20)
-        self.assertFalse(set(first) & set(partners))
-        self.assertContains(response, "?page=2#new")
-        second = [it["name"] for it in self.client.get("/?page=2").context["newest"]]
-        self.assertEqual(len(first) + len(second), Business.objects.exclude(priority=2).count())
-        self.assertFalse(set(first) & set(second))
+        in_rows = {name for names in rows.values() for name in names}
+        self.assertFalse(set(first) & (set(partners) | in_rows))
+        self.assertEqual(response.context["newest_title"], "Новые заведения и услуги")
+        everyone = Business.objects.exclude(priority=2).count()
+        # события без точной даты в ряд не попадают и остаются только в своём разделе
+        self.assertLessEqual(len(first) + len(in_rows), everyone)
+        self.assertGreater(len(first), 10)
 
     def test_language_switch_is_remembered(self):
         response = self.client.get("/?lang=en")
@@ -70,11 +76,17 @@ class SiteTest(TestCase):
     def test_category_page_and_city_filter(self):
         response = self.client.get("/c/auto/")
         self.assertContains(response, "Автосервіс «Майстер»")
-        response = self.client.get("/c/auto/?city=budapest")
+        # город — часть адреса раздела; старая ссылка ?city= ведёт туда
+        response = self.client.get("/c/auto/?city=budapest", follow=True)
+        self.assertEqual(response.redirect_chain[-1][0], "/c/auto/budapest/")
         self.assertNotContains(response, "Автосервіс «Майстер»")
-        # город запоминается
-        self.assertNotContains(self.client.get("/c/auto/"), "Автосервіс «Майстер»")
-        self.assertContains(self.client.get("/c/auto/?city=all"), "Автосервіс «Майстер»")
+        # город запоминается: раздел без города открывается в нём
+        response = self.client.get("/c/auto/", follow=True)
+        self.assertEqual(response.redirect_chain[-1][0], "/c/auto/budapest/")
+        response = self.client.get("/c/auto/?city=all", follow=True)
+        self.assertEqual(response.redirect_chain[-1][0], "/c/auto/")
+        self.assertContains(response, "Автосервіс «Майстер»")
+        self.assertEqual(self.client.get("/c/auto/nowhere/").status_code, 404)
 
     def test_catalog_menu(self):
         from catalog import queries
@@ -129,16 +141,29 @@ class SiteTest(TestCase):
         self.assertTrue(items[0]["is_partner"])
 
     def test_business_page(self):
-        response = self.client.get(f"/b/{self.cafe.id}/")
+        response = self.client.get(f"/b/{self.cafe.id}/", HTTP_USER_AGENT=BROWSER)
         self.assertContains(response, "−10% на первый заказ")
         self.assertContains(response, "Проверили лично")
         self.assertContains(response, "Очень вкусно")
         self.assertContains(response, "/login/?next=")  # отзыв — после входа
         self.cafe.refresh_from_db()
         self.assertEqual(self.cafe.views_count, 1)
+        # поисковые роботы и превью ссылок в мессенджерах просмотрами не считаются
+        self.client.get(f"/b/{self.cafe.id}/", HTTP_USER_AGENT="Mozilla/5.0 (compatible; Googlebot/2.1)")
+        self.client.get(f"/b/{self.cafe.id}/", HTTP_USER_AGENT="TelegramBot (like TwitterBot)")
+        self.cafe.refresh_from_db()
+        self.assertEqual(self.cafe.views_count, 1)
 
-    def test_hidden_business_is_404(self):
+    def test_hidden_business_is_gone(self):
         Business.objects.filter(pk=self.cafe.pk).update(status=Business.Status.HIDDEN)
+        response = self.client.get(f"/b/{self.cafe.id}/")
+        # было в каталоге — «снято» и похожие; поисковики по ответу 410 уберут страницу
+        self.assertEqual(response.status_code, 410)
+        self.assertContains(response, "Объявление снято с каталога", status_code=410)
+        self.assertContains(response, "Похожие объявления", status_code=410)
+        self.assertContains(response, 'name="robots" content="noindex', status_code=410)
+        # ни разу не публиковалось — как будто его нет
+        Business.objects.filter(pk=self.cafe.pk).update(status=Business.Status.PENDING, approved_at=None)
         self.assertEqual(self.client.get(f"/b/{self.cafe.id}/").status_code, 404)
 
     def test_search(self):
@@ -428,7 +453,7 @@ class AccountTest(TestCase):
         # через 30 дней вакансия исчезает из каталога, владелец продлевает её в кабинете
         Business.objects.filter(pk=job.pk).update(expires_at=timezone.now() - timedelta(hours=1))
         self.assertNotContains(self.client.get("/g/jobs/"), "Официант в ресторан")
-        self.assertEqual(self.client.get(f"/b/{job.id}/").status_code, 404)
+        self.assertEqual(self.client.get(f"/b/{job.id}/").status_code, 410)  # срок вышел: «снято» и похожие
         self.assertContains(self.client.get("/my/"), "Срок показа истёк")
         self.client.post(f"/my/{job.id}/renew/")
         self.assertContains(self.client.get("/g/jobs/"), "Официант в ресторан")
@@ -693,20 +718,20 @@ class CompanionSiteTest(TestCase):
     def test_subscribe_button_in_sections(self):
         jobs = CategoryGroup.objects.get(slug="jobs")
         budapest = City.objects.get(slug="budapest")
-        response = self.client.get("/g/jobs/?city=all")
+        response = self.client.get("/g/jobs/?city=all", follow=True)
         self.assertContains(response, f"https://t.me/test_bot?start=sub_g{jobs.id}_0_HU")
         self.assertContains(response, "Подписаться на новые")
         # выбран город — подписка на раздел в этом городе
-        response = self.client.get("/g/jobs/?city=budapest")
+        response = self.client.get("/g/jobs/budapest/")
         self.assertContains(response, f"https://t.me/test_bot?start=sub_g{jobs.id}_{budapest.id}_HU")
         factory = Category.objects.get(slug="jobs-factory")
-        response = self.client.get("/c/jobs-factory/?city=all")
+        response = self.client.get("/c/jobs-factory/?city=all", follow=True)
         self.assertContains(response, f"https://t.me/test_bot?start=sub_c{factory.id}_0_HU")
         # в поиске и на главной подписываться не на что
         self.assertNotContains(self.client.get("/search/?q=кафе"), "start=sub_")
         self.assertNotContains(self.client.get("/"), "t.me/test_bot")
         with self.settings(BOT_MODE="full"):  # полный бот таких ссылок не понимает
-            self.assertNotContains(self.client.get("/g/jobs/?city=all"), "start=sub_")
+            self.assertNotContains(self.client.get("/g/jobs/?city=all", follow=True), "start=sub_")
 
     def test_remind_button_only_for_events_ahead(self):
         url = f"/b/{self.concert.id}/"
@@ -722,17 +747,24 @@ class CompanionSiteTest(TestCase):
 
         url = f"/b/{self.salon.id}/contact/"
         self.assertEqual(self.client.get(url).status_code, 405)
-        self.assertEqual(self.client.post(url).status_code, 204)  # не вошёл — ничего не запоминаем
-        self.assertNotContains(self.client.get(f"/b/{self.salon.id}/"), "data-contact-ping")
+        self.assertEqual(self.client.post(url, HTTP_USER_AGENT=BROWSER).status_code, 204)
+        # не вошёл — нажатие считается в статистике владельца, но просить оценку некого
+        self.assertContains(self.client.get(f"/b/{self.salon.id}/"), "data-contact-ping")
+        self.assertEqual(ContactClick.objects.count(), 0)
         self.login(self.owner)
-        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(self.client.post(url, HTTP_USER_AGENT=BROWSER).status_code, 204)
         self.assertNotContains(self.client.get(f"/b/{self.salon.id}/"), "data-contact-ping")  # своё объявление
         self.assertEqual(ContactClick.objects.count(), 0)
         self.login(self.user)
         self.assertContains(self.client.get(f"/b/{self.salon.id}/"), f'data-contact-ping="{url}"')
-        self.assertEqual(self.client.post(url).status_code, 204)
-        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(self.client.post(url, HTTP_USER_AGENT=BROWSER).status_code, 204)
+        self.assertEqual(self.client.post(url, HTTP_USER_AGENT=BROWSER).status_code, 204)
+        self.assertEqual(self.client.post(url).status_code, 204)  # без браузера (робот) — не считается
         self.assertEqual(list(ContactClick.objects.values_list("user_id", "business_id")), [(self.user.id, self.salon.id)])
+        # в статистике владельца: гость и дважды Иван; нажатие самого владельца не считается
+        from catalog.models import DailyStat
+
+        self.assertEqual(DailyStat.objects.get(business=self.salon).contacts, 3)
 
     def test_complaint_about_listing_and_review(self):
         from catalog.models import Complaint

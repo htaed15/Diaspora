@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+from django.utils.csp import CSP
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 try:  # локально читаем .env; в Docker переменные приходят из env_file
@@ -71,6 +73,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "web.middleware.SecurityHeadersMiddleware",
     "web.middleware.SiteLanguageMiddleware",
     "web.location.LocationMiddleware",
@@ -89,6 +92,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "django.template.context_processors.csp",
                 "web.context.site",
             ],
         },
@@ -186,9 +190,27 @@ DIGEST_WEEKDAY = env_int("DIGEST_WEEKDAY", 6)  # 0 = понедельник, 6 =
 DIGEST_HOUR = env_int("DIGEST_HOUR", 18)
 # Отчёт владельцу о просмотрах: каждые N дней после публикации, в дневное время
 OWNER_REPORT_DAYS = env_int("OWNER_REPORT_DAYS", 30)
+# Сколько новых объявлений один человек может добавить за сутки (админам — без ограничения)
+LISTINGS_PER_DAY = env_int("LISTINGS_PER_DAY", 5)
 # Сводка за неделю админам в бот (новые объявления, отзывы, входы, самое просматриваемое)
 ADMIN_STATS_WEEKDAY = env_int("ADMIN_STATS_WEEKDAY", 0)  # 0 = понедельник
 ADMIN_STATS_HOUR = env_int("ADMIN_STATS_HOUR", 9)
+# Политика безопасности страниц (Content-Security-Policy): что странице можно загружать и выполнять.
+# Встроенные скрипты — только с одноразовым кодом {{ csp_nonce }}; внешние — свои, карта с unpkg.com, Telegram.
+# Админка получает мягкую политику (web/middleware.py).
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE, "https://unpkg.com", "https://telegram.org"],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE, "https://unpkg.com"],
+    "img-src": [CSP.SELF, "data:", "blob:", "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org", "https://unpkg.com"],
+    "media-src": [CSP.SELF, "blob:"],
+    "font-src": [CSP.SELF],
+    "connect-src": [CSP.SELF, "https://nominatim.openstreetmap.org"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
 # Карты OpenStreetMap показываются только если браузер сообщает серверу карт адрес нашего сайта (Referer).
 # Django по умолчанию это запрещает ("same-origin") — разрешаем передавать только домен, без пути страницы.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

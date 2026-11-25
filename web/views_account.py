@@ -2,11 +2,13 @@
 import logging
 import re
 import time
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -14,7 +16,8 @@ from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.http import require_POST
 
-from catalog import companion, kinds, services
+from catalog import companion, kinds, queries, services
+from catalog import photos as photo_tools
 from catalog.geo import geocode
 from catalog.i18n import LANGS
 from catalog.models import (
@@ -24,7 +27,10 @@ from catalog.models import (
     BusinessVideo,
     Category,
     City,
+    DailyStat,
     PromoRequest,
+    Review,
+    SavedListing,
     SiteLogin,
     TelegramUser,
 )
@@ -33,7 +39,7 @@ from . import telegram
 from .auth import log_in, log_out, login_required, safe_next
 from .forms import MAX_PHOTOS, MAX_VIDEOS, BusinessForm, check_photo, check_video, renamed
 from .texts import tr
-from .views import photo_url, video_url
+from .views import is_bot_agent, photo_url, thumb_url, video_url
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +98,7 @@ def logout_view(request):
 
 # --- сайт внутри Telegram: кнопка бота «Открыть каталог» ---------------------------------------
 
-APP_FRAME_POLICY = "frame-ancestors https://web.telegram.org https://*.telegram.org"
+APP_FRAME_ANCESTORS = ["https://web.telegram.org", "https://*.telegram.org"]
 
 
 @xframe_options_exempt
@@ -104,7 +110,8 @@ def app_view(request):
     if request.tg_user:
         return redirect(next_url)
     response = render(request, "web/app.html", {"next_url": next_url})
-    response.headers["Content-Security-Policy"] = APP_FRAME_POLICY + "; base-uri 'self'; form-action 'self'; object-src 'none'"
+    # та же строгая политика, но страницу можно показать внутри веб-версии Telegram
+    response._csp_config = {**settings.SECURE_CSP, "frame-ancestors": APP_FRAME_ANCESTORS}
     return response
 
 
@@ -131,9 +138,16 @@ def app_login(request):
 
 @require_POST
 def contact_ping(request, pk):
-    """Вошедший посетитель открыл контакты объявления (см. site.js). Через неделю бот спросит, как всё прошло."""
-    if request.tg_user is not None:
-        companion.record_contact_click(request.tg_user.id, pk)
+    """Посетитель нажал на контакт объявления (см. site.js): +1 в статистике владельца.
+    Вошедшего через неделю бот спросит, как всё прошло. Повторные нажатия в той же вкладке site.js не шлёт."""
+    if is_bot_agent(request):
+        return HttpResponse(status=204)
+    business = Business.objects.filter(pk=pk, status=Business.Status.APPROVED).values("owner_id").first()
+    user = request.tg_user
+    if business and (user is None or business["owner_id"] != user.id):
+        DailyStat.bump(pk, "contacts")
+        if user is not None:
+            companion.record_contact_click(user.id, pk)
     return HttpResponse(status=204)
 
 
@@ -164,6 +178,22 @@ def promo_request(request, pk):
         raise Http404
     messages.success(request, tr(lang, "promo_sent"))
     return redirect("web:cabinet")
+
+
+@require_POST
+@login_required
+def promo_from_page(request):
+    """Заявка со страницы «Для бизнеса»: объявление из списка и что нужно. Рекламу можно заказать и без объявления."""
+    lang = request.site_lang
+    kind = request.POST.get("kind", "")
+    raw = request.POST.get("business", "")
+    business_id = int(raw) if raw.isdigit() and len(raw) < 10 else None
+    request_obj, _created = companion.add_promo_request(request.tg_user.id, business_id, kind)
+    if request_obj is None:
+        messages.error(request, tr(lang, "promo_need_listing"))
+    else:
+        messages.success(request, tr(lang, "promo_sent"))
+    return redirect("/for-business/#request")
 
 
 # --- отзывы --------------------------------------------------------------------------
@@ -206,7 +236,7 @@ def cabinet(request):
         photos = list(business.photos.all())
         items.append({
             "b": business,
-            "photo": photo_url(photos[0]) if photos else "",
+            "photo": thumb_url(photos[0]) if photos else "",
             "status": tr(lang, f"status_{business.status}"),
             "category": business.category.get_name(lang),
             "city": business.city.get_name(lang),
@@ -219,7 +249,149 @@ def cabinet(request):
         })
     user = request.tg_user
     name = user.first_name or (f"@{user.username}" if user.username else str(user.telegram_id))
-    return render(request, "web/cabinet.html", {"items": items, "logged_in_as": tr(lang, "logged_in_as", name=name)})
+    _add_month_stats(items)
+    saved = saved_items(user, lang)
+    return render(request, "web/cabinet.html", {
+        "items": items,
+        "logged_in_as": tr(lang, "logged_in_as", name=name),
+        "saved": saved[:SAVED_IN_CABINET],
+        "saved_more": len(saved) > SAVED_IN_CABINET,
+        "noindex": True,
+    })
+
+
+SAVED_IN_CABINET = 8
+
+
+def _add_month_stats(items):
+    """Просмотры и открытия контактов за 30 дней — под каждым объявлением в кабинете."""
+    if not items:
+        return
+    since = timezone.localdate() - timedelta(days=29)
+    sums = {
+        row["business_id"]: row
+        for row in DailyStat.objects.filter(business_id__in=[it["b"].id for it in items], day__gte=since)
+        .values("business_id").annotate(views=Sum("views"), contacts=Sum("contacts"))
+    }
+    for it in items:
+        row = sums.get(it["b"].id, {})
+        it["month_views"], it["month_contacts"] = row.get("views") or 0, row.get("contacts") or 0
+        it["can_close"] = it["b"].status == Business.Status.APPROVED and it["b"].kind in kinds.EXPIRING
+        it["can_reopen"] = it["b"].status == Business.Status.CLOSED
+
+
+def saved_items(user, lang):
+    """Сохранённые объявления, которые сейчас в каталоге, — новые сохранения первыми."""
+    from .views import LIST_RELATED, _item
+
+    ids = list(SavedListing.objects.filter(user=user).order_by("-created_at").values_list("business_id", flat=True))
+    found = queries.published().filter(pk__in=ids).select_related(*LIST_RELATED).prefetch_related("photos").in_bulk()
+    return [_item(found[pk], lang) for pk in ids if pk in found]
+
+
+@login_required
+def saved_view(request):
+    return render(request, "web/saved.html", {"items": saved_items(request.tg_user, request.site_lang), "noindex": True})
+
+
+@require_POST
+@login_required
+def save_toggle(request, pk):
+    """«☆ Сохранить» / «★ Сохранено» на странице объявления."""
+    lang = request.site_lang
+    business = get_object_or_404(queries.published(), pk=pk)
+    deleted, _ = SavedListing.objects.filter(user=request.tg_user, business=business).delete()
+    if not deleted:
+        try:
+            SavedListing.objects.create(user=request.tg_user, business=business)
+        except IntegrityError:  # двойное нажатие
+            pass
+        messages.success(request, tr(lang, "saved_ok"))
+    return redirect(f"/b/{pk}/")
+
+
+# --- статистика объявления --------------------------------------------------------------
+
+STATS_WEEKS = 12
+
+
+@login_required
+def business_stats(request, pk):
+    """Просмотры и открытия контактов по неделям — довод для партнёрства и знака «Проверено»."""
+    lang = request.site_lang
+    business = get_object_or_404(Business, pk=pk, owner=request.tg_user)
+    today = timezone.localdate()
+    first_monday = today - timedelta(days=today.weekday() + 7 * (STATS_WEEKS - 1))
+    weeks = {first_monday + timedelta(weeks=i): {"views": 0, "contacts": 0} for i in range(STATS_WEEKS)}
+    for row in DailyStat.objects.filter(business=business, day__gte=first_monday).values("day", "views", "contacts"):
+        week = weeks[row["day"] - timedelta(days=row["day"].weekday())]
+        week["views"] += row["views"]
+        week["contacts"] += row["contacts"]
+    top = max([w["views"] for w in weeks.values()] + [1])
+    rows = [
+        {
+            "label": date_format(monday, "j E"),
+            "views": data["views"],
+            "contacts": data["contacts"],
+            "width": round(100 * data["views"] / top),
+            "contacts_width": round(100 * data["contacts"] / top),
+        }
+        for monday, data in sorted(weeks.items(), reverse=True)
+    ]
+    return render(request, "web/stats.html", {
+        "b": business,
+        "rows": rows,
+        "total_views": sum(r["views"] for r in rows),
+        "total_contacts": sum(r["contacts"] for r in rows),
+        "all_views": business.views_count,
+        "noindex": True,
+        "lang": lang,
+    })
+
+
+# --- «Вакансия закрыта» / «Сдано» ---------------------------------------------------------
+
+@require_POST
+@login_required
+def business_close(request, pk):
+    """Вакансия занята или жильё сдано: объявление уходит из каталога, по старой ссылке видно «закрыто».
+    «Открыть снова» возвращает его без повторной модерации и даёт новые 30 дней показа."""
+    lang = request.site_lang
+    business = get_object_or_404(
+        Business.objects.select_related("category__group", "category__parent__group"), pk=pk, owner=request.tg_user
+    )
+    if request.POST.get("action") == "reopen" and business.status == Business.Status.CLOSED:
+        business.status = Business.Status.APPROVED
+        business.refresh_expiry()
+        business.save(update_fields=["status", "expires_at", "expiry_notified", "updated_at"])
+        messages.success(request, tr(lang, "reopened", days=LISTING_DAYS))
+    elif business.status == Business.Status.APPROVED and business.kind in kinds.EXPIRING:
+        business.status = Business.Status.CLOSED
+        business.save(update_fields=["status", "updated_at"])
+        messages.success(request, tr(lang, f"closed_{business.kind}"))
+    return redirect("web:cabinet")
+
+
+# --- ответ владельца на отзыв ---------------------------------------------------------------
+
+@require_POST
+@login_required
+def review_reply(request, pk, review_id):
+    """Владелец отвечает на отзыв о своём объявлении; пустой ответ убирает прежний. Автору бот сообщит об ответе."""
+    lang = request.site_lang
+    review = get_object_or_404(Review, pk=review_id, business_id=pk, business__owner=request.tg_user, is_visible=True)
+    raw = request.POST.get("reply", "")
+    text = "\n".join(" ".join(line.split()) for line in raw.strip().splitlines())[:REPLY_MAX].strip()
+    review.reply = text
+    review.reply_at = timezone.now() if text else None
+    review.reply_notified = not text
+    # update(), а не save(): ответ не меняет «Изменён» у отзыва и не пересчитывает рейтинг
+    Review.objects.filter(pk=review.pk).update(reply=review.reply, reply_at=review.reply_at, reply_notified=review.reply_notified)
+    messages.success(request, tr(lang, "reply_saved" if text else "reply_removed"))
+    return redirect(f"/b/{pk}/#review-{review.pk}")
+
+
+REPLY_MAX = 1000
 
 
 def _promo_info(business, asked):
@@ -299,6 +471,14 @@ def available_kinds():
     return [kind for kind in kinds.KINDS if kind in found]
 
 
+def over_daily_limit(user):
+    """Новых объявлений за сутки — не больше LISTINGS_PER_DAY (защита от спама). Админам можно сколько угодно."""
+    if user.telegram_id in settings.TELEGRAM_ADMIN_IDS:
+        return False
+    since = timezone.now() - timedelta(days=1)
+    return Business.objects.filter(owner=user, created_at__gte=since).count() >= settings.LISTINGS_PER_DAY
+
+
 @login_required
 def business_form(request, pk=None):
     lang = request.site_lang
@@ -334,6 +514,9 @@ def business_form(request, pk=None):
         "keep_city": business.city_id if business else None,
     }
 
+    if request.method == "POST" and business is None and over_daily_limit(request.tg_user):
+        messages.error(request, tr(lang, "limit_per_day", count=settings.LISTINGS_PER_DAY))
+        return redirect("web:cabinet")
     if request.method == "POST":
         form = BusinessForm(request.POST, **options)
         remove_photos = {int(x) for x in request.POST.getlist("remove_photo") if x.isdigit()}
@@ -483,8 +666,7 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
         business.save()
 
         for photo in BusinessPhoto.objects.filter(business=business, pk__in=remove_photos):
-            if photo.image:
-                photo.image.delete(save=False)
+            photo_tools.remove_files(photo)
             photo.delete()
         for video in BusinessVideo.objects.filter(business=business, pk__in=remove_videos):
             if video.video:
@@ -492,7 +674,15 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
             video.delete()
         order = business.photos.count()
         for i, upload in enumerate(photos):
-            BusinessPhoto.objects.create(business=business, image=renamed(upload), order=order + i)
+            # уменьшаем до 1600 точек, делаем миниатюру для карточек и убираем EXIF (в нём бывает место съёмки)
+            prepared = photo_tools.prepare(photo_tools.read_upload(upload))
+            if prepared:
+                main, thumb = prepared
+                BusinessPhoto.objects.create(business=business, image=main, thumb=thumb, optimized=True, order=order + i)
+            else:  # без Pillow или битый файл — как раньше; без Pillow воркер уменьшит фото, когда она появится
+                BusinessPhoto.objects.create(
+                    business=business, image=renamed(upload), optimized=photo_tools.available(), order=order + i
+                )
         order = business.videos.count()
         for i, upload in enumerate(videos):
             BusinessVideo.objects.create(business=business, video=renamed(upload), order=order + i)

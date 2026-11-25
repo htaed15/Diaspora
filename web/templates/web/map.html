@@ -1,6 +1,8 @@
 {% extends "web/base.html" %}
 {% block title %}{{ T.map_title }}{% if city_name %} · {{ city_name }}{% endif %} — {{ brand }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">{% endblock %}
 {% block content %}
 <div class="wrap">
   <h1 class="page-title">{{ T.map_title }}</h1>
@@ -15,7 +17,8 @@
 {% if points %}
 {{ points|json_script:"points-data" }}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     var points = JSON.parse(document.getElementById("points-data").textContent);
     var map = L.map("map");
@@ -27,16 +30,25 @@
       div.textContent = text || "";
       return div.innerHTML;
     }
+    // близкие точки собираются в кружок с числом; при приближении расходятся (если библиотека кластеров не
+    // загрузилась, точки просто ставятся по одной)
+    var layer = L.markerClusterGroup
+      ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45, spiderfyOnMaxZoom: true })
+      : L.layerGroup();
     var bounds = [];
     points.forEach(function (p) {
-      var color = p.partner ? "#f4a51c" : (p.verified ? "#1a9b5f" : "#1f5eff");
-      var marker = L.circleMarker([p.lat, p.lng], {
-        radius: p.partner ? 11 : 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1
-      }).addTo(map);
+      var kind = p.partner ? " map-dot--partner" : (p.verified ? " map-dot--verified" : "");
+      var size = p.partner ? 26 : 20;
+      var marker = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: "", html: '<span class="map-dot' + kind + '"></span>', iconSize: [size, size] }),
+        title: p.name
+      });
       var rating = p.rating ? "<br>★ " + esc(p.rating) : "";
       marker.bindPopup('<a href="' + p.url + '"><b>' + esc(p.name) + "</b></a><br>" + esc(p.category) + rating);
+      layer.addLayer(marker);
       bounds.push([p.lat, p.lng]);
     });
+    layer.addTo(map);
     if (bounds.length === 1) { map.setView(bounds[0], 15); } else { map.fitBounds(bounds, {padding: [30, 30]}); }
   })();
 </script>

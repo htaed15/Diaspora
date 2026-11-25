@@ -10,7 +10,7 @@
       <p>{{ T.login_text }}</p>
       <a class="btn btn--big" href="{{ bot_url }}" target="_blank" rel="noopener">{{ T.login_button }}</a>
       <p class="muted" id="login-status">{{ T.login_waiting }}</p>
-      <script>
+      <script nonce="{{ csp_nonce }}">
         (function () {
           var status = document.getElementById("login-status");
           var expired = "{{ T.login_expired|escapejs }}";

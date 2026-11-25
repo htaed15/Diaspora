@@ -15,7 +15,7 @@
     {% for field in form %}
       {% if field.name == "consent" %}
         {% if not business %}
-        <label class="check">{{ field }} <span>{{ field.label }}{% if privacy_url %} · <a href="{{ privacy_url }}" target="_blank" rel="noopener">{{ T.footer_privacy }}</a>{% endif %}</span></label>
+        <label class="check">{{ field }} <span>{{ field.label }} · <a href="/rules/" target="_blank" rel="noopener">{{ T.rules_title }}</a>{% if privacy_url %} · <a href="{{ privacy_url }}" target="_blank" rel="noopener">{{ T.footer_privacy }}</a>{% endif %}</span></label>
         {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
         {% endif %}
       {% elif field.name == "latitude" or field.name == "longitude" %}

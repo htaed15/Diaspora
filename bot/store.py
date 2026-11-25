@@ -4,7 +4,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 
 from catalog import companion
-from web import telegram
+from web import og, telegram
 
 from .db import site_url
 from .texts import t
@@ -38,6 +38,12 @@ pending_promo_requests = sync_to_async(companion.pending_promo_requests)
 mark_promo_notified = sync_to_async(companion.mark_promo_notified)
 partners_ending = sync_to_async(companion.partners_ending)
 mark_partner_reminded = sync_to_async(companion.mark_partner_reminded)
+
+verified_ending = sync_to_async(companion.verified_ending)
+mark_verified_reminded = sync_to_async(companion.mark_verified_reminded)
+pending_reply_notifications = sync_to_async(companion.pending_reply_notifications)
+mark_reply_notified = sync_to_async(companion.mark_reply_notified)
+cleanup_search_misses = sync_to_async(companion.cleanup_search_misses)
 
 weekly_stats = sync_to_async(companion.weekly_stats)
 stats_due = sync_to_async(companion.stats_due)
@@ -76,5 +82,6 @@ def inline_search(query, lang, limit=20):
     items = companion.inline_search(query, lang, limit)
     for item in items:
         item["url"] = site_url(item["path"])
-        item["thumb"] = _thumbnail(item)
+        # у объявления без фото — картинка сайта с названием и разделом (её рисует сам сайт, web/og.py)
+        item["thumb"] = _thumbnail(item) or (site_url(f"/b/{item['id']}/og.jpg?lang={lang}") if og.available() else "")
     return items

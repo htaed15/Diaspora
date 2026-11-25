@@ -20,6 +20,7 @@
   <section class="block">
     <div class="row-head">
       <h2>{{ T.partners_title }}</h2>
+      <a class="row-head__all" href="/offers/">{{ T.offers_all }} →</a>
       <div class="row-head__arrows" data-row-arrows hidden>
         <button class="row-arrow" type="button" data-row-prev aria-label="{{ T.page_prev }}">‹</button>
         <button class="row-arrow" type="button" data-row-next aria-label="{{ T.page_next }}">›</button>
@@ -29,9 +30,24 @@
   </section>
   {% endif %}
 
+  {% for row in rows %}
+  {# ближайшие события, свежие вакансии, жильё — ряды, которые листаются вбок #}
+  <section class="block">
+    <div class="row-head">
+      <h2>{{ row.title }}</h2>
+      {% if row.url %}<a class="row-head__all" href="{{ row.url }}">{{ T.see_all }} →</a>{% endif %}
+      <div class="row-head__arrows" data-row-arrows hidden>
+        <button class="row-arrow" type="button" data-row-prev aria-label="{{ T.page_prev }}">‹</button>
+        <button class="row-arrow" type="button" data-row-next aria-label="{{ T.page_next }}">›</button>
+      </div>
+    </div>
+    <div class="row-scroll" data-row>{% for it in row.items %}{% include "web/_card.html" %}{% endfor %}</div>
+  </section>
+  {% endfor %}
+
   {% if newest %}
   <section class="block" id="new">
-    <h2>{{ T.new_title }}</h2>
+    <h2>{% if newest_title %}{{ newest_title }}{% else %}{{ T.new_title }}{% endif %}</h2>
     <div class="grid">{% for it in newest %}{% include "web/_card.html" %}{% endfor %}</div>
     {% if page.has_other_pages %}
     <nav class="pager">

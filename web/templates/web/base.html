@@ -4,11 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ brand }} — {{ T.hero_title }}{% endblock %}</title>
-  <meta name="description" content="{% block description %}{{ T.hero_sub }}{% endblock %}">
-  <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
-  <meta property="og:title" content="{{ brand }}">
+  <meta name="description" content="{% block description %}{% if seo_description %}{{ seo_description }}{% else %}{{ T.hero_sub }}{% endif %}{% endblock %}">
+  {# адрес страницы без фильтров и её версии на трёх языках (?lang=); без параметра — язык браузера #}
+  <link rel="canonical" href="{{ canonical_url }}">
+  {% for a in alternates %}<link rel="alternate" hreflang="{{ a.lang }}" href="{{ a.url }}">
+  {% endfor %}{% if noindex or auto_noindex %}<meta name="robots" content="noindex,follow">
+  {% endif %}<meta property="og:site_name" content="{{ brand }}">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:title" content="{% block og_title %}{{ brand }} — {{ T.hero_title }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{% if seo_description %}{{ seo_description }}{% else %}{{ T.hero_sub }}{% endif %}{% endblock %}">
+  {% block og_image %}{% if og_default %}<meta property="og:image" content="{{ og_default }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">{% endif %}{% endblock %}
+  <meta name="twitter:card" content="summary_large_image">
   {% block meta %}{% endblock %}
+  {% if ld_json %}<script type="application/ld+json" nonce="{{ csp_nonce }}">{{ ld_json|safe }}</script>{% endif %}
   <link rel="icon" type="image/svg+xml" href="{% static 'web/favicon.svg' %}">
   <link rel="stylesheet" href="{% static 'web/site.css' %}?v={{ assets_v }}">
   <script src="{% static 'web/site.js' %}?v={{ assets_v }}" defer></script>
@@ -56,7 +67,9 @@
       <div class="footer__links">
         <a href="/about/">{{ T.nav_about }}</a>
         <a href="/for-business/">{{ T.nav_for_business }}</a>
+        <a href="/offers/">{{ T.offers_title }}</a>
         <a href="/map/">{{ T.nav_map }}</a>
+        <a href="/rules/">{{ T.rules_title }}</a>
         {% if bot_url %}<a href="{{ bot_url }}">Telegram</a>{% endif %}
         <a href="{{ privacy_url }}">{{ T.footer_privacy }}</a>
         {% if site_user %}

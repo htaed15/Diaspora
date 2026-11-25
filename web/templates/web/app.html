@@ -15,7 +15,7 @@
   </div>
 </div>
 <form id="app-form" hidden>{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"></form>
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     var tg = window.Telegram && window.Telegram.WebApp;
     function fallback() {

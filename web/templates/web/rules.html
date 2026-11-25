@@ -1,0 +1,95 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.rules_title }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow prose">
+{# Правила размещения. Меняются здесь, в трёх языках сразу. Причина отказа «Не по правилам» в боте ссылается на эту страницу. #}
+{% if lang == "uk" %}
+  <h1>Правила розміщення</h1>
+  <p class="lead">{{ brand }} — каталог для тих, хто живе за кордоном і шукає сервіс своєю мовою. Розміщення безкоштовне; кожне оголошення перевіряє модератор.</p>
+  <h2>Що можна розміщувати</h2>
+  <ul>
+    <li>Справжні заклади, послуги, майстрів, перевезення, вакансії, житло, події й туристичні місця в країні, яку обрано на сайті.</li>
+    <li>Одне оголошення на одну послугу або одне місце. Кілька філій — окремими оголошеннями з різними адресами.</li>
+    <li>Фото й відео, які ви зробили самі або маєте право використовувати.</li>
+  </ul>
+  <h2>Що не приймаємо</h2>
+  <ul>
+    <li>Незаконне: підроблені документи, «допомога» з обходом законів, зброя, наркотики, азартні ігри, фінансові піраміди, «заробіток без вкладень».</li>
+    <li>Оголошення для дорослих і все, що стосується дітей у неналежному контексті.</li>
+    <li>Обман: чужі фото, вигадані ціни, контакти, які не відповідають, оголошення-приманки.</li>
+    <li>Дискримінацію за національністю, походженням, релігією, статтю чи віком у вакансіях і житлі. Вимога знати мову — можна, якщо вона потрібна для роботи.</li>
+    <li>Рекламу іншого каталогу чи сервісу оголошень.</li>
+  </ul>
+  <h2>Вакансії та житло</h2>
+  <ul>
+    <li>Вказуйте реальну зарплату або ціну. Оплата за посередництво має бути вказана в описі.</li>
+    <li>Вакансія та житло показуються 30 днів; актуальне можна продовжити. Зайняту вакансію чи здане житло закрийте в кабінеті.</li>
+  </ul>
+  <h2>Відгуки</h2>
+  <ul>
+    <li>Відгук — лише про власний досвід. Свій заклад оцінювати не можна, замовляти чи купувати відгуки — теж.</li>
+    <li>Без образ, погроз і особистих даних інших людей. Власник може відповісти на відгук.</li>
+  </ul>
+  <h2>Модерація та скарги</h2>
+  <p>Ми можемо відхилити або приховати оголошення чи відгук, що порушує ці правила; причину ви побачите в кабінеті й у боті. Помітили порушення — натисніть «Поскаржитися» на сторінці оголошення.{% if contact %} Питання: <strong>{{ contact }}</strong>.{% endif %}</p>
+{% elif lang == "en" %}
+  <h1>Listing rules</h1>
+  <p class="lead">{{ brand }} is a directory for people living abroad who look for services in their own language. Listing is free; a moderator checks every listing.</p>
+  <h2>What you can post</h2>
+  <ul>
+    <li>Real businesses, services, specialists, transport, jobs, housing, events and tourist places in the country chosen on the website.</li>
+    <li>One listing per service or place. Several branches go as separate listings with their own addresses.</li>
+    <li>Photos and videos you took yourself or have the right to use.</li>
+  </ul>
+  <h2>What we don't accept</h2>
+  <ul>
+    <li>Anything illegal: forged documents, “help” getting around the law, weapons, drugs, gambling, pyramid schemes, “easy money”.</li>
+    <li>Adult content and anything involving children in an inappropriate context.</li>
+    <li>Deception: other people's photos, invented prices, contacts that don't answer, bait listings.</li>
+    <li>Discrimination by nationality, origin, religion, sex or age in jobs and housing. Requiring a language is fine when the job needs it.</li>
+    <li>Advertising for another directory or listings service.</li>
+  </ul>
+  <h2>Jobs and housing</h2>
+  <ul>
+    <li>Give the real salary or price. Any agency fee must be stated in the description.</li>
+    <li>Jobs and housing are shown for 30 days; renew them if they are still relevant. Close a filled job or let flat in your account.</li>
+  </ul>
+  <h2>Reviews</h2>
+  <ul>
+    <li>Only review what you experienced yourself. You can't rate your own business, order or buy reviews.</li>
+    <li>No insults, threats or other people's personal data. The owner can reply to a review.</li>
+  </ul>
+  <h2>Moderation and reports</h2>
+  <p>We may reject or hide a listing or review that breaks these rules; you will see the reason in your account and in the bot. Spotted a problem? Press “Report” on the listing page.{% if contact %} Questions: <strong>{{ contact }}</strong>.{% endif %}</p>
+{% else %}
+  <h1>Правила размещения</h1>
+  <p class="lead">{{ brand }} — каталог для тех, кто живёт за границей и ищет сервис на своём языке. Размещение бесплатное; каждое объявление проверяет модератор.</p>
+  <h2>Что можно размещать</h2>
+  <ul>
+    <li>Настоящие заведения, услуги, мастеров, перевозки, вакансии, жильё, события и туристические места в стране, выбранной на сайте.</li>
+    <li>Одно объявление на одну услугу или одно место. Несколько филиалов — отдельными объявлениями с разными адресами.</li>
+    <li>Фото и видео, которые вы сделали сами или имеете право использовать.</li>
+  </ul>
+  <h2>Что не принимаем</h2>
+  <ul>
+    <li>Незаконное: поддельные документы, «помощь» в обходе законов, оружие, наркотики, азартные игры, финансовые пирамиды, «заработок без вложений».</li>
+    <li>Объявления для взрослых и всё, что касается детей в неподобающем контексте.</li>
+    <li>Обман: чужие фото, выдуманные цены, контакты, которые не отвечают, объявления-приманки.</li>
+    <li>Дискриминацию по национальности, происхождению, религии, полу или возрасту в вакансиях и жилье. Требовать знание языка можно, если он нужен для работы.</li>
+    <li>Рекламу другого каталога или сервиса объявлений.</li>
+  </ul>
+  <h2>Вакансии и жильё</h2>
+  <ul>
+    <li>Указывайте настоящую зарплату или цену. Плата за посредничество должна быть указана в описании.</li>
+    <li>Вакансия и жильё показываются 30 дней; актуальное можно продлить. Занятую вакансию или сданное жильё закройте в кабинете.</li>
+  </ul>
+  <h2>Отзывы</h2>
+  <ul>
+    <li>Отзыв — только о собственном опыте. Своё заведение оценивать нельзя, заказывать или покупать отзывы — тоже.</li>
+    <li>Без оскорблений, угроз и личных данных других людей. Владелец может ответить на отзыв.</li>
+  </ul>
+  <h2>Модерация и жалобы</h2>
+  <p>Мы можем отклонить или скрыть объявление или отзыв, нарушающие эти правила; причину вы увидите в кабинете и в боте. Заметили нарушение — нажмите «Пожаловаться» на странице объявления.{% if contact %} Вопросы: <strong>{{ contact }}</strong>.{% endif %}</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -9,7 +9,7 @@ from catalog import queries
 from catalog.i18n import LANG_NAMES, LANGS
 from catalog.models import Category, CategoryGroup
 
-from . import telegram
+from . import og, seo, telegram
 from .location import get_place
 from .texts import all_texts, tr
 
@@ -46,6 +46,9 @@ def site(request):
         "place": get_place(request),
         "assets_v": _assets_version(),  # два обращения к диску на страницу — недорого
         "catalog_menu": CatalogMenu(request, lang),
+        # картинка-превью для ссылок на страницы без своей (у объявлений — фото или своя картинка)
+        "og_default": seo.site_base(request) + f"/og.jpg?lang={lang}" if og.available() else "",
+        **seo.page_links(request),
     }
 
 

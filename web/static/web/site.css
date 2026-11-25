@@ -426,3 +426,43 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .crumbs + .page-head { margin-top: 0; }
 .promo { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
 
+
+/* Разделы по городам, фильтры по типу, ряды на главной, снятое объявление */
+.chips--cities { margin-top: -4px; }
+.chip--small { padding: 4px 10px; font-size: .85rem; }
+.chip__count { color: var(--muted); font-size: .8em; }
+.chip.is-active .chip__count { color: inherit; opacity: .85; }
+.page-title__place { color: var(--muted); font-weight: inherit; }
+.filters .filters__number { width: 8.5em; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--surface); color: var(--text); }
+.row-head__all { margin-left: auto; font-size: .95rem; white-space: nowrap; }
+.row-head h2 { margin-right: auto; }
+.gone { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; margin: 14px 0 6px; }
+.gone .page-title { margin-top: 0; }
+.gone__reason { font-size: 1.05rem; margin: 6px 0 16px; }
+.page-head__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.save-btn.is-saved { color: var(--partner); border-color: var(--partner); }
+.review__reply { margin: 8px 0 0 14px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--bg); border-radius: 0 10px 10px 0; }
+.review__reply p { margin: 4px 0 0; }
+.reply-form { margin-top: 6px; font-size: .92rem; }
+.reply-form summary { cursor: pointer; color: var(--brand); width: fit-content; }
+.reply-form form { display: grid; gap: 8px; margin-top: 8px; }
+.reply-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.reply-form .btn { justify-self: start; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0 20px; }
+.stat-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 2px; }
+.stat-tile__value { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.stats-table th, .stats-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.stats-table th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.stats-table td:not(:first-child) { width: 38%; }
+.bar { display: inline-block; height: 10px; width: calc(var(--w) * .75); min-width: 2px; background: var(--brand); border-radius: 5px; vertical-align: middle; margin-right: 8px; }
+.bar--contacts { background: var(--verified); }
+.promo-request { margin-top: 28px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.promo-request__form { display: grid; gap: 10px; max-width: 520px; }
+.promo-request__form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.promo-request__form legend { font-weight: 600; margin-bottom: 4px; }
+.promo-request__form select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--surface); }
+.promo-request__form .btn { justify-self: start; }
+.map-dot { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--brand); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.map-dot--verified { background: var(--verified); }
+.map-dot--partner { background: var(--partner); width: 22px; height: 22px; }

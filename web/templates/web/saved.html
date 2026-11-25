@@ -1,0 +1,15 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.saved_title }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="page-head">
+    <h1 class="page-title">{{ T.saved_title }}</h1>
+    <a class="btn btn--ghost" href="/my/">{{ T.nav_cabinet }}</a>
+  </div>
+  {% if items %}
+  <div class="grid">{% for it in items %}{% include "web/_card.html" %}{% endfor %}</div>
+  {% else %}
+  <div class="empty"><p>{{ T.saved_empty }}</p></div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.offers_title }}{% if city_name %} · {{ city_name }}{% endif %} — {{ brand }}{% endblock %}
+{% block description %}{{ T.offers_lead }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1 class="page-title">{{ T.offers_title }}{% if city_name %} <span class="page-title__place">· {{ city_name }}</span>{% endif %}</h1>
+  <p class="lead">{{ T.offers_lead }}</p>
+  {% if items %}
+  <div class="grid">{% for it in items %}{% include "web/_card.html" %}{% endfor %}</div>
+  {% else %}
+  <div class="empty"><p>{{ T.offers_empty }}</p><a class="btn" href="/for-business/">{{ T.nav_for_business }}</a></div>
+  {% endif %}
+</div>
+{% endblock %}

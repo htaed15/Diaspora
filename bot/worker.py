@@ -18,8 +18,9 @@ from django.db import close_old_connections, models
 from django.utils import timezone
 
 from catalog import kinds
+from catalog import photos as photo_tools
 from catalog.geo import geocode
-from catalog.models import LISTING_DAYS, Business, ChannelPost, Country, Review, SiteLogin
+from catalog.models import LISTING_DAYS, Business, BusinessPhoto, ChannelPost, Country, Review, SiteLogin
 
 from . import keyboards as kb
 from . import notices, store
@@ -413,6 +414,20 @@ def _geocode_pending():
     return done
 
 
+PHOTOS_PER_TICK = 3  # фото, загруженные до появления обработки, уменьшаем понемногу
+
+
+@sync_to_async
+def _optimize_old_photos():
+    """Уменьшает фото, сохранённые без обработки (до обновления или без Pillow): 1600 точек и миниатюра 640."""
+    if not photo_tools.available():
+        return 0
+    done = 0
+    for photo in BusinessPhoto.objects.filter(optimized=False).exclude(image="").order_by("id")[:PHOTOS_PER_TICK]:
+        done += photo_tools.optimize(photo)
+    return done
+
+
 @sync_to_async
 def _cleanup_logins():
     """Одноразовые коды входа живут 10 минут; записи храним 8 дней — по ним считаются входы в недельной сводке."""
@@ -540,6 +555,40 @@ def _as_moment(day):
     return timezone.make_aware(datetime(day.year, day.month, day.day, 12))
 
 
+async def remind_verified(bot):
+    """Знаку «Проверено» скоро год: владельцу — что можно пройти повторную проверку, админу — что пора решить."""
+    admin_lang = settings.ADMIN_LANGUAGE
+    contact = f": {escape(settings.SUPPORT_CONTACT)}" if settings.SUPPORT_CONTACT else ""
+    for item in await store.verified_ending():
+        if item["owner_chat"]:
+            lang = item["owner_lang"]
+            text = t(
+                lang, "verified_ending_owner", name=escape(item["name"]),
+                date=kinds.day_text(_as_moment(item["until"]), lang), contact=contact,
+            )
+            if not await _deliver(bot, item["owner_chat"], text, note="Напоминание о знаке «Проверено»"):
+                return
+        text = t(
+            admin_lang, "verified_ending_admin", id=item["id"], name=escape(item["name"]),
+            date=kinds.day_text(_as_moment(item["until"]), admin_lang), owner=escape(item["owner"]),
+        )
+        if not await _deliver_to_admins(bot, text, note="Напоминание о знаке «Проверено»"):
+            return
+        await store.mark_verified_reminded(item["id"], item["verified_at"])
+
+
+async def notify_review_replies(bot):
+    """Владелец ответил на отзыв — автору отзыва в бот, с кнопкой на страницу."""
+    for item in await store.pending_reply_notifications():
+        if not item["blocked"]:
+            lang = item["lang"]
+            text = t(lang, "notify_reply", name=escape(item["name"]), reply=escape(item["reply"][:600]))
+            markup = kb.url_button(t(lang, "btn_view_site"), site_url(item["path"]))
+            if not await _deliver(bot, item["chat_id"], text, markup, "Ответ на отзыв"):
+                return
+        await store.mark_reply_notified(item["id"])
+
+
 async def send_admin_stats(bot):
     """Сводка за неделю — раз в неделю, в день и час из настроек ADMIN_STATS_WEEKDAY / ADMIN_STATS_HOUR."""
     if not settings.TELEGRAM_ADMIN_IDS or not await store.stats_due():
@@ -556,7 +605,10 @@ async def companion_tick(bot):
     await notify_admins_about_complaints(bot)
     await notify_admins_about_promo(bot)
     await remind_partners(bot)
+    await remind_verified(bot)
+    await notify_review_replies(bot)
     await send_admin_stats(bot)
+    await store.cleanup_search_misses()
 
 
 async def tick(bot, translator, bot_link):
@@ -580,6 +632,7 @@ async def tick(bot, translator, bot_link):
     if settings.BOT_MODE != "full":
         await companion_tick(bot)
     await _geocode_pending()
+    await _optimize_old_photos()
 
 
 REPORT_HOURS = range(10, 20)  # отчёты владельцам — только днём по местному времени

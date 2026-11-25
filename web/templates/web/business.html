@@ -1,11 +1,10 @@
 {% extends "web/base.html" %}
 {% block title %}{{ b.name }} — {{ item.category }}, {{ item.city }} | {{ brand }}{% endblock %}
 {% block description %}{{ description|truncatechars:155 }}{% endblock %}
-{% block meta %}
-  <meta property="og:title" content="{{ b.name }} — {{ item.category }}, {{ item.city }}">
-  <meta property="og:description" content="{{ description|truncatechars:200 }}">
-  {% if photos %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ photos.0 }}">{% endif %}
-{% endblock %}
+{% block og_title %}{{ b.name }} — {{ item.category }}, {{ item.city }}{% endblock %}
+{% block og_description %}{% if item.fact %}{{ item.fact }}. {% endif %}{{ description|truncatechars:200 }}{% endblock %}
+{# превью ссылки: первое фото, а у объявления без фото — картинка с названием, разделом и городом #}
+{% block og_image %}{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}{% endblock %}
 {% block head %}{% if point %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endif %}{% endblock %}
 {% block content %}
 <div class="wrap">
@@ -70,9 +69,19 @@
           <p><a class="btn btn--ghost btn--small" href="{{ login_url }}">{{ T.review_login }}</a></p>
           {% endif %}
           {% for r in reviews %}
-          <div class="review">
+          <div class="review" id="review-{{ r.id }}">
             <p class="review__head"><span class="rating__stars">{{ r.stars }}</span> <strong>{{ r.author }}</strong> <span class="muted">{{ r.date|date:"d.m.Y" }}</span></p>
             {% if r.text %}<p>{{ r.text|linebreaksbr }}</p>{% endif %}
+            {% if r.reply %}<div class="review__reply"><strong>{{ T.reply_title }}</strong> <span class="muted">{{ r.reply_at|date:"d.m.Y" }}</span><p>{{ r.reply|linebreaksbr }}</p></div>{% endif %}
+            {% if is_owner %}
+            {# владелец отвечает на отзыв; пустой ответ убирает прежний #}
+            <details class="reply-form"><summary>{% if r.reply %}{{ T.reply_edit }}{% else %}{{ T.reply_btn }}{% endif %}</summary>
+              <form action="/b/{{ b.id }}/reviews/{{ r.id }}/reply/" method="post">{% csrf_token %}
+                <textarea name="reply" id="reply-{{ r.id }}" rows="3" maxlength="1000" placeholder="{{ T.reply_placeholder }}">{{ r.reply }}</textarea>
+                <button class="btn btn--small" type="submit">{{ T.reply_send }}</button>
+              </form>
+            </details>
+            {% endif %}
             {% if site_user and not r.mine %}{% include "web/_complain.html" with review_id=r.id summary=T.complain_review %}{% endif %}
           </div>
           {% empty %}
@@ -102,6 +111,12 @@
           {% if instagram_url %}<a class="btn btn--ghost" href="{{ instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
           {% if website_url %}<a class="btn btn--ghost" href="{{ website_url }}" target="_blank" rel="noopener nofollow ugc">{{ T.website }}</a>{% endif %}
           {% if open_in_bot_url %}<a class="btn btn--ghost" href="{{ open_in_bot_url }}">{{ T.btn_open_bot }}</a>{% endif %}
+          {% if is_owner %}
+          {% elif site_user %}
+          <form class="inline-form" action="/b/{{ b.id }}/save/" method="post">{% csrf_token %}<button class="btn btn--ghost save-btn{% if is_saved %} is-saved{% endif %}" type="submit" data-no-ping>{% if is_saved %}★ {{ T.saved_btn }}{% else %}☆ {{ T.save_btn }}{% endif %}</button></form>
+          {% else %}
+          <a class="btn btn--ghost" href="/login/?next=/b/{{ b.id }}/" data-no-ping>☆ {{ T.save_btn }}</a>
+          {% endif %}
           {# бот напомнит о событии за день до начала #}
           {% if remind_url %}<a class="btn btn--ghost" href="{{ remind_url }}" target="_blank" rel="noopener" data-no-ping>🔔 {{ T.remind_btn }}</a>{% endif %}
         </div>
@@ -112,7 +127,7 @@
 {% if point %}
 {{ point|json_script:"point-data" }}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     var p = JSON.parse(document.getElementById("point-data").textContent);
     var map = L.map("mini-map", {scrollWheelZoom: false}).setView([p.lat, p.lng], 15);

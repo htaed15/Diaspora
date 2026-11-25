@@ -1,0 +1,29 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.stats_title }}: {{ b.name }} — {{ brand }}{% endblock %}
+{% block content %}
+{# просмотры и открытия контактов по неделям — последние 12 недель, новые сверху #}
+<div class="wrap narrow">
+  <nav class="crumbs"><a href="/my/">{{ T.cabinet_title }}</a> › {{ b.name }}</nav>
+  <h1 class="page-title">{{ T.stats_title }}</h1>
+  <p class="lead">{{ b.name }}</p>
+  <div class="stat-tiles">
+    <div class="stat-tile"><span class="stat-tile__value">{{ total_views }}</span><span class="muted">{{ T.stats_views_12 }}</span></div>
+    <div class="stat-tile"><span class="stat-tile__value">{{ total_contacts }}</span><span class="muted">{{ T.stats_contacts_12 }}</span></div>
+    <div class="stat-tile"><span class="stat-tile__value">{{ all_views }}</span><span class="muted">{{ T.stats_views_all }}</span></div>
+  </div>
+  <table class="stats-table">
+    <thead><tr><th scope="col">{{ T.stats_week }}</th><th scope="col">{{ T.stats_views }}</th><th scope="col">{{ T.stats_contacts }}</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td><span class="bar" style="--w: {{ r.width }}%"></span><span class="num">{{ r.views }}</span></td>
+        <td><span class="bar bar--contacts" style="--w: {{ r.contacts_width }}%"></span><span class="num">{{ r.contacts }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">{{ T.stats_note }}</p>
+  <p class="note">{{ T.cabinet_upsell }} <a href="/for-business/">{{ T.nav_for_business }} →</a></p>
+</div>
+{% endblock %}

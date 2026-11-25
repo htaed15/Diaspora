@@ -339,6 +339,7 @@ TEXTS = {
     "status_approved": {"uk": "✅ опубліковано", "ru": "✅ опубликовано", "en": "✅ published"},
     "status_rejected": {"uk": "❌ відхилено", "ru": "❌ отклонено", "en": "❌ rejected"},
     "status_hidden": {"uk": "🙈 приховано", "ru": "🙈 скрыто", "en": "🙈 hidden"},
+    "status_closed": {"uk": "🔒 закрито", "ru": "🔒 закрыто", "en": "🔒 closed"},
     "status_line": {"uk": "Статус: {status}", "ru": "Статус: {status}", "en": "Status: {status}"},
     "btn_edit": {"uk": "✏️ Редагувати", "ru": "✏️ Редактировать", "en": "✏️ Edit"},
     "btn_hide": {"uk": "🙈 Приховати", "ru": "🙈 Скрыть", "en": "🙈 Hide"},
@@ -705,6 +706,21 @@ TEXTS = {
         "uk": "⭐ Партнерство «{name}» діє до {date}. Щоб продовжити його, напишіть нам{contact}.",
         "ru": "⭐ Партнёрство «{name}» действует до {date}. Чтобы продлить его, напишите нам{contact}.",
         "en": "⭐ The partnership for “{name}” runs until {date}. To extend it, message us{contact}.",
+    },
+    "verified_ending_owner": {
+        "uk": "✅ Знак «Перевірено» для «{name}» діє до {date}. Щоб зберегти його, можна пройти повторну перевірку — напишіть нам{contact}.",
+        "ru": "✅ Знак «Проверено» для «{name}» действует до {date}. Чтобы сохранить его, можно пройти повторную проверку — напишите нам{contact}.",
+        "en": "✅ The “Verified” badge for “{name}” is valid until {date}. To keep it, you can book a repeat check — message us{contact}.",
+    },
+    "verified_ending_admin": {
+        "uk": "⏳ Знак «Перевірено» #{id} «{name}» — рік мине {date}. Власник: {owner}. Повторна перевірка або зняти знак в адмінці.",
+        "ru": "⏳ Знак «Проверено» #{id} «{name}» — год исполнится {date}. Владелец: {owner}. Повторная проверка или снять знак в админке.",
+        "en": "⏳ “Verified” badge #{id} “{name}” turns one year old on {date}. Owner: {owner}. Re-check it or remove the badge in the admin.",
+    },
+    "notify_reply": {
+        "uk": "💬 Власник «{name}» відповів на ваш відгук:\n«{reply}»",
+        "ru": "💬 Владелец «{name}» ответил на ваш отзыв:\n«{reply}»",
+        "en": "💬 The owner of “{name}” replied to your review:\n“{reply}”",
     },
     "partner_ending_admin": {
         "uk": "⏳ Партнерство #{id} «{name}» закінчується {date}. Власник: {owner}.",
