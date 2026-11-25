@@ -243,7 +243,14 @@ class Business(models.Model):
     expires_at = models.DateTimeField("Показывать до", null=True, blank=True)
     expiry_notified = models.BooleanField("Владелец предупреждён, что срок показа кончается", default=False)
 
+    # бот-помощник: подписчикам раздела новое объявление рассылается один раз; о конце партнёрства напоминаем заранее
+    subs_sent = models.BooleanField("Разослано подписчикам раздела", default=False)
+    partner_reminded_for = models.DateField(
+        "Напомнили о конце партнёрства (для даты)", null=True, blank=True, editable=False
+    )
+
     views_count = models.PositiveIntegerField("Просмотры", default=0)
+    views_week_base = models.PositiveIntegerField("Просмотров на момент прошлой сводки админу", default=0, editable=False)
     views_at_last_report = models.PositiveIntegerField("Просмотров на момент отчёта", default=0)
     last_report_at = models.DateTimeField("Последний отчёт владельцу", null=True, blank=True)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
@@ -599,3 +606,190 @@ class SiteLogin(models.Model):
         login.confirmed_at = timezone.now()
         login.save(update_fields=["user", "confirmed_at"])
         return "ok"
+
+
+# --- бот-помощник: подписки, напоминания, оценки, жалобы, заявки ---------------------------
+
+class Subscription(models.Model):
+    """Подписка на новые объявления раздела: бот присылает их после публикации.
+    Раздел — это надраздел («Вакансии») или категория («Завод и склад»); город пустой — вся страна."""
+
+    LIMIT = 20  # подписок на одного человека
+
+    user = models.ForeignKey(
+        TelegramUser, on_delete=models.CASCADE, related_name="subscriptions", verbose_name="Пользователь"
+    )
+    country = models.ForeignKey(Country, on_delete=models.CASCADE, verbose_name="Страна")
+    group = models.ForeignKey(
+        CategoryGroup, on_delete=models.CASCADE, null=True, blank=True, related_name="subscriptions", verbose_name="Надраздел"
+    )
+    category = models.ForeignKey(
+        Category, on_delete=models.CASCADE, null=True, blank=True, related_name="subscriptions", verbose_name="Категория"
+    )
+    city = models.ForeignKey(
+        City, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Город", help_text="Пусто — вся страна"
+    )
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+    # до какого момента публикации объявления уже отправлены — защита от повторов после сбоя связи
+    last_sent_at = models.DateTimeField("Отправлено по", null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "Подписка"
+        verbose_name_plural = "Подписки"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Подписка #{self.pk}"
+
+    def label(self, lang):
+        target = self.category or self.group
+        place = self.city.get_name(lang) if self.city_id else self.country.get_name(lang)
+        return f"{target.get_name(lang) if target else '—'} · {place}"
+
+
+class EventReminder(models.Model):
+    """«Напомнить о событии»: бот пишет за день до начала."""
+
+    user = models.ForeignKey(
+        TelegramUser, on_delete=models.CASCADE, related_name="event_reminders", verbose_name="Пользователь"
+    )
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="reminders", verbose_name="Событие")
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+    sent_at = models.DateTimeField("Отправлено", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Напоминание о событии"
+        verbose_name_plural = "Напоминания о событиях"
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "business"], name="one_reminder_per_event")]
+
+    def __str__(self):
+        return f"Напоминание #{self.pk}"
+
+
+class ContactClick(models.Model):
+    """Вошедший на сайт человек открыл контакты объявления. Через неделю бот спросит, как всё прошло,
+    и предложит поставить оценку."""
+
+    user = models.ForeignKey(
+        TelegramUser, on_delete=models.CASCADE, related_name="contact_clicks", verbose_name="Пользователь"
+    )
+    business = models.ForeignKey(
+        Business, on_delete=models.CASCADE, related_name="contact_clicks", verbose_name="Объявление"
+    )
+    created_at = models.DateTimeField("Когда", auto_now_add=True)
+    asked_at = models.DateTimeField("Спросили об оценке", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Открытые контакты"
+        verbose_name_plural = "Открытые контакты"
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "business"], name="one_contact_click_per_user")]
+
+    def __str__(self):
+        return f"Контакты #{self.pk}"
+
+
+class Complaint(models.Model):
+    """Жалоба посетителя на объявление или отзыв. Приходит админам в бот с кнопками «Скрыть» / «Оставить»."""
+
+    class Reason(models.TextChoices):
+        SPAM = "spam", "Спам или обман"
+        WRONG = "wrong", "Неверные данные"
+        CLOSED = "closed", "Больше не работает / неактуально"
+        OFFENSIVE = "offensive", "Оскорбления"
+        OTHER = "other", "Другое"
+
+    class Status(models.TextChoices):
+        NEW = "new", "Новая"
+        HIDDEN = "hidden", "Скрыто"
+        KEPT = "kept", "Оставлено"
+
+    reporter = models.ForeignKey(
+        TelegramUser, on_delete=models.SET_NULL, null=True, blank=True, related_name="complaints", verbose_name="От кого"
+    )
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="complaints", verbose_name="Объявление")
+    review = models.ForeignKey(
+        Review, on_delete=models.CASCADE, null=True, blank=True, related_name="complaints", verbose_name="Отзыв",
+        help_text="Заполнено, если жалуются на отзыв, а не на объявление",
+    )
+    reason = models.CharField("Причина", max_length=16, choices=Reason.choices, default=Reason.OTHER)
+    text = models.CharField("Комментарий", max_length=500, blank=True)
+    status = models.CharField("Решение", max_length=16, choices=Status.choices, default=Status.NEW, db_index=True)
+    admin_notified = models.BooleanField("Отправлена админам в бот", default=False)
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+    decided_at = models.DateTimeField("Решена", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Жалоба"
+        verbose_name_plural = "Жалобы"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Жалоба #{self.pk}"
+
+    def decide(self, hide, reason_text=""):
+        """Скрыть: отзыв перестаёт показываться, объявление отклоняется с причиной (владелец увидит её в кабинете).
+        reason_text — причина на языке владельца; пусто — по-русски."""
+        if hide and self.review_id:
+            review = self.review
+            review.is_visible = False
+            review.save()
+        elif hide:
+            business = self.business
+            business.reject((reason_text or "Скрыто по жалобе: " + self.get_reason_display().lower())[:255])
+            business.save()
+        self.status = self.Status.HIDDEN if hide else self.Status.KEPT
+        self.decided_at = timezone.now()
+        self.save(update_fields=["status", "decided_at"])
+
+
+class PromoRequest(models.Model):
+    """Заявка владельца из кабинета: знак «Проверено», партнёрство или реклама. Приходит админам в бот."""
+
+    class Kind(models.TextChoices):
+        VERIFIED = "verified", "Знак «Проверено»"
+        PARTNER = "partner", "Партнёрство"
+        AD = "ad", "Реклама"
+
+    user = models.ForeignKey(
+        TelegramUser, on_delete=models.CASCADE, related_name="promo_requests", verbose_name="Пользователь"
+    )
+    business = models.ForeignKey(
+        Business, on_delete=models.CASCADE, null=True, blank=True, related_name="promo_requests", verbose_name="Объявление"
+    )
+    kind = models.CharField("Что хочет", max_length=16, choices=Kind.choices)
+    admin_notified = models.BooleanField("Отправлена админам в бот", default=False)
+    is_done = models.BooleanField("Обработана", default=False)
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Заявка на продвижение"
+        verbose_name_plural = "Заявки на продвижение"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Заявка #{self.pk}: {self.get_kind_display()}"
+
+
+class BotState(models.Model):
+    """Мелкие отметки воркера между запусками, например «сводка за неделю отправлена такого-то числа»."""
+
+    key = models.CharField("Ключ", max_length=64, unique=True)
+    value = models.CharField("Значение", max_length=255, blank=True)
+    updated_at = models.DateTimeField("Изменено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Отметка воркера"
+        verbose_name_plural = "Отметки воркера"
+
+    def __str__(self):
+        return self.key
+
+    @classmethod
+    def get(cls, key, default=""):
+        return cls.objects.filter(key=key).values_list("value", flat=True).first() or default
+
+    @classmethod
+    def set(cls, key, value):
+        cls.objects.update_or_create(key=key, defaults={"value": str(value)})

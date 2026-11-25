@@ -171,3 +171,25 @@
     if (e.key === "Escape") { closeAll(null); }
   });
 })();
+
+// Страница объявления: вошедший посетитель нажал на контакт (телефон, Telegram, Instagram, сайт).
+// Сайт запоминает это один раз, и через неделю бот спрашивает, как всё прошло, — так появляются отзывы.
+(function () {
+  var side = document.querySelector("[data-contact-ping]");
+  if (!side) { return; }
+  var sent = false;
+  side.addEventListener("click", function (e) {
+    var link = e.target.closest ? e.target.closest("a") : null;
+    if (sent || !link || link.hasAttribute("data-no-ping")) { return; }
+    sent = true;
+    try {
+      fetch(side.getAttribute("data-contact-ping"), {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: {"X-CSRFToken": side.getAttribute("data-csrf")}
+      }).catch(function () {});
+    } catch (error) { /* старый браузер без fetch: просто не запоминаем */ }
+  });
+})();
+

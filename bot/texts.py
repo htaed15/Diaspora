@@ -47,19 +47,8 @@ TEXTS = {
     "btn_city": {"uk": "🏙 Місто", "ru": "🏙 Город", "en": "🏙 City"},
     "btn_lang": {"uk": "🌐 Мова", "ru": "🌐 Язык", "en": "🌐 Language"},
     "cmd_start": {"uk": "Головне меню", "ru": "Главное меню", "en": "Main menu"},
-    # --- режим «только вход на сайт» (BOT_MODE=auth) ---
-    "cmd_start_auth": {"uk": "Вхід на сайт", "ru": "Вход на сайт", "en": "Sign in to the website"},
-    "auth_only": {
-        "uk": "Цей бот потрібен лише для входу на сайт {name}.\n\n"
-              "Каталог, оголошення й відгуки — на сайті. Щоб увійти, натисніть там «Увійти»: "
-              "сайт відкриє цей бот і попросить підтвердити вхід.",
-        "ru": "Этот бот нужен только для входа на сайт {name}.\n\n"
-              "Каталог, объявления и отзывы — на сайте. Чтобы войти, нажмите там «Войти»: "
-              "сайт откроет этот бот и попросит подтвердить вход.",
-        "en": "This bot is only for signing in to the {name} website.\n\n"
-              "The directory, listings and reviews are on the website. To sign in, press “Sign in” there: "
-              "the website opens this bot and asks you to confirm.",
-    },
+    # --- бот-помощник сайта (BOT_MODE=auth); остальные его тексты — в конце файла ---
+    "cmd_start_auth": {"uk": "Меню бота", "ru": "Меню бота", "en": "Bot menu"},
     "auth_only_short": {
         "uk": "Ця кнопка більше не працює: усе тепер на сайті.",
         "ru": "Эта кнопка больше не работает: всё теперь на сайте.",
@@ -437,6 +426,289 @@ TEXTS = {
         "uk": "Усі заклади — у боті: {bot_link}",
         "ru": "Все заведения — в боте: {bot_link}",
         "en": "All businesses are in the bot: {bot_link}",
+    },
+    # === бот-помощник сайта (BOT_MODE=auth): меню, объявления владельца, подписки, напоминания, оценки ===
+    "companion_start": {
+        "uk": "Це бот сайту {name}.\n\nЩо він робить:\n• підтверджує вхід на сайт;\n"
+              "• повідомляє про ваші оголошення: опубліковано, відхилено, закінчується строк, новий відгук;\n"
+              "• надсилає нові оголошення з розділів, на які ви підписані;\n"
+              "• нагадує про події за день до початку.\n\nКаталог і оголошення — на сайті.",
+        "ru": "Это бот сайта {name}.\n\nЧто он делает:\n• подтверждает вход на сайт;\n"
+              "• сообщает о ваших объявлениях: опубликовано, отклонено, кончается срок, новый отзыв;\n"
+              "• присылает новые объявления из разделов, на которые вы подписаны;\n"
+              "• напоминает о событиях за день до начала.\n\nКаталог и объявления — на сайте.",
+        "en": "This is the {name} website bot.\n\nWhat it does:\n• confirms your sign-in to the website;\n"
+              "• tells you about your listings: published, rejected, about to expire, new review;\n"
+              "• sends new listings from the sections you follow;\n"
+              "• reminds you about events a day before they start.\n\nThe directory and listings are on the website.",
+    },
+    "companion_hint": {
+        "uk": "Я не веду листування — лише сповіщення та вхід на сайт. Ось що можна зробити:",
+        "ru": "Я не веду переписку — только уведомления и вход на сайт. Вот что можно сделать:",
+        "en": "I don't chat — I only send notifications and sign you in. Here is what you can do:",
+    },
+    "btn_catalog": {"uk": "🗂 Відкрити каталог", "ru": "🗂 Открыть каталог", "en": "🗂 Open the directory"},
+    "btn_my_listings": {"uk": "📋 Мої оголошення", "ru": "📋 Мои объявления", "en": "📋 My listings"},
+    "btn_my_subs": {"uk": "🔔 Мої підписки", "ru": "🔔 Мои подписки", "en": "🔔 My subscriptions"},
+    "btn_language": {"uk": "🌐 Мова", "ru": "🌐 Язык", "en": "🌐 Language"},
+    "menu_button": {"uk": "Каталог", "ru": "Каталог", "en": "Directory"},
+    "cmd_my": {"uk": "Мої оголошення", "ru": "Мои объявления", "en": "My listings"},
+    "cmd_subs": {"uk": "Мої підписки", "ru": "Мои подписки", "en": "My subscriptions"},
+    "cmd_lang": {"uk": "Мова", "ru": "Язык", "en": "Language"},
+    # --- мои объявления ---
+    "my_none": {
+        "uk": "У вас поки немає оголошень. Додати можна на сайті.",
+        "ru": "У вас пока нет объявлений. Добавить можно на сайте.",
+        "en": "You have no listings yet. You can add one on the website.",
+    },
+    "my_list_title": {
+        "uk": "Ваші оголошення. Натисніть, щоб відкрити:",
+        "ru": "Ваши объявления. Нажмите, чтобы открыть:",
+        "en": "Your listings. Tap one to open it:",
+    },
+    "status_expired": {"uk": "⌛ строк показу минув", "ru": "⌛ срок показа истёк", "en": "⌛ expired"},
+    "my_expires": {"uk": "Показується до {date}", "ru": "Показывается до {date}", "en": "Shown until {date}"},
+    "my_expired": {
+        "uk": "Строк показу закінчився {date}. Продовжте, щоб оголошення повернулося в каталог.",
+        "ru": "Срок показа закончился {date}. Продлите, чтобы объявление вернулось в каталог.",
+        "en": "It expired on {date}. Renew it to bring the listing back to the directory.",
+    },
+    "my_views": {"uk": "Переглядів: {views}", "ru": "Просмотров: {views}", "en": "Views: {views}"},
+    "my_reason": {"uk": "Причина відмови: {reason}", "ru": "Причина отказа: {reason}", "en": "Rejection reason: {reason}"},
+    "btn_renew": {"uk": "🔄 Продовжити на {days} днів", "ru": "🔄 Продлить на {days} дней", "en": "🔄 Renew for {days} days"},
+    "btn_view_site": {"uk": "🌐 Відкрити на сайті", "ru": "🌐 Открыть на сайте", "en": "🌐 Open on the website"},
+    "btn_edit_site": {"uk": "✏️ Змінити на сайті", "ru": "✏️ Изменить на сайте", "en": "✏️ Edit on the website"},
+    "btn_back_list": {"uk": "⬅️ До списку", "ru": "⬅️ К списку", "en": "⬅️ Back to the list"},
+    "btn_add_site": {"uk": "➕ Додати оголошення", "ru": "➕ Добавить объявление", "en": "➕ Add a listing"},
+    "renewed_ok": {
+        "uk": "✅ Оголошення «{name}» продовжено до {date}.",
+        "ru": "✅ Объявление «{name}» продлено до {date}.",
+        "en": "✅ “{name}” is renewed until {date}.",
+    },
+    "renew_unavailable": {
+        "uk": "Продовжити не вдалося: оголошення не опубліковане або в нього немає строку показу.",
+        "ru": "Продлить не получилось: объявление не опубликовано или у него нет срока показа.",
+        "en": "Could not renew: the listing is not published or has no expiry date.",
+    },
+    "listing_hidden": {
+        "uk": "Оголошення приховано з каталогу.", "ru": "Объявление скрыто из каталога.", "en": "The listing is hidden from the directory.",
+    },
+    "listing_shown": {
+        "uk": "Оголошення знову в каталозі.", "ru": "Объявление снова в каталоге.", "en": "The listing is back in the directory.",
+    },
+    "listing_gone": {"uk": "Оголошення не знайдено.", "ru": "Объявление не найдено.", "en": "Listing not found."},
+    "notify_expiring_btn": {
+        "uk": "⏳ Оголошення «{name}» показується в каталозі до {date}. "
+              "Якщо воно ще актуальне, продовжте його на {days} днів — кнопкою нижче.",
+        "ru": "⏳ Объявление «{name}» показывается в каталоге до {date}. "
+              "Если оно ещё актуально, продлите его на {days} дней — кнопкой ниже.",
+        "en": "⏳ Your listing “{name}” is shown in the directory until {date}. "
+              "If it is still relevant, renew it for {days} days with the button below.",
+    },
+    # --- отклонение с причиной (кнопки — для админа, фразы reject_* — для владельца) ---
+    "mod_pick_reason": {"uk": "Оберіть причину відмови", "ru": "Выберите причину отказа", "en": "Choose a rejection reason"},
+    "mod_r_contacts": {"uk": "Немає контактів", "ru": "Нет контактов", "en": "No contacts"},
+    "mod_r_details": {"uk": "Мало інформації", "ru": "Мало информации", "en": "Too little detail"},
+    "mod_r_duplicate": {"uk": "Дубль", "ru": "Дубль", "en": "Duplicate"},
+    "mod_r_category": {"uk": "Не той розділ", "ru": "Не тот раздел", "en": "Wrong section"},
+    "mod_r_rules": {"uk": "Не за правилами", "ru": "Не по правилам", "en": "Against the rules"},
+    "mod_r_custom": {"uk": "✍️ Своя причина", "ru": "✍️ Своя причина", "en": "✍️ Custom reason"},
+    "mod_r_none": {"uk": "Без причини", "ru": "Без причины", "en": "No reason"},
+    "mod_ask_reason": {
+        "uk": "Напишіть причину відмови для заявки #{id} одним повідомленням — власник отримає її як є.",
+        "ru": "Напишите причину отказа для заявки #{id} одним сообщением — владелец получит её как есть.",
+        "en": "Send the rejection reason for listing #{id} in one message — the owner will get it as is.",
+    },
+    "reject_contacts": {
+        "uk": "Немає контактів або вони не працюють. Додайте телефон, Telegram чи Instagram.",
+        "ru": "Нет контактов или они не работают. Добавьте телефон, Telegram или Instagram.",
+        "en": "Contacts are missing or do not work. Add a phone number, Telegram or Instagram.",
+    },
+    "reject_details": {
+        "uk": "Замало інформації. Опишіть докладніше, що ви пропонуєте, ціни та умови.",
+        "ru": "Мало информации. Опишите подробнее, что вы предлагаете, цены и условия.",
+        "en": "Too little information. Describe what you offer, prices and terms in more detail.",
+    },
+    "reject_duplicate": {
+        "uk": "Таке оголошення вже є в каталозі.",
+        "ru": "Такое объявление уже есть в каталоге.",
+        "en": "This listing is already in the directory.",
+    },
+    "reject_category": {
+        "uk": "Обрано не той розділ. Виберіть відповідний і надішліть ще раз.",
+        "ru": "Выбран не тот раздел. Выберите подходящий и отправьте ещё раз.",
+        "en": "The wrong section is chosen. Pick the right one and submit again.",
+    },
+    "reject_rules": {
+        "uk": "Оголошення не відповідає правилам майданчика.",
+        "ru": "Объявление не подходит под правила площадки.",
+        "en": "The listing does not follow the platform rules.",
+    },
+    # --- подписки на новое ---
+    "sub_ok": {
+        "uk": "🔔 Підписку оформлено: {label}.\nЩойно в цьому розділі з'явиться нове оголошення, я надішлю його сюди.",
+        "ru": "🔔 Подписка оформлена: {label}.\nКак только в этом разделе появится новое объявление, я пришлю его сюда.",
+        "en": "🔔 You are subscribed: {label}.\nAs soon as a new listing appears in this section, I will send it here.",
+    },
+    "sub_exists": {"uk": "Ви вже підписані: {label}.", "ru": "Вы уже подписаны: {label}.", "en": "You are already subscribed: {label}."},
+    "sub_limit": {
+        "uk": "Забагато підписок (не більше {limit}). Скасуйте зайві в «Мої підписки».",
+        "ru": "Слишком много подписок (не больше {limit}). Отмените лишние в «Мои подписки».",
+        "en": "Too many subscriptions ({limit} at most). Remove some in “My subscriptions”.",
+    },
+    "sub_unknown": {
+        "uk": "Такого розділу вже немає. Оберіть розділ на сайті й натисніть «Підписатися» ще раз.",
+        "ru": "Такого раздела больше нет. Выберите раздел на сайте и нажмите «Подписаться» ещё раз.",
+        "en": "This section no longer exists. Pick a section on the website and press “Subscribe” again.",
+    },
+    "subs_title": {
+        "uk": "Ваші підписки. Натисніть на підписку, щоб скасувати її:",
+        "ru": "Ваши подписки. Нажмите на подписку, чтобы отменить её:",
+        "en": "Your subscriptions. Tap one to cancel it:",
+    },
+    "subs_empty": {
+        "uk": "У вас поки немає підписок. Підпишіться на розділ — і нові оголошення з нього приходитимуть сюди.",
+        "ru": "У вас пока нет подписок. Подпишитесь на раздел — и новые объявления из него будут приходить сюда.",
+        "en": "You have no subscriptions yet. Follow a section and its new listings will arrive here.",
+    },
+    "btn_sub_add": {"uk": "➕ Підписатися на розділ", "ru": "➕ Подписаться на раздел", "en": "➕ Follow a section"},
+    "sub_pick_group": {"uk": "На який розділ підписатися?", "ru": "На какой раздел подписаться?", "en": "Which section do you want to follow?"},
+    "sub_pick_city": {"uk": "«{group}»: у якому місті?", "ru": "«{group}»: в каком городе?", "en": "“{group}”: in which city?"},
+    "btn_all_cities": {"uk": "🌍 {country}: усі міста", "ru": "🌍 {country}: все города", "en": "🌍 {country}: all cities"},
+    "sub_removed": {"uk": "Підписку скасовано: {label}.", "ru": "Подписка отменена: {label}.", "en": "Subscription cancelled: {label}."},
+    "sub_not_found": {"uk": "Цієї підписки вже немає.", "ru": "Этой подписки уже нет.", "en": "This subscription no longer exists."},
+    "sub_new_item": {"uk": "🆕 Нове в розділі «{label}»", "ru": "🆕 Новое в разделе «{label}»", "en": "🆕 New in “{label}”"},
+    "btn_unsubscribe": {"uk": "🔕 Відписатися", "ru": "🔕 Отписаться", "en": "🔕 Unsubscribe"},
+    "btn_open_listing": {"uk": "Відкрити оголошення", "ru": "Открыть объявление", "en": "Open the listing"},
+    # --- напоминание о событии ---
+    "rem_ok": {
+        "uk": "🔔 Нагадаю за день до початку: «{name}», {when}.",
+        "ru": "🔔 Напомню за день до начала: «{name}», {when}.",
+        "en": "🔔 I will remind you a day before: “{name}”, {when}.",
+    },
+    "rem_exists": {
+        "uk": "Нагадування вже стоїть: «{name}», {when}.",
+        "ru": "Напоминание уже стоит: «{name}», {when}.",
+        "en": "The reminder is already set: “{name}”, {when}.",
+    },
+    "rem_soon": {
+        "uk": "«{name}» почнеться вже скоро — {when}. Нагадувати пізно, просто не пропустіть.",
+        "ru": "«{name}» начнётся уже скоро — {when}. Напоминать поздно, просто не пропустите.",
+        "en": "“{name}” starts soon — {when}. It is too late for a reminder, just don't miss it.",
+    },
+    "rem_past": {"uk": "«{name}» вже минуло.", "ru": "«{name}» уже прошло.", "en": "“{name}” is already over."},
+    "rem_nodate": {
+        "uk": "У події «{name}» немає точної дати, тому нагадати не зможу.",
+        "ru": "У события «{name}» нет точной даты, поэтому напомнить не смогу.",
+        "en": "“{name}” has no exact date, so I cannot remind you.",
+    },
+    "rem_none": {
+        "uk": "Подію не знайдено: можливо, її вже зняли з публікації.",
+        "ru": "Событие не найдено: возможно, его уже сняли с публикации.",
+        "en": "Event not found: it may have been unpublished.",
+    },
+    "rem_notice": {
+        "uk": "🔔 Нагадування: «{name}» — {when}.{place}",
+        "ru": "🔔 Напоминание: «{name}» — {when}.{place}",
+        "en": "🔔 Reminder: “{name}” — {when}.{place}",
+    },
+    # --- оценка после обращения ---
+    "rate_ask": {
+        "uk": "Тиждень тому ви дивилися контакти «{name}» ({category}). Якщо зверталися — як усе пройшло? "
+              "Оцінка допоможе іншим.",
+        "ru": "Неделю назад вы смотрели контакты «{name}» ({category}). Если обращались — как всё прошло? "
+              "Оценка поможет другим.",
+        "en": "A week ago you looked at the contacts of “{name}” ({category}). If you got in touch, how did it go? "
+              "Your rating helps others.",
+    },
+    "btn_rate_skip": {"uk": "Я не звертався(лась)", "ru": "Я не обращался(ась)", "en": "I didn't contact them"},
+    "rate_saved": {
+        "uk": "Дякую! Оцінку {stars} для «{name}» збережено.\nХочете додати кілька слів? Напишіть їх наступним повідомленням.",
+        "ru": "Спасибо! Оценка {stars} для «{name}» сохранена.\nХотите добавить пару слов? Напишите их следующим сообщением.",
+        "en": "Thank you! Your {stars} rating for “{name}” is saved.\nWant to add a few words? Send them as your next message.",
+    },
+    "btn_rate_no_text": {"uk": "Без коментаря", "ru": "Без комментария", "en": "No comment"},
+    "rate_text_saved": {"uk": "Дякую, відгук доповнено!", "ru": "Спасибо, отзыв дополнен!", "en": "Thanks, your review is updated!"},
+    "rate_done": {"uk": "Готово, дякую!", "ru": "Готово, спасибо!", "en": "Done, thank you!"},
+    "rate_skipped": {"uk": "Зрозуміло, дякую за відповідь.", "ru": "Понятно, спасибо за ответ.", "en": "Got it, thanks for letting me know."},
+    "rate_failed": {
+        "uk": "Не вдалося зберегти оцінку: оголошення вже зняли або воно ваше.",
+        "ru": "Не получилось сохранить оценку: объявление уже сняли или оно ваше.",
+        "en": "Could not save the rating: the listing is gone or it is yours.",
+    },
+    # --- поиск из любого чата ---
+    "inline_empty_title": {"uk": "Нічого не знайдено", "ru": "Ничего не найдено", "en": "Nothing found"},
+    # --- админу: сводка, жалобы, заявки на продвижение ---
+    "stats_title": {"uk": "📊 Зведення за {days} днів", "ru": "📊 Сводка за {days} дней", "en": "📊 {days}-day summary"},
+    "stats_body": {
+        "uk": "Нових оголошень: {new_listings} (опубліковано: {published}, чекають модерації: {pending})\n"
+              "Усього в каталозі: {total}\nВідгуків: {reviews}\nВходів на сайт: {logins}\nНових користувачів: {new_users}\n"
+              "Підписок на розділи: {subscriptions}\nСкарг: {complaints} (не розглянуто: {complaints_open})\n"
+              "Заявок на просування: {promo}",
+        "ru": "Новых объявлений: {new_listings} (опубликовано: {published}, ждут модерации: {pending})\n"
+              "Всего в каталоге: {total}\nОтзывов: {reviews}\nВходов на сайт: {logins}\nНовых пользователей: {new_users}\n"
+              "Подписок на разделы: {subscriptions}\nЖалоб: {complaints} (не разобрано: {complaints_open})\n"
+              "Заявок на продвижение: {promo}",
+        "en": "New listings: {new_listings} (published: {published}, awaiting review: {pending})\n"
+              "In the directory: {total}\nReviews: {reviews}\nWebsite sign-ins: {logins}\nNew users: {new_users}\n"
+              "Section subscriptions: {subscriptions}\nComplaints: {complaints} (open: {complaints_open})\n"
+              "Promotion requests: {promo}",
+    },
+    "stats_popular": {"uk": "Найчастіше переглядали:", "ru": "Самые просматриваемые:", "en": "Most viewed:"},
+    "stats_no_views": {
+        "uk": "Переглядів за цей час ще не було.", "ru": "Просмотров за это время пока не было.", "en": "No views in this period yet.",
+    },
+    "cmp_new": {
+        "uk": "⚠️ Скарга #{id} на оголошення «{name}»",
+        "ru": "⚠️ Жалоба #{id} на объявление «{name}»",
+        "en": "⚠️ Complaint #{id} about the listing “{name}”",
+    },
+    "cmp_new_review": {
+        "uk": "⚠️ Скарга #{id} на відгук до «{name}»",
+        "ru": "⚠️ Жалоба #{id} на отзыв к «{name}»",
+        "en": "⚠️ Complaint #{id} about a review of “{name}”",
+    },
+    "cmp_review_quote": {
+        "uk": "Відгук {stars} від {author}: «{text}»",
+        "ru": "Отзыв {stars} от {author}: «{text}»",
+        "en": "Review {stars} by {author}: “{text}”",
+    },
+    "cmp_reason": {"uk": "Причина: {reason}", "ru": "Причина: {reason}", "en": "Reason: {reason}"},
+    "cmp_spam": {"uk": "спам або обман", "ru": "спам или обман", "en": "spam or scam"},
+    "cmp_wrong": {"uk": "неправильні дані", "ru": "неверные данные", "en": "wrong information"},
+    "cmp_closed": {"uk": "не працює або неактуально", "ru": "не работает или неактуально", "en": "closed or out of date"},
+    "cmp_offensive": {"uk": "образи", "ru": "оскорбления", "en": "offensive content"},
+    "cmp_other": {"uk": "інше", "ru": "другое", "en": "other"},
+    "btn_cmp_hide": {"uk": "🙈 Приховати", "ru": "🙈 Скрыть", "en": "🙈 Hide"},
+    "btn_cmp_keep": {"uk": "✅ Залишити", "ru": "✅ Оставить", "en": "✅ Keep"},
+    "cmp_hidden": {"uk": "🙈 Приховано ({admin})", "ru": "🙈 Скрыто ({admin})", "en": "🙈 Hidden ({admin})"},
+    "cmp_kept": {"uk": "✅ Залишено ({admin})", "ru": "✅ Оставлено ({admin})", "en": "✅ Kept ({admin})"},
+    "cmp_already": {
+        "uk": "Цю скаргу вже розглянуто.", "ru": "Эту жалобу уже рассмотрели.", "en": "This complaint has already been handled.",
+    },
+    "hidden_by_complaint": {
+        "uk": "Приховано за скаргою: {reason}. Виправте оголошення й надішліть його знову.",
+        "ru": "Скрыто по жалобе: {reason}. Исправьте объявление и отправьте его снова.",
+        "en": "Hidden after a complaint: {reason}. Fix the listing and submit it again.",
+    },
+    "promo_new": {
+        "uk": "💼 Заявка на просування #{id}: {kind}\nОголошення: «{name}», {city}\nВід: {user}",
+        "ru": "💼 Заявка на продвижение #{id}: {kind}\nОбъявление: «{name}», {city}\nОт: {user}",
+        "en": "💼 Promotion request #{id}: {kind}\nListing: “{name}”, {city}\nFrom: {user}",
+    },
+    "promo_verified": {"uk": "знак «Перевірено»", "ru": "знак «Проверено»", "en": "the “Verified” badge"},
+    "promo_partner": {"uk": "партнерство", "ru": "партнёрство", "en": "partnership"},
+    "promo_ad": {"uk": "реклама", "ru": "реклама", "en": "advertising"},
+    "btn_write_owner": {"uk": "✉️ Написати власнику", "ru": "✉️ Написать владельцу", "en": "✉️ Message the owner"},
+    "partner_ending_owner": {
+        "uk": "⭐ Партнерство «{name}» діє до {date}. Щоб продовжити його, напишіть нам{contact}.",
+        "ru": "⭐ Партнёрство «{name}» действует до {date}. Чтобы продлить его, напишите нам{contact}.",
+        "en": "⭐ The partnership for “{name}” runs until {date}. To extend it, message us{contact}.",
+    },
+    "partner_ending_admin": {
+        "uk": "⏳ Партнерство #{id} «{name}» закінчується {date}. Власник: {owner}.",
+        "ru": "⏳ Партнёрство #{id} «{name}» заканчивается {date}. Владелец: {owner}.",
+        "en": "⏳ Partnership #{id} “{name}” ends on {date}. Owner: {owner}.",
     },
 }
 

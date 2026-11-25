@@ -1,10 +1,22 @@
 from aiogram.exceptions import TelegramBadRequest
 from django.conf import settings
 
+from catalog.i18n import LANGS
+
 from .. import db
 from .. import keyboards as kb
 from ..texts import t
 from ..utils import escape
+
+
+def pick_lang(user, telegram_language=""):
+    """Язык ответа: выбранный человеком (в боте или на сайте), иначе язык его Telegram, иначе язык сайта по умолчанию."""
+    if user.lang_chosen:
+        return user.lang
+    code = (telegram_language or "")[:2].lower()
+    if code in LANGS:
+        return code
+    return settings.SITE_DEFAULT_LANG if settings.SITE_DEFAULT_LANG in LANGS else "ru"
 
 
 def privacy_text(lang):
@@ -30,8 +42,13 @@ async def safe_edit(message, text, reply_markup=None):
 
 
 async def remove_markup(message):
+    await set_markup(message, None)
+
+
+async def set_markup(message, reply_markup):
+    """Меняет кнопки под сообщением; если уже нельзя (слишком старое, те же кнопки) — молча оставляет как есть."""
     try:
-        await message.edit_reply_markup(reply_markup=None)
+        await message.edit_reply_markup(reply_markup=reply_markup)
     except TelegramBadRequest:
         pass
 

@@ -1,13 +1,15 @@
 """Фоновый воркер (команда runworker). Раз в WORKER_INTERVAL_SECONDS:
 1) переводит описания одобренных заведений;
-2) сообщает владельцам о решении модерации;
+2) сообщает владельцам о решении модерации, новых отзывах и конце срока показа;
 3) ставит в очередь посты о новых заведениях и еженедельный дайджест;
-4) отправляет очередь постов в каналы.
+4) отправляет очередь постов в каналы;
+5) в режиме бота-помощника (BOT_MODE=auth): рассылает новые объявления подписчикам разделов, напоминает о событиях,
+   просит оценку после обращения, присылает админам жалобы, заявки на продвижение и сводку за неделю.
 Всё состояние хранится в базе, поэтому воркер можно перезапускать в любой момент."""
 import asyncio
 import logging
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter
 from asgiref.sync import sync_to_async
@@ -19,6 +21,8 @@ from catalog import kinds
 from catalog.geo import geocode
 from catalog.models import LISTING_DAYS, Business, ChannelPost, Country, Review, SiteLogin
 
+from . import keyboards as kb
+from . import notices, store
 from .cards import CAPTION_LIMIT, MESSAGE_LIMIT, fit_card_text, stars
 from .db import card_fields, site_url
 from .sender import notify_admins
@@ -349,12 +353,19 @@ async def notify_owners_about_expiry(bot):
     cabinet = site_url("/my/")
     for business_id, chat_id, lang, name, expires_at, blocked in await _expiring_listings():
         if not blocked:
-            text = t(
-                lang, "notify_expiring", name=escape(name), date=kinds.day_text(expires_at, lang), days=LISTING_DAYS,
-                link=f"\n{cabinet}" if cabinet else "",
-            )
+            date = kinds.day_text(expires_at, lang)
+            if settings.BOT_MODE == "full":
+                markup = None
+                text = t(
+                    lang, "notify_expiring", name=escape(name), date=date, days=LISTING_DAYS,
+                    link=f"\n{cabinet}" if cabinet else "",
+                )
+            else:
+                # бот-помощник: продлить можно прямо под сообщением
+                markup = kb.renew_reminder(business_id, lang, LISTING_DAYS, cabinet)
+                text = t(lang, "notify_expiring_btn", name=escape(name), date=date, days=LISTING_DAYS)
             try:
-                await bot.send_message(chat_id, text)
+                await bot.send_message(chat_id, text, reply_markup=markup)
             except TelegramRetryAfter as error:
                 await asyncio.sleep(error.retry_after)
                 return
@@ -404,7 +415,148 @@ def _geocode_pending():
 
 @sync_to_async
 def _cleanup_logins():
-    SiteLogin.objects.filter(created_at__lt=timezone.now() - timedelta(days=1)).delete()
+    """Одноразовые коды входа живут 10 минут; записи храним 8 дней — по ним считаются входы в недельной сводке."""
+    SiteLogin.objects.filter(created_at__lt=timezone.now() - timedelta(days=8)).delete()
+
+
+# --- бот-помощник: подписки, напоминания, оценки, жалобы, заявки, сводка -----------------------------
+
+PAUSE_BETWEEN_MESSAGES = 0.05  # секунды; Telegram разрешает боту около 30 сообщений в секунду
+
+
+async def _deliver(bot, chat_id, text, reply_markup=None, note="Сообщение"):
+    """True — сообщение ушло или отправить его нельзя вовсе (человек остановил бота): идём дальше.
+    False — Telegram недоступен или просит подождать: заканчиваем круг, повторим на следующем."""
+    try:
+        await bot.send_message(chat_id, text, reply_markup=reply_markup)
+    except TelegramRetryAfter as error:
+        await asyncio.sleep(error.retry_after)
+        return False
+    except TelegramNetworkError:
+        return False
+    except TelegramAPIError as error:
+        # человек остановил бота; админ ещё не нажал у бота «Старт»
+        level = logging.WARNING if chat_id in settings.TELEGRAM_ADMIN_IDS else logging.INFO
+        logger.log(level, "%s не доставлено (%s): %s", note, chat_id, error)
+    return True
+
+
+async def _deliver_to_admins(bot, text, reply_markup=None, note="Сообщение админам"):
+    """Всем админам из TELEGRAM_ADMIN_IDS. False — временный сбой, стоит повторить позже."""
+    for admin_id in settings.TELEGRAM_ADMIN_IDS:
+        if not await _deliver(bot, admin_id, text, reply_markup, note):
+            return False
+    return True
+
+
+async def send_subscription_news(bot):
+    """Новое объявление — подписчикам его раздела и города, один раз, после перевода описания."""
+    for item in await store.next_subscription_batch():
+        for recipient in item["recipients"]:
+            lang, card = recipient["lang"], recipient["card"]
+            text = notices.listing_message(
+                card, lang, header=t(lang, "sub_new_item", label=escape(recipient["label"]))
+            )
+            markup = kb.new_listing(lang, site_url(card["path"]), recipient["subscription_id"])
+            if not await _deliver(bot, recipient["chat_id"], text, markup, "Объявление по подписке"):
+                return  # отправленным оно повторно не уйдёт: у их подписок уже стоит отметка
+            await store.mark_subscription_delivered(recipient["subscription_ids"], item["approved_at"])
+            await asyncio.sleep(PAUSE_BETWEEN_MESSAGES)
+        await store.mark_subscribers_done(item["business_id"])
+
+
+async def send_event_reminders(bot):
+    for reminder in await store.due_event_reminders():
+        if not reminder["blocked"]:
+            lang = reminder["lang"]
+            place = ", ".join(part for part in (reminder["address"], reminder["city"]) if part)
+            text = t(
+                lang, "rem_notice", name=escape(reminder["name"]), when=escape(reminder["when"]),
+                place=f"\n📍 {escape(place)}" if place else "",
+            )
+            markup = kb.url_button(t(lang, "btn_view_site"), site_url(reminder["path"]))
+            if not await _deliver(bot, reminder["chat_id"], text, markup, "Напоминание о событии"):
+                return
+        await store.mark_reminder_sent(reminder["id"])
+
+
+async def ask_for_reviews(bot):
+    """Через неделю после того, как человек открыл контакты на сайте: «как всё прошло?» с кнопками оценки."""
+    for request in await store.due_review_requests():
+        lang = request["lang"]
+        text = t(lang, "rate_ask", name=escape(request["name"]), category=escape(request["category"]))
+        markup = kb.rate_stars(request["business_id"], lang)
+        if not await _deliver(bot, request["chat_id"], text, markup, "Просьба об оценке"):
+            return
+        await store.mark_review_asked(request["id"])
+
+
+async def notify_admins_about_complaints(bot):
+    lang = settings.ADMIN_LANGUAGE
+    if not settings.TELEGRAM_ADMIN_IDS:
+        return  # админов в боте нет — жалобы остаются в админке, в разделе «Жалобы»
+    for complaint in await store.pending_complaints():
+        markup = kb.complaint(complaint["id"], lang, site_url(complaint["path"]))
+        if not await _deliver_to_admins(bot, notices.complaint_text(complaint, lang), markup, "Жалоба"):
+            return
+        await store.mark_complaint_notified(complaint["id"])
+
+
+async def notify_admins_about_promo(bot):
+    lang = settings.ADMIN_LANGUAGE
+    if not settings.TELEGRAM_ADMIN_IDS:
+        return  # заявки остаются в админке, в разделе «Заявки на продвижение»
+    for request in await store.pending_promo_requests():
+        markup = kb.promo_request(lang, request["username"], site_url(request["path"]) if request["path"] else "")
+        if not await _deliver_to_admins(bot, notices.promo_text(request, lang), markup, "Заявка на продвижение"):
+            return
+        await store.mark_promo_notified(request["id"])
+
+
+async def remind_partners(bot):
+    """За несколько дней до конца оплаченного партнёрства — владельцу и админам."""
+    admin_lang = settings.ADMIN_LANGUAGE
+    contact = f": {escape(settings.SUPPORT_CONTACT)}" if settings.SUPPORT_CONTACT else ""
+    for partner in await store.partners_ending():
+        if partner["owner_chat"]:
+            lang = partner["owner_lang"]
+            text = t(
+                lang, "partner_ending_owner", name=escape(partner["name"]),
+                date=kinds.day_text(_as_moment(partner["until"]), lang), contact=contact,
+            )
+            if not await _deliver(bot, partner["owner_chat"], text, note="Напоминание о партнёрстве"):
+                return
+        text = t(
+            admin_lang, "partner_ending_admin", id=partner["id"], name=escape(partner["name"]),
+            date=kinds.day_text(_as_moment(partner["until"]), admin_lang), owner=escape(partner["owner"]),
+        )
+        if not await _deliver_to_admins(bot, text, note="Напоминание о партнёрстве"):
+            return
+        await store.mark_partner_reminded(partner["id"], partner["until"])
+
+
+def _as_moment(day):
+    """Дата (без времени) → момент в полдень по местному времени: так её печатает kinds.day_text."""
+    return timezone.make_aware(datetime(day.year, day.month, day.day, 12))
+
+
+async def send_admin_stats(bot):
+    """Сводка за неделю — раз в неделю, в день и час из настроек ADMIN_STATS_WEEKDAY / ADMIN_STATS_HOUR."""
+    if not settings.TELEGRAM_ADMIN_IDS or not await store.stats_due():
+        return
+    text = notices.stats_text(await store.weekly_stats(), settings.ADMIN_LANGUAGE)
+    if await _deliver_to_admins(bot, text, note="Сводка за неделю"):
+        await store.mark_stats_sent()
+
+
+async def companion_tick(bot):
+    await send_subscription_news(bot)
+    await send_event_reminders(bot)
+    await ask_for_reviews(bot)
+    await notify_admins_about_complaints(bot)
+    await notify_admins_about_promo(bot)
+    await remind_partners(bot)
+    await send_admin_stats(bot)
 
 
 async def tick(bot, translator, bot_link):
@@ -425,6 +577,8 @@ async def tick(bot, translator, bot_link):
     if queued:
         logger.info("В очередь постов добавлено: %s", queued)
     await send_posts(bot)
+    if settings.BOT_MODE != "full":
+        await companion_tick(bot)
     await _geocode_pending()
 
 
@@ -485,7 +639,7 @@ async def run(bot, translator, interval):
     me = await bot.get_me()
     bot_link = f"https://t.me/{me.username}"
     if settings.BOT_MODE != "full" and site_url():
-        bot_link = site_url()  # бот только для входа: посты в каналах ведут на сайт
+        bot_link = site_url()  # каталог живёт на сайте: посты в каналах ведут туда
     logger.info("Воркер запущен (@%s), интервал %s с, перевод: %s", me.username, interval, translator.enabled)
     while True:
         try:

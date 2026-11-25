@@ -2,36 +2,37 @@
 {% block title %}{{ T.nav_for_business }} — {{ brand }}{% endblock %}
 {% block content %}
 <div class="wrap narrow prose">
+{# Цены утверждены 24.11.2026. Меняются здесь, в трёх языках сразу. #}
 {% if lang == "uk" %}
   <h1>{{ brand }} для бізнесу</h1>
   <p class="lead">Клієнти, які шукають сервіс рідною мовою, — у вашому місті.</p>
   <div class="offer-grid">
-    <section class="offer"><h2>Безкоштовна картка</h2><p>Опис, до 5 фото й 2 відео, контакти, адреса на карті, відгуки клієнтів. Так само безкоштовно — вакансії, події та оголошення про житло. Додати можна на сайті за кілька хвилин, перевірка зазвичай займає кілька годин.</p></section>
-    <section class="offer offer--verified"><h2>Знак «Перевірено»</h2><p>Ми самі користуємося вашою послугою й пишемо чесний відгук, який видно в картці. Картка отримує зелений знак і стоїть вище звичайних. Відгук справді чесний — замовних похвал не пишемо.</p></section>
-    <section class="offer offer--partner"><h2>Партнерство</h2><p>Завжди вгорі свого розділу, виділення кольором і на карті. Умова — спеціальна пропозиція для клієнтів {{ brand }}, наприклад знижка на перший візит. Підходить будь-якому бізнесу, якщо клієнт може отримати послугу без знання мови: онлайн-запис, англійська, перекладач.</p></section>
-    <section class="offer"><h2>Реклама</h2><p>Банер на сайті — для потрібної країни й розділу. Видно покази й переходи.</p></section>
+    <section class="offer"><h2>Безкоштовна картка</h2><p class="offer__price">Безкоштовно</p><p>Опис, до 5 фото й 2 відео, контакти, адреса на карті, відгуки клієнтів. Так само безкоштовно — вакансії, події та оголошення про житло. Додати можна на сайті за кілька хвилин, перевірка зазвичай займає кілька годин.</p></section>
+    <section class="offer offer--verified"><h2>Знак «Перевірено»</h2><p class="offer__price">15&nbsp;000&nbsp;Ft разово</p><p>Ми самі користуємося вашою послугою й пишемо чесний відгук, який видно в картці. Картка отримує зелений знак і стоїть вище звичайних. Ви платите за перевірку, а не за оцінку: замовних похвал не пишемо. Знак діє рік, повторна перевірка — 10&nbsp;000&nbsp;Ft.</p></section>
+    <section class="offer offer--partner"><h2>Партнерство</h2><p class="offer__price">9&nbsp;900&nbsp;Ft на місяць або 24&nbsp;900&nbsp;Ft за 3 місяці</p><p>Завжди вгорі свого розділу, виділення кольором і на карті. Умова — спеціальна пропозиція для клієнтів {{ brand }}, наприклад знижка на перший візит. Підходить будь-якому бізнесу, якщо клієнт може отримати послугу без знання мови: онлайн-запис, англійська, перекладач. Партнерів в одній категорії міста — не більше трьох.</p></section>
+    <section class="offer"><h2>Реклама</h2><p class="offer__price">від 4&nbsp;900&nbsp;Ft на тиждень</p><p>Банер на сайті — для потрібної країни й розділу. Видно покази й переходи. У розділі: 4&nbsp;900&nbsp;Ft на тиждень або 14&nbsp;900&nbsp;Ft на місяць. На головній: 9&nbsp;900&nbsp;Ft на тиждень або 29&nbsp;900&nbsp;Ft на місяць.</p></section>
   </div>
-  <p>Ціни — за запитом.{% if contact %} Напишіть нам: <strong>{{ contact }}</strong>{% endif %}</p>
+  {% if contact %}<p>Щоб підключити знак «Перевірено», партнерство чи рекламу, напишіть нам: <strong>{{ contact }}</strong></p>{% endif %}
 {% elif lang == "en" %}
   <h1>{{ brand }} for business</h1>
   <p class="lead">Customers looking for services in their own language — in your city.</p>
   <div class="offer-grid">
-    <section class="offer"><h2>Free listing</h2><p>Description, up to 5 photos and 2 videos, contacts, map location and customer reviews. Jobs, events and housing listings are free too. Add it on the website in a few minutes; review usually takes a few hours.</p></section>
-    <section class="offer offer--verified"><h2>Verified badge</h2><p>We use your service ourselves and write an honest review shown on your listing. You get a green badge and rank above regular listings. The review is genuinely honest — we don't write paid praise.</p></section>
-    <section class="offer offer--partner"><h2>Partnership</h2><p>Always at the top of your category, highlighted in colour and on the map. The condition is a special offer for {{ brand }} customers, such as a first-visit discount. Any business can join if customers can be served without the local language: online booking, English, an interpreter.</p></section>
-    <section class="offer"><h2>Advertising</h2><p>A banner on the website — targeted by country and category, with impressions and clicks.</p></section>
+    <section class="offer"><h2>Free listing</h2><p class="offer__price">Free</p><p>Description, up to 5 photos and 2 videos, contacts, map location and customer reviews. Jobs, events and housing listings are free too. Add it on the website in a few minutes; review usually takes a few hours.</p></section>
+    <section class="offer offer--verified"><h2>Verified badge</h2><p class="offer__price">15,000&nbsp;Ft one-off</p><p>We use your service ourselves and write an honest review shown on your listing. You get a green badge and rank above regular listings. You pay for the check, not for the rating: we don't write paid praise. The badge is valid for a year; a repeat check costs 10,000&nbsp;Ft.</p></section>
+    <section class="offer offer--partner"><h2>Partnership</h2><p class="offer__price">9,900&nbsp;Ft per month or 24,900&nbsp;Ft for 3 months</p><p>Always at the top of your category, highlighted in colour and on the map. The condition is a special offer for {{ brand }} customers, such as a first-visit discount. Any business can join if customers can be served without the local language: online booking, English, an interpreter. No more than three partners per category in a city.</p></section>
+    <section class="offer"><h2>Advertising</h2><p class="offer__price">from 4,900&nbsp;Ft per week</p><p>A banner on the website — targeted by country and category, with impressions and clicks. In a category: 4,900&nbsp;Ft per week or 14,900&nbsp;Ft per month. On the home page: 9,900&nbsp;Ft per week or 29,900&nbsp;Ft per month.</p></section>
   </div>
-  <p>Prices on request.{% if contact %} Contact us: <strong>{{ contact }}</strong>{% endif %}</p>
+  {% if contact %}<p>To get the Verified badge, a partnership or advertising, contact us: <strong>{{ contact }}</strong></p>{% endif %}
 {% else %}
   <h1>{{ brand }} для бизнеса</h1>
   <p class="lead">Клиенты, которые ищут сервис на своём языке, — в вашем городе.</p>
   <div class="offer-grid">
-    <section class="offer"><h2>Бесплатная карточка</h2><p>Описание, до 5 фото и 2 видео, контакты, адрес на карте, отзывы клиентов. Так же бесплатно — вакансии, события и объявления о жилье. Добавить можно на сайте за несколько минут, проверка обычно занимает несколько часов.</p></section>
-    <section class="offer offer--verified"><h2>Знак «Проверено»</h2><p>Мы сами пользуемся вашей услугой и пишем честный отзыв, который виден в карточке. Карточка получает зелёный знак и стоит выше обычных. Отзыв действительно честный — заказных похвал не пишем.</p></section>
-    <section class="offer offer--partner"><h2>Партнёрство</h2><p>Всегда вверху своего раздела, выделение цветом и на карте. Условие — специальное предложение для клиентов {{ brand }}, например скидка на первый визит. Подходит любому бизнесу, если клиент может получить услугу без знания языка: онлайн-запись, английский, переводчик.</p></section>
-    <section class="offer"><h2>Реклама</h2><p>Баннер на сайте — для нужной страны и раздела. Видно показы и переходы.</p></section>
+    <section class="offer"><h2>Бесплатная карточка</h2><p class="offer__price">Бесплатно</p><p>Описание, до 5 фото и 2 видео, контакты, адрес на карте, отзывы клиентов. Так же бесплатно — вакансии, события и объявления о жилье. Добавить можно на сайте за несколько минут, проверка обычно занимает несколько часов.</p></section>
+    <section class="offer offer--verified"><h2>Знак «Проверено»</h2><p class="offer__price">15&nbsp;000&nbsp;Ft разово</p><p>Мы сами пользуемся вашей услугой и пишем честный отзыв, который виден в карточке. Карточка получает зелёный знак и стоит выше обычных. Вы платите за проверку, а не за оценку: заказных похвал не пишем. Знак действует год, повторная проверка — 10&nbsp;000&nbsp;Ft.</p></section>
+    <section class="offer offer--partner"><h2>Партнёрство</h2><p class="offer__price">9&nbsp;900&nbsp;Ft в месяц или 24&nbsp;900&nbsp;Ft за 3 месяца</p><p>Всегда вверху своего раздела, выделение цветом и на карте. Условие — специальное предложение для клиентов {{ brand }}, например скидка на первый визит. Подходит любому бизнесу, если клиент может получить услугу без знания языка: онлайн-запись, английский, переводчик. Партнёров в одной категории города — не больше трёх.</p></section>
+    <section class="offer"><h2>Реклама</h2><p class="offer__price">от 4&nbsp;900&nbsp;Ft в неделю</p><p>Баннер на сайте — для нужной страны и раздела. Видно показы и переходы. В разделе: 4&nbsp;900&nbsp;Ft в неделю или 14&nbsp;900&nbsp;Ft в месяц. На главной: 9&nbsp;900&nbsp;Ft в неделю или 29&nbsp;900&nbsp;Ft в месяц.</p></section>
   </div>
-  <p>Цены — по запросу.{% if contact %} Напишите нам: <strong>{{ contact }}</strong>{% endif %}</p>
+  {% if contact %}<p>Чтобы подключить знак «Проверено», партнёрство или рекламу, напишите нам: <strong>{{ contact }}</strong></p>{% endif %}
 {% endif %}
   <p><a class="btn btn--big" href="{{ add_url }}">+ {{ T.cabinet_add }}</a></p>
 </div>

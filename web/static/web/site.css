@@ -228,6 +228,7 @@ h2 { font-size: 1.3rem; }
 .offer { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; border-top: 4px solid var(--brand); }
 .offer h2 { margin-top: 0; font-size: 1.15rem; }
 .offer p { margin: 0; color: #3a4452; }
+.offer .offer__price { margin: 0 0 8px; font-weight: 700; font-size: 1.05rem; color: var(--text); }
 .offer--verified { border-top-color: var(--verified); }
 .offer--partner { border-top-color: var(--partner); background: var(--partner-bg); }
 
@@ -410,3 +411,18 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .row-scroll > .card { flex: 0 0 280px; scroll-snap-align: start; }
 @media (max-width: 760px) { .row-scroll > .card { flex-basis: 78vw; } }
 #new { scroll-margin-top: 130px; }
+
+/* Жалоба на объявление или отзыв; заявки на продвижение в кабинете */
+.complain { margin: 14px 0 0; font-size: .9rem; }
+.complain summary { cursor: pointer; color: var(--muted, #6b7280); width: fit-content; }
+.complain__form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.complain__form label { display: flex; gap: 6px; align-items: center; }
+.complain__form select, .complain__form input[type="text"] {
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: .9rem;
+  background: var(--surface); color: var(--text);
+}
+.complain__form input[type="text"] { flex: 1 1 220px; min-width: 0; }
+.review .complain { margin-top: 4px; }
+.crumbs + .page-head { margin-top: 0; }
+.promo { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
+

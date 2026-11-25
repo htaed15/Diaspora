@@ -3,13 +3,15 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
-from aiogram.types import BotCommand, ErrorEvent
+from aiogram.types import BotCommand, ErrorEvent, MenuButtonWebApp, WebAppInfo
 from django.conf import settings
 from django.core.management.base import CommandError
 
 from catalog.i18n import LANGS
 
+from .db import site_url
 from .handlers import get_routers, is_auth_only
 from .middlewares import UserMiddleware
 from .texts import t
@@ -37,6 +39,7 @@ def create_dispatcher():
     dp.errors.register(on_error)
     dp.message.outer_middleware(UserMiddleware())
     dp.callback_query.outer_middleware(UserMiddleware())
+    # inline-запросы (поиск из любого чата) идут без UserMiddleware: тех, кто только ищет, в базу не записываем
     for router in get_routers():
         dp.include_router(router)
     return dp
@@ -58,9 +61,12 @@ async def on_error(event: ErrorEvent):
 
 def _commands(lang):
     if is_auth_only():
-        # бот только для входа на сайт: меню команд не нужно, остаются «Старт» и политика
+        # бот-помощник сайта: вход, свои объявления, подписки, язык
         return [
             BotCommand(command="start", description=t(lang, "cmd_start_auth")),
+            BotCommand(command="my", description=t(lang, "cmd_my")),
+            BotCommand(command="subs", description=t(lang, "cmd_subs")),
+            BotCommand(command="lang", description=t(lang, "cmd_lang")),
             BotCommand(command="privacy", description=t(lang, "cmd_privacy")),
         ]
     return [
@@ -76,14 +82,28 @@ async def set_commands(bot):
     await bot.set_my_commands(_commands("uk"))
 
 
+async def set_menu_button(bot):
+    """Кнопка «Каталог» рядом с полем ввода открывает сайт внутри Telegram уже со входом (страница /app/).
+    Нужен адрес сайта с https; у каждого человека кнопка потом переводится на его язык (см. handlers/auth_only.py)."""
+    url = site_url("/app/")
+    if not is_auth_only() or not url:
+        return
+    lang = settings.SITE_DEFAULT_LANG if settings.SITE_DEFAULT_LANG in LANGS else "ru"
+    try:
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text=t(lang, "menu_button"), web_app=WebAppInfo(url=url)))
+    except TelegramAPIError as error:
+        logger.warning("Кнопка «Каталог» не установлена: %s", error)
+
+
 async def run_bot():
     bot = create_bot()
     dp = create_dispatcher()
     await set_commands(bot)
+    await set_menu_button(bot)
     me = await bot.get_me()
     logger.info(
         "Бот @%s запущен, режим: %s. Админы: %s",
-        me.username, "только вход на сайт" if is_auth_only() else "полный", settings.TELEGRAM_ADMIN_IDS or "не заданы",
+        me.username, "помощник сайта" if is_auth_only() else "полный", settings.TELEGRAM_ADMIN_IDS or "не заданы",
     )
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

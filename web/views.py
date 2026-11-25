@@ -7,8 +7,9 @@ from django.core.paginator import Paginator
 from django.db.models import F, Q
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
-from catalog import kinds, queries
+from catalog import companion, kinds, queries
 from catalog.i18n import SERVED_LANG_LABELS, SERVED_LANGS, format_served_langs
 from catalog.models import Ad, Business, BusinessPhoto, BusinessVideo, Category, CategoryGroup, Review
 
@@ -17,6 +18,7 @@ from .location import get_place
 from .texts import tr
 
 PAGE_SIZE = 20
+COMPLAIN_REASONS = ("spam", "wrong", "closed", "offensive", "other")  # порядок в форме жалобы
 PARTNERS_ROW = 30  # столько партнёров в ряду на главной
 
 
@@ -193,6 +195,18 @@ def _list_page(request, ctx, qs, ad_category_id=None, kind=kinds.BUSINESS, **ext
     return render(request, "web/list.html", ctx)
 
 
+def _companion_link(payload):
+    """Ссылка, по которой бот-помощник оформляет подписку или напоминание. Полный бот (BOT_MODE=full)
+    таких ссылок не понимает — там кнопок нет."""
+    return telegram.bot_link(payload) if settings.BOT_MODE != "full" else ""
+
+
+def _subscribe_url(ctx, target, target_id):
+    """Кнопка «Подписаться»: ссылка открывает бота, и он оформляет подписку на раздел в выбранном городе."""
+    payload = companion.subscribe_payload(target, target_id, ctx["city"].id if ctx["city"] else 0, ctx["country"].code)
+    return _companion_link(payload)
+
+
 def group(request, slug):
     """Надраздел: все заведения его разделов, разделы — чипами."""
     ctx = _base(request)
@@ -211,6 +225,7 @@ def group(request, slug):
         cat_group=grp.slug,
         cat_group_page=True,
         kind=grp.kind,
+        subscribe_url=_subscribe_url(ctx, "g", grp.id),
     )
 
 
@@ -233,6 +248,7 @@ def category(request, slug):
         cat_current=cat.slug,
         cat_group=section.group.slug if section.group else "",
         kind=section.group.kind if section.group else kinds.BUSINESS,
+        subscribe_url=_subscribe_url(ctx, "c", cat.id),
     )
 
 
@@ -262,14 +278,20 @@ def business(request, pk):
         pk=pk,
     )
     Business.objects.filter(pk=pk).update(views_count=F("views_count") + 1)
+    user = request.tg_user
     reviews = [
-        {"stars": _stars(r.rating), "author": r.author_name(), "text": r.text, "date": r.created_at}
+        {
+            "id": r.id, "stars": _stars(r.rating), "author": r.author_name(), "text": r.text, "date": r.created_at,
+            "mine": user is not None and r.author_id == user.id,  # на свой отзыв не жалуются
+        }
         for r in obj.reviews.filter(is_visible=True).select_related("author")[:30]
     ]
-    user = request.tg_user
     my_review = Review.objects.filter(business=obj, author=user).first() if user else None
     section = obj.category.parent or obj.category
     kind = obj.kind
+    is_owner = user is not None and obj.owner_id == user.id
+    # «Напомнить» — у события с точной датой, до которого больше суток (за сутки бот и напоминает)
+    remind = kind == kinds.EVENT and obj.starts_at and obj.starts_at - timezone.now() > companion.REMIND_BEFORE
     hours_key = f"hours_label.{kind}"
     ctx = {
         "b": obj,
@@ -297,9 +319,14 @@ def business(request, pk):
         # в боте карточку можно открыть, только когда он работает полностью (BOT_MODE=full)
         "open_in_bot_url": telegram.bot_link(f"biz_{obj.id}") if settings.BOT_MODE == "full" else "",
         "reviews_count": tr(lang, "reviews_count", count=obj.rating_count),
-        "is_owner": user is not None and obj.owner_id == user.id,
+        "is_owner": is_owner,
         "my_review": my_review,
         "login_url": "/login/?" + urlencode({"next": f"/b/{obj.id}/#reviews"}),
+        "remind_url": _companion_link(f"rem_{obj.id}") if remind else "",
+        # вошедший посетитель открыл контакты — через неделю бот спросит, как всё прошло (см. site.js)
+        "contact_ping": user is not None and not is_owner and my_review is None and kind in kinds.WITH_REVIEWS,
+        "complain_reasons": [(code, tr(lang, f"complain_{code}")) for code in COMPLAIN_REASONS],
+        "complain_login_url": "/login/?" + urlencode({"next": f"/b/{obj.id}/"}),
         "point": {"lat": obj.latitude, "lng": obj.longitude, "name": obj.name}
         if obj.latitude is not None and obj.longitude is not None
         else None,
@@ -398,7 +425,7 @@ def page(request, name):
 # --- для поисковиков --------------------------------------------------------------------
 
 def robots_txt(request):
-    lines = ["User-agent: *", "Disallow: /my/", "Disallow: /login/", "Disallow: /go/", "Disallow: /search/", "Disallow: /tg/"]
+    lines = ["User-agent: *", "Disallow: /my/", "Disallow: /login/", "Disallow: /go/", "Disallow: /search/", "Disallow: /tg/", "Disallow: /app/"]
     if settings.SITE_URL.startswith("https://"):
         lines.append(f"Sitemap: {settings.SITE_URL.rstrip('/')}/sitemap.xml")
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; charset=utf-8")

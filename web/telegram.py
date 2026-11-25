@@ -3,6 +3,7 @@
 Фото и видео хранятся в Telegram (file_id). Сайт скачивает файл через Bot API один раз,
 кладёт в MEDIA_ROOT/tg/ и дальше отдаёт как обычный файл (на сервере — через Caddy)."""
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -100,3 +101,48 @@ def fetch(file_id, kind):
         logger.warning("Файл из Telegram не скачан (%s): %s", kind, error)
         temp.unlink(missing_ok=True)
         return None
+
+
+# --- сайт внутри Telegram (Mini App) -------------------------------------------------------------
+
+INIT_DATA_MAX_AGE = 60 * 60  # секунды: данные входа из Telegram годятся час
+INIT_DATA_MAX_LENGTH = 4096
+
+
+def sign_init_data(fields, token):
+    """Подпись данных Mini App так, как её считает Telegram: HMAC-SHA256 от строк «ключ=значение»,
+    отсортированных по ключу; ключ подписи — HMAC-SHA256 токена бота со словом WebAppData."""
+    check = "\n".join(f"{key}={value}" for key, value in sorted(fields.items()))
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    return hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+
+
+def check_init_data(init_data, now=None):
+    """Проверяет строку initData, которую Telegram передаёт странице, открытой кнопкой бота.
+    Возвращает данные человека ({"id": …, "first_name": …, "username": …}) или None, если подпись
+    не сходится, данные устарели или в них нет пользователя. Без токена бота вход невозможен."""
+    token = settings.TELEGRAM_BOT_TOKEN
+    if not token or not init_data or len(init_data) > INIT_DATA_MAX_LENGTH:
+        return None
+    try:
+        fields = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True, strict_parsing=True))
+    except ValueError:
+        return None
+    received = fields.pop("hash", "")
+    if not received or not hmac.compare_digest(sign_init_data(fields, token), received):
+        return None
+    try:
+        age = (now or time.time()) - int(fields.get("auth_date", "0"))
+        user = json.loads(fields.get("user", ""))
+        user_id = int(user["id"])
+    except (ValueError, TypeError, KeyError):
+        return None
+    if not 0 <= age <= INIT_DATA_MAX_AGE or user_id <= 0 or user.get("is_bot"):
+        return None
+    return {
+        "id": user_id,
+        "first_name": str(user.get("first_name") or "")[:128],
+        "username": str(user.get("username") or "")[:64],
+        "language_code": str(user.get("language_code") or "")[:8],
+    }
+

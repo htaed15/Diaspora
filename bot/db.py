@@ -452,9 +452,10 @@ def create_business(owner_id, data, lang):
 
 
 @sync_to_async
-def moderate(bid, approve):
-    """Название заведения; None — заведения нет; "" — заявку уже рассмотрели (другой админ или админка)."""
-    business = Business.objects.filter(id=bid).first()
+def moderate(bid, approve, reason_key="", reason_text=""):
+    """Название заведения; None — заведения нет; "" — заявку уже рассмотрели (другой админ или админка).
+    Причина отказа: reason_text — своя, написанная админом; иначе типовая (reject_<reason_key>) на языке владельца."""
+    business = Business.objects.select_related("owner").filter(id=bid).first()
     if not business:
         return None
     if business.status != Business.Status.PENDING:
@@ -462,9 +463,17 @@ def moderate(bid, approve):
     if approve:
         business.approve()
     else:
-        business.reject()
+        lang = (business.owner.language if business.owner else "") or "uk"
+        reason = " ".join(reason_text.split()) or (t(lang, "reject_" + reason_key) if reason_key else "")
+        business.reject(reason[:255])
     business.save()
     return business.name
+
+
+@sync_to_async
+def pending_name(bid):
+    """Название заявки, которая ещё ждёт решения; None — её нет или её уже рассмотрели."""
+    return Business.objects.filter(id=bid, status=Business.Status.PENDING).values_list("name", flat=True).first()
 
 
 @sync_to_async

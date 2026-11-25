@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from catalog.models import Ad, Business, BusinessPhoto, Category, City, Review, SiteLogin, TelegramUser
+from catalog.models import Ad, Business, BusinessPhoto, Category, CategoryGroup, City, Review, SiteLogin, TelegramUser
 
 NBSP = "\u00a0"  # суммы пишутся с неразрывными пробелами: «350 000 Ft»
 
@@ -658,5 +658,181 @@ class FiltersMapPagesTest(TestCase):
         for url, text in (("/about/", "Как это работает"), ("/for-business/", "Партнёрство"),
                           ("/privacy/", "Политика конфиденциальности")):
             self.assertContains(self.client.get(url), text)
-        self.assertNotContains(self.client.get("/for-business/"), "Telegram-бот")
+        page = self.client.get("/for-business/")
+        self.assertNotContains(page, "Telegram-бот")
+        # цены написаны прямо на странице
+        self.assertContains(page, "9&nbsp;900&nbsp;Ft в месяц")
+        self.assertNotContains(page, "по запросу")
+        self.assertContains(self.client.get("/for-business/?lang=en"), "9,900&nbsp;Ft per month")
         self.assertContains(self.client.get("/privacy/?lang=en"), "Privacy policy")
+
+
+@override_settings(
+    TELEGRAM_BOT_TOKEN="123456:TEST-TOKEN", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", MEDIA_ROOT=MEDIA,
+    BOT_MODE="auth",
+)
+class CompanionSiteTest(TestCase):
+    """Связь сайта с ботом-помощником: подписка на раздел, напоминание о событии, жалобы,
+    заявки на продвижение, отметка «открыл контакты» и вход из Telegram."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", "--demo", verbosity=0)
+        cls.user = TelegramUser.objects.create(telegram_id=6001, first_name="Иван", language="ru")
+        cls.owner = TelegramUser.objects.create(telegram_id=6002, first_name="Оксана", language="uk")
+        cls.salon = Business.objects.get(name="Демо: Перукарня «Оксана»")
+        cls.salon.owner = cls.owner
+        cls.salon.save()
+        cls.concert = Business.objects.get(name="Демо: Вечер живой музыки")
+
+    def login(self, user):
+        session = self.client.session
+        session["tg_user_id"] = user.id
+        session.save()
+
+    def test_subscribe_button_in_sections(self):
+        jobs = CategoryGroup.objects.get(slug="jobs")
+        budapest = City.objects.get(slug="budapest")
+        response = self.client.get("/g/jobs/?city=all")
+        self.assertContains(response, f"https://t.me/test_bot?start=sub_g{jobs.id}_0_HU")
+        self.assertContains(response, "Подписаться на новые")
+        # выбран город — подписка на раздел в этом городе
+        response = self.client.get("/g/jobs/?city=budapest")
+        self.assertContains(response, f"https://t.me/test_bot?start=sub_g{jobs.id}_{budapest.id}_HU")
+        factory = Category.objects.get(slug="jobs-factory")
+        response = self.client.get("/c/jobs-factory/?city=all")
+        self.assertContains(response, f"https://t.me/test_bot?start=sub_c{factory.id}_0_HU")
+        # в поиске и на главной подписываться не на что
+        self.assertNotContains(self.client.get("/search/?q=кафе"), "start=sub_")
+        self.assertNotContains(self.client.get("/"), "t.me/test_bot")
+        with self.settings(BOT_MODE="full"):  # полный бот таких ссылок не понимает
+            self.assertNotContains(self.client.get("/g/jobs/?city=all"), "start=sub_")
+
+    def test_remind_button_only_for_events_ahead(self):
+        url = f"/b/{self.concert.id}/"
+        Business.objects.filter(pk=self.concert.pk).update(starts_at=timezone.now() + timedelta(days=5))
+        self.assertContains(self.client.get(url), f"https://t.me/test_bot?start=rem_{self.concert.id}")
+        # до события меньше суток — напоминать поздно
+        Business.objects.filter(pk=self.concert.pk).update(starts_at=timezone.now() + timedelta(hours=5))
+        self.assertNotContains(self.client.get(url), "start=rem_")
+        self.assertNotContains(self.client.get(f"/b/{self.salon.id}/"), "start=rem_")
+
+    def test_contact_click_is_remembered_for_signed_in_visitor(self):
+        from catalog.models import ContactClick
+
+        url = f"/b/{self.salon.id}/contact/"
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 204)  # не вошёл — ничего не запоминаем
+        self.assertNotContains(self.client.get(f"/b/{self.salon.id}/"), "data-contact-ping")
+        self.login(self.owner)
+        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertNotContains(self.client.get(f"/b/{self.salon.id}/"), "data-contact-ping")  # своё объявление
+        self.assertEqual(ContactClick.objects.count(), 0)
+        self.login(self.user)
+        self.assertContains(self.client.get(f"/b/{self.salon.id}/"), f'data-contact-ping="{url}"')
+        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(list(ContactClick.objects.values_list("user_id", "business_id")), [(self.user.id, self.salon.id)])
+
+    def test_complaint_about_listing_and_review(self):
+        from catalog.models import Complaint
+
+        page = f"/b/{self.salon.id}/"
+        url = f"{page}complain/"
+        response = self.client.post(url, {"reason": "spam"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/login/"))
+        self.assertContains(self.client.get(page), "Пожаловаться на объявление")
+        self.assertNotContains(self.client.get(page), f'action="{url}"')  # форма — только вошедшим
+
+        self.login(self.user)
+        self.assertContains(self.client.get(page), f'action="{url}"')
+        response = self.client.post(url, {"reason": "closed", "text": "Закрылись", "review": ""}, follow=True)
+        self.assertContains(response, "Жалоба отправлена модератору")
+        complaint = Complaint.objects.get()
+        self.assertEqual((complaint.reporter_id, complaint.business_id, complaint.review_id, complaint.reason, complaint.text),
+                         (self.user.id, self.salon.id, None, "closed", "Закрылись"))
+        review = Review.objects.create(business=self.salon, author=self.owner, rating=1, text="Плохо")
+        self.client.post(url, {"reason": "offensive", "review": str(review.id)})
+        self.assertEqual(Complaint.objects.filter(review=review, reason="offensive").count(), 1)
+        response = self.client.post(url, {"reason": "spam", "review": "999999"}, follow=True)
+        self.assertContains(response, "Не удалось отправить жалобу")
+        self.assertEqual(Complaint.objects.count(), 2)
+
+    def test_promo_request_from_cabinet(self):
+        from catalog.models import PromoRequest
+
+        url = f"/my/{self.salon.id}/promo/"
+        self.login(self.user)
+        self.assertEqual(self.client.post(url, {"kind": "verified"}).status_code, 404)  # чужое объявление
+        self.login(self.owner)
+        cabinet = self.client.get("/my/?lang=ru")
+        self.assertContains(cabinet, "Хочу знак «Проверено»")
+        self.assertContains(cabinet, "Хочу партнёрство")
+        response = self.client.post(url, {"kind": "verified"}, follow=True)
+        self.assertContains(response, "Заявка отправлена. Мы напишем вам в Telegram.")
+        self.assertNotContains(response, "Хочу знак «Проверено»")  # вместо кнопки — «заявка отправлена»
+        self.assertContains(response, "Хочу партнёрство")
+        self.client.post(url, {"kind": "verified"})
+        self.assertEqual(PromoRequest.objects.filter(business=self.salon, kind="verified").count(), 1)
+        self.assertEqual(self.client.post(url, {"kind": "gold"}).status_code, 404)
+
+    def init_data(self, token="123456:TEST-TOKEN", age=10, **user):
+        import json
+        import time
+        from urllib.parse import urlencode
+
+        from . import telegram
+
+        fields = {
+            "auth_date": str(int(time.time()) - age),
+            "query_id": "AAF-test",
+            "user": json.dumps({"id": 6100, "first_name": "Марія", "username": "maria", **user}, ensure_ascii=False),
+        }
+        fields["hash"] = telegram.sign_init_data(fields, token)
+        return urlencode(fields)
+
+    def test_site_opens_signed_in_from_telegram(self):
+        response = self.client.get("/app/")
+        self.assertContains(response, "https://telegram.org/js/telegram-web-app.js")
+        self.assertIn("frame-ancestors https://web.telegram.org", response["Content-Security-Policy"])
+        self.assertNotIn("X-Frame-Options", response)
+        # остальные страницы во фрейме по-прежнему открыть нельзя
+        self.assertIn("frame-ancestors 'none'", self.client.get("/")["Content-Security-Policy"])
+        self.assertContains(self.client.get("/robots.txt"), "Disallow: /app/")
+
+        self.assertEqual(self.client.get("/app/login/").status_code, 405)
+        response = self.client.post("/app/login/", {"init_data": self.init_data()})
+        self.assertEqual(response.json(), {"status": "ok", "next": "/"})
+        user = TelegramUser.objects.get(telegram_id=6100)
+        self.assertEqual((user.first_name, user.username, user.language), ("Марія", "maria", "ru"))
+        self.assertEqual(self.client.session["tg_user_id"], user.id)
+        self.assertEqual(SiteLogin.objects.filter(user=user, used_at__isnull=False).count(), 1)  # вход учтён в сводке
+        self.assertEqual(self.client.get("/app/").status_code, 302)  # уже вошёл — сразу на сайт
+
+    def test_telegram_sign_in_rejects_forged_data(self):
+        valid = self.init_data()
+        for bad in (
+            "",
+            "user=%7B%22id%22%3A1%7D",  # без подписи
+            valid.replace("6100", "6002"),  # подменили id человека
+            self.init_data(token="999:OTHER-BOT"),  # подписано чужим ботом
+            self.init_data(age=3 * 60 * 60),  # данные трёхчасовой давности
+            self.init_data(is_bot=True),
+            "a" * 5000,
+        ):
+            response = self.client.post("/app/login/", {"init_data": bad})
+            self.assertEqual(response.status_code, 403, bad[:60])
+            self.assertNotIn("tg_user_id", self.client.session)
+        self.assertFalse(TelegramUser.objects.filter(telegram_id__in=[6100, 1]).exists())
+        with self.settings(TELEGRAM_BOT_TOKEN=""):  # без токена бота вход из Telegram невозможен
+            self.assertEqual(self.client.post("/app/login/", {"init_data": valid}).status_code, 403)
+        blocked = TelegramUser.objects.create(telegram_id=6100, is_blocked=True)
+        self.assertEqual(self.client.post("/app/login/", {"init_data": valid}).status_code, 403)
+        self.assertNotIn("tg_user_id", self.client.session)
+        blocked.delete()
+
+    def test_bot_language_opens_site_in_that_language(self):
+        TelegramUser.objects.create(telegram_id=6100, language="uk")
+        response = self.client.post("/app/login/", {"init_data": self.init_data()})
+        self.assertEqual(response.json()["next"], "/?lang=uk")

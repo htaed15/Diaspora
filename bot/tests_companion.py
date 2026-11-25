@@ -1,0 +1,522 @@
+"""Тесты бота-помощника с базой, но без Telegram: обработчики вызываются напрямую,
+а вместо сообщений, кнопок и самого бота — простые записывающие заглушки.
+Запуск: python manage.py test bot"""
+from datetime import timedelta
+from types import SimpleNamespace
+
+from asgiref.sync import async_to_sync
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from catalog import companion
+from catalog.models import (
+    Business,
+    Category,
+    CategoryGroup,
+    City,
+    Complaint,
+    ContactClick,
+    Review,
+    SiteLogin,
+    Subscription,
+    TelegramUser,
+)
+
+from . import db, worker
+from . import keyboards as kb
+from .handlers import admin, auth_only, inline, moderation, owner, rating, subs
+from .states import ModForm, RateForm
+
+ADMIN_ID = 9001
+
+
+class Chat:
+    """Записывает всё, что бот ответил в чате: (вид, текст, кнопки)."""
+
+    def __init__(self, telegram_id, language="ru"):
+        self.person = SimpleNamespace(
+            id=telegram_id, language_code=language, username="", first_name="Тест", is_bot=False
+        )
+        self.log = []
+
+    def message(self, text="", reply_markup=None):
+        return Message(self, text, reply_markup)
+
+    def press(self, data="", reply_markup=None):
+        return SimpleNamespace(
+            data=data, from_user=self.person, message=self.message(reply_markup=reply_markup), answer=self._alert
+        )
+
+    async def _alert(self, text=None, show_alert=False, **kwargs):
+        if text:
+            self.log.append(("alert", text, None))
+
+    def texts(self, kind=None):
+        return [text for what, text, _markup in self.log if text and (kind is None or what == kind)]
+
+    @property
+    def last(self):
+        return self.log[-1]
+
+
+class Message:
+    def __init__(self, chat, text="", reply_markup=None):
+        self._chat, self.text, self.reply_markup = chat, text, reply_markup
+        self.from_user = chat.person
+        self.chat = SimpleNamespace(id=chat.person.id, type="private")
+
+    async def answer(self, text, reply_markup=None, **kwargs):
+        self._chat.log.append(("answer", text, reply_markup))
+        return Message(self._chat, text, reply_markup)
+
+    reply = answer
+
+    async def edit_text(self, text, reply_markup=None, **kwargs):
+        self._chat.log.append(("edit", text, reply_markup))
+
+    async def edit_reply_markup(self, reply_markup=None, **kwargs):
+        self._chat.log.append(("markup", "", reply_markup))
+
+
+class State:
+    def __init__(self):
+        self.state, self.data = None, {}
+
+    async def set_state(self, state=None):
+        self.state = state
+
+    async def update_data(self, **kwargs):
+        self.data.update(kwargs)
+
+    async def get_data(self):
+        return dict(self.data)
+
+    async def clear(self):
+        self.state, self.data = None, {}
+
+
+class Bot:
+    def __init__(self):
+        self.sent, self.menu_buttons = [], []
+
+    async def send_message(self, chat_id, text, reply_markup=None, **kwargs):
+        self.sent.append((chat_id, text, reply_markup))
+
+    async def set_chat_menu_button(self, **kwargs):
+        self.menu_buttons.append(kwargs)
+
+
+def buttons(markup):
+    """Все кнопки клавиатуры одним списком."""
+    return [button for row in (markup.inline_keyboard if markup else []) for button in row]
+
+
+def labels(markup):
+    return [button.text for button in buttons(markup)]
+
+
+def run(handler, *args, **kwargs):
+    return async_to_sync(handler)(*args, **kwargs)
+
+
+@override_settings(
+    BOT_MODE="auth", SITE_URL="https://example.test", TELEGRAM_ADMIN_IDS=[ADMIN_ID], ADMIN_LANGUAGE="ru",
+    SITE_DEFAULT_LANG="ru", PROJECT_NAME="Diasporain", SUPPORT_CONTACT="@support",
+)
+class CompanionBotTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", "--demo", verbosity=0)
+        Business.objects.update(translation_status="done", subs_sent=True)
+        cls.budapest = City.objects.get(slug="budapest")
+        cls.jobs = CategoryGroup.objects.get(slug="jobs")
+        cls.salon = Business.objects.get(name="Демо: Перукарня «Оксана»")
+        cls.job = Business.objects.get(name="Демо: Повар в кафе")
+        cls.concert = Business.objects.get(name="Демо: Вечер живой музыки")
+
+    def person(self, telegram_id, language="ru", saved_language=""):
+        """Чат и пользователь бота (как его видит обработчик)."""
+        chat = Chat(telegram_id, language)
+        user = run(db.ensure_user, telegram_id, "", "Тест")
+        if saved_language:
+            run(db.set_language, user.id, saved_language)
+            user = user.with_lang(saved_language)
+        return chat, user
+
+    def start(self, chat, user, args="", bot=None, state=None):
+        message = chat.message("/start " + args)
+        run(auth_only.cmd_start, message, user, state or State(), SimpleNamespace(args=args or None), bot or Bot())
+
+    def pending(self, name, owner_language="uk"):
+        owner = TelegramUser.objects.create(telegram_id=7100 + Business.objects.count(), language=owner_language)
+        business = Business(
+            owner=owner, country=self.budapest.country, city=self.budapest, name=name, phone="+36 1 000 0000",
+            category=Category.objects.get(slug="hairdressers"),
+        )
+        business.set_description("Стрижки и окрашивание", "ru")
+        business.save()
+        return business
+
+    # --- меню, язык, вход ---
+
+    def test_start_shows_menu_with_catalog_button(self):
+        chat, user = self.person(5001, language="uk")
+        bot = Bot()
+        self.start(chat, user, bot=bot)
+        _kind, text, markup = chat.last
+        self.assertIn("Це бот сайту Diasporain", text)
+        catalog, mine, my_subs, language = buttons(markup)
+        self.assertEqual(catalog.web_app.url, "https://example.test/app/")  # сайт внутри Telegram, уже со входом
+        self.assertEqual([mine.callback_data, my_subs.callback_data, language.callback_data],
+                         [kb.MENU_MY, kb.MENU_SUBS, kb.MENU_LANG])
+        self.assertEqual(bot.menu_buttons[0]["chat_id"], 5001)
+        self.assertEqual(bot.menu_buttons[0]["menu_button"].web_app.url, "https://example.test/app/")
+        # любое другое сообщение — та же подсказка с меню, без «каталога в чате»
+        run(auth_only.any_message, chat.message("привіт"), user, State())
+        self.assertIn("не веду листування", chat.last[1])
+        self.assertEqual(len(buttons(chat.last[2])), 4)
+
+    def test_without_https_site_there_is_no_web_app_button(self):
+        chat, user = self.person(5002)
+        with self.settings(SITE_URL="http://localhost:8000"):
+            bot = Bot()
+            self.start(chat, user, bot=bot)
+        self.assertEqual([b.callback_data for b in buttons(chat.last[2])], [kb.MENU_MY, kb.MENU_SUBS, kb.MENU_LANG])
+        self.assertEqual(bot.menu_buttons, [])
+
+    def test_language_choice_is_saved(self):
+        chat, user = self.person(5003)
+        run(auth_only.cmd_lang, chat.message("/lang"))
+        self.assertEqual(len(buttons(chat.last[2])), 3)
+        bot = Bot()
+        run(auth_only.on_language, chat.press(), kb.LangCb(code="en"), user, bot)
+        self.assertEqual(TelegramUser.objects.get(telegram_id=5003).language, "en")
+        self.assertIn("Language set: English.", chat.texts())
+        self.assertIn("This is the Diasporain website bot.", chat.last[1])
+        self.assertEqual(bot.menu_buttons[0]["menu_button"].text, "Directory")
+
+    def test_login_link_asks_to_confirm(self):
+        chat, user = self.person(5004)
+        login = SiteLogin.start()
+        self.start(chat, user, f"login_{login.token}")
+        self.assertIn("Войти на сайт Diasporain?", chat.last[1])
+        yes, no = buttons(chat.last[2])
+        self.assertEqual((yes.callback_data, no.callback_data), (f"login:{login.token}", "login:no"))
+        run(auth_only.on_login_confirm, chat.press(yes.callback_data), user)
+        login.refresh_from_db()
+        self.assertEqual(login.user_id, user.id)
+        self.assertIn("Вы вошли на сайт", chat.last[1])
+
+    # --- «Мои объявления» ---
+
+    def test_my_listings_renew_and_hide(self):
+        chat, user = self.person(5010)
+        run(owner.cmd_my, chat.message("/my"), user)
+        self.assertIn("пока нет объявлений", chat.last[1])
+        self.assertEqual(buttons(chat.last[2])[0].url, "https://example.test/my/new/")
+
+        Business.objects.filter(pk__in=[self.job.pk, self.salon.pk]).update(owner_id=user.id)
+        Business.objects.filter(pk=self.job.pk).update(expires_at=timezone.now() - timedelta(hours=2))
+        run(owner.cmd_my, chat.message("/my"), user)
+        names = labels(chat.last[2])
+        self.assertIn("Демо: Повар в кафе — ⌛ срок показа истёк", names)
+        self.assertIn("Демо: Перукарня «Оксана» — ✅ опубликовано", names)
+
+        run(owner.on_listing, chat.press(), kb.MyCb(id=self.job.id, action="open"), user)
+        _kind, text, markup = chat.last
+        self.assertIn("Срок показа закончился", text)
+        self.assertEqual(buttons(markup)[0].callback_data, kb.MyCb(id=self.job.id, action="renew").pack())
+        self.assertNotIn("https://example.test/b/", [b.url or "" for b in buttons(markup)][1])  # истёкшее не открыть
+
+        run(owner.on_listing, chat.press(), kb.MyCb(id=self.job.id, action="renew"), user)
+        self.job.refresh_from_db()
+        self.assertFalse(self.job.is_expired())
+        self.assertTrue(any("продлено до" in text for text in chat.texts("answer")))
+        self.assertIn("Показывается до", chat.last[1])  # карточка обновилась
+        self.assertIn(f"https://example.test/b/{self.job.id}/", [b.url for b in buttons(chat.last[2])])
+
+        run(owner.on_listing, chat.press(), kb.MyCb(id=self.salon.id, action="hide"), user)
+        self.assertEqual(Business.objects.get(pk=self.salon.pk).status, "hidden")
+        self.assertIn("🙈 скрыто", chat.last[1])
+        run(owner.on_listing, chat.press(), kb.MyCb(id=self.salon.id, action="show"), user)
+        self.assertEqual(Business.objects.get(pk=self.salon.pk).status, "approved")
+
+        # чужое объявление продлить нельзя
+        stranger_chat, stranger = self.person(5011)
+        Business.objects.filter(pk=self.job.pk).update(expires_at=timezone.now() - timedelta(hours=2))
+        run(owner.on_listing, stranger_chat.press(), kb.MyCb(id=self.job.id, action="renew"), stranger)
+        self.assertEqual(stranger_chat.last[0], "alert")
+        self.assertTrue(Business.objects.get(pk=self.job.pk).is_expired())
+
+    def test_expiry_reminder_has_renew_button(self):
+        chat, user = self.person(5012, saved_language="ru")
+        Business.objects.filter(pk=self.job.pk).update(
+            owner_id=user.id, expires_at=timezone.now() + timedelta(days=1), expiry_notified=False
+        )
+        bot = Bot()
+        run(worker.notify_owners_about_expiry, bot)
+        (chat_id, text, markup), = bot.sent
+        self.assertEqual(chat_id, 5012)
+        self.assertIn("кнопкой ниже", text)
+        renew = buttons(markup)[0]
+        self.assertEqual(renew.callback_data, kb.MyCb(id=self.job.id, action="rr").pack())
+        # нажатие под напоминанием продлевает и убирает кнопку
+        run(owner.on_listing, chat.press(reply_markup=markup), kb.MyCb(id=self.job.id, action="rr"), user)
+        self.job.refresh_from_db()
+        self.assertGreater(self.job.expires_at, timezone.now() + timedelta(days=29))
+        self.assertEqual(chat.last, ("markup", "", None))
+
+    # --- отклонение с причиной ---
+
+    def test_reject_with_standard_reason(self):
+        business = self.pending("Салон «Весна»", owner_language="uk")
+        chat, moderator = self.person(ADMIN_ID)
+        card = kb.card([("Instagram", "https://instagram.com/vesna")], extra_rows=[kb.moderation_row(business.id, "ru")])
+        state = State()
+        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
+        shown = chat.last[2]
+        self.assertEqual(labels(shown)[0], "Instagram")  # ссылки объявления остались
+        self.assertIn("Нет контактов", labels(shown))
+        self.assertIn("✍️ Своя причина", labels(shown))
+        self.assertEqual(Business.objects.get(pk=business.pk).status, "pending")  # пока ничего не решено
+
+        run(moderation.on_moderate, chat.press(reply_markup=shown), kb.ModCb(id=business.id, action="r_contacts"), moderator, state)
+        business.refresh_from_db()
+        self.assertEqual(business.status, "rejected")
+        # владельцу причина уйдёт на его языке, админ видит её на своём
+        self.assertTrue(business.reject_reason.startswith("Немає контактів"))
+        self.assertIn("Причина: Нет контактов или они не работают", chat.last[1])
+        self.assertFalse(business.owner_notified)
+
+        bot = Bot()
+        run(worker.notify_owners, bot)
+        self.assertIn("Причина: Немає контактів", bot.sent[0][1])
+        self.assertIn("https://example.test/my/", bot.sent[0][1])
+
+    def test_reject_with_custom_reason_and_back(self):
+        business = self.pending("Салон «Лето»")
+        chat, moderator = self.person(ADMIN_ID)
+        state = State()
+        card = kb.moderation(business.id, "ru")
+        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
+        run(moderation.on_moderate, chat.press(reply_markup=chat.last[2]), kb.ModCb(id=business.id, action="back"), moderator, state)
+        self.assertEqual(labels(chat.last[2]), ["✅ Одобрить", "❌ Отклонить"])
+
+        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="custom"), moderator, state)
+        self.assertEqual(state.state, ModForm.reason)
+        self.assertIn(f"#{business.id}", chat.last[1])
+        run(moderation.on_custom_reason, chat.message("Фото  чужого салона,\nзамените на свои"), moderator, state)
+        business.refresh_from_db()
+        self.assertEqual((business.status, business.reject_reason), ("rejected", "Фото чужого салона, замените на свои"))
+        self.assertIsNone(state.state)
+        # повторное нажатие на старую кнопку ничего не меняет
+        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="approve"), moderator, state)
+        self.assertEqual(Business.objects.get(pk=business.pk).status, "rejected")
+        self.assertIn("уже рассмотрена", chat.texts("alert")[-1])
+
+    def test_only_admin_moderates(self):
+        business = self.pending("Салон «Осень»")
+        chat, user = self.person(5020)
+        run(moderation.on_moderate, chat.press(), kb.ModCb(id=business.id, action="approve"), user, State())
+        self.assertEqual(chat.last[0], "alert")
+        self.assertEqual(Business.objects.get(pk=business.pk).status, "pending")
+
+    # --- подписки и напоминания ---
+
+    def test_subscribe_from_site_link_and_in_bot(self):
+        chat, user = self.person(5030)
+        self.start(chat, user, companion.subscribe_payload("g", self.jobs.id, self.budapest.id, "HU"))
+        self.assertIn("Подписка оформлена: Вакансии · Будапешт", chat.texts()[0])
+        subscription = Subscription.objects.get(user_id=user.id)
+        self.assertEqual(labels(chat.last[2]), ["🔕 Вакансии · Будапешт", "➕ Подписаться на раздел"])
+        self.start(chat, user, companion.subscribe_payload("g", self.jobs.id, self.budapest.id, "HU"))
+        self.assertTrue(any("Вы уже подписаны" in text for text in chat.texts()))
+        self.start(chat, user, "sub_g999999_0_HU")
+        self.assertIn("Такого раздела больше нет", chat.last[1])
+
+        # выбор раздела и города прямо в боте
+        run(subs.on_subscription, chat.press(), kb.SubCb(a="add"), user)
+        self.assertEqual(len(buttons(chat.last[2])), CategoryGroup.objects.filter(is_active=True).count() + 1)
+        housing = CategoryGroup.objects.get(slug="housing")
+        run(subs.on_subscription, chat.press(), kb.SubCb(a="g", t=housing.id), user)
+        self.assertIn("в каком городе?", chat.last[1])
+        self.assertEqual(buttons(chat.last[2])[0].callback_data, kb.SubCb(a="s", t=housing.id, c=0).pack())
+        run(subs.on_subscription, chat.press(), kb.SubCb(a="s", t=housing.id, c=0), user)
+        self.assertEqual(Subscription.objects.filter(user_id=user.id).count(), 2)
+        self.assertTrue(any("Жильё · Венгрия" in text for text in chat.texts("answer")))
+
+        run(subs.on_subscription, chat.press(), kb.SubCb(a="off", t=subscription.id), user)
+        self.assertEqual(Subscription.objects.filter(user_id=user.id).count(), 1)
+        self.assertEqual(labels(chat.last[2])[0], "🔕 Жильё · Венгрия")
+
+    def test_event_reminder_from_site_link(self):
+        chat, user = self.person(5040)
+        Business.objects.filter(pk=self.concert.pk).update(starts_at=timezone.now() + timedelta(days=4))
+        self.start(chat, user, f"rem_{self.concert.id}")
+        self.assertIn("Напомню за день до начала: «Демо: Вечер живой музыки»", chat.last[1])
+        self.assertEqual(buttons(chat.last[2])[0].url, f"https://example.test/b/{self.concert.id}/")
+        self.start(chat, user, f"rem_{self.concert.id}")
+        self.assertIn("Напоминание уже стоит", chat.last[1])
+        self.start(chat, user, f"rem_{self.salon.id}")
+        self.assertIn("Событие не найдено", chat.last[1])
+        self.start(chat, user, "rem_abc")
+        self.assertIn("Событие не найдено", chat.last[1])
+
+    # --- оценка после обращения ---
+
+    def test_rating_by_button_then_words(self):
+        chat, user = self.person(5050)
+        state = State()
+        run(rating.on_rate, chat.press(), kb.RateCb(id=self.salon.id, v=5), user, state)
+        review = Review.objects.get(business=self.salon, author_id=user.id)
+        self.assertEqual((review.rating, review.text), (5, ""))
+        self.assertIn("Оценка ★★★★★", chat.last[1])
+        self.assertEqual(state.state, RateForm.text)
+        run(rating.on_rate_text, chat.message("  Быстро и   аккуратно "), user, state)
+        review.refresh_from_db()
+        self.assertEqual(review.text, "Быстро и аккуратно")
+        self.assertIsNone(state.state)
+        self.assertIn("отзыв дополнен", chat.last[1])
+
+        other_chat, other = self.person(5051)
+        run(rating.on_rate, other_chat.press(), kb.RateCb(id=self.salon.id, v=0), other, State())
+        self.assertIn("спасибо за ответ", other_chat.last[1])
+        self.assertFalse(Review.objects.filter(business=self.salon, author_id=other.id).exists())
+        run(rating.on_rate, other_chat.press(), kb.RateCb(id=999999, v=4), other, State())
+        self.assertIn("Не получилось сохранить оценку", other_chat.last[1])
+
+    # --- админу: жалобы и сводка ---
+
+    def test_admin_decides_complaint(self):
+        reporter_chat, reporter = self.person(5060)
+        _owner_chat, salon_owner = self.person(5061, saved_language="ru")
+        Business.objects.filter(pk=self.salon.pk).update(owner_id=salon_owner.id)
+        complaint = companion.add_complaint(reporter.id, self.salon.id, "closed", "Там теперь кофейня")
+        chat, moderator = self.person(ADMIN_ID)
+        run(admin.on_complaint, reporter_chat.press(), kb.CmpCb(id=complaint.id, a="hide"), reporter)
+        self.assertEqual(reporter_chat.last[0], "alert")  # не админ
+        self.assertEqual(Complaint.objects.get(pk=complaint.pk).status, "new")
+
+        run(admin.on_complaint, chat.press(), kb.CmpCb(id=complaint.id, a="hide"), moderator)
+        self.assertEqual(Complaint.objects.get(pk=complaint.pk).status, "hidden")
+        salon = Business.objects.get(pk=self.salon.pk)
+        self.assertEqual(salon.status, "rejected")
+        self.assertIn("не работает или неактуально", salon.reject_reason)
+        self.assertIn("🙈 Скрыто", chat.last[1])
+        run(admin.on_complaint, chat.press(), kb.CmpCb(id=complaint.id, a="keep"), moderator)
+        self.assertIn("уже рассмотрели", chat.texts("alert")[-1])
+
+    def test_stats_command_is_for_admins(self):
+        chat, user = self.person(5070)
+        run(admin.cmd_stats, chat.message("/stats"), user)
+        self.assertEqual(chat.last[1], "Только для админов.")
+        admin_chat, moderator = self.person(ADMIN_ID)
+        run(admin.cmd_stats, admin_chat.message("/stats"), moderator)
+        self.assertIn("Сводка за 7 дней", admin_chat.last[1])
+        self.assertIn("Всего в каталоге: 29", admin_chat.last[1])
+
+    # --- поиск из любого чата ---
+
+    def test_inline_search_returns_cards_with_links(self):
+        answers = []
+
+        async def answer(results, **kwargs):
+            answers.append((results, kwargs))
+
+        person = SimpleNamespace(id=5080, language_code="ru")
+        run(inline.on_inline_query, SimpleNamespace(query="перукарня будапешт", from_user=person, answer=answer))
+        results, options = answers[-1]
+        self.assertEqual([r.title for r in results], ["Демо: Перукарня «Оксана»"])
+        card = results[0]
+        url = f"https://example.test/b/{self.salon.id}/"
+        self.assertEqual(card.reply_markup.inline_keyboard[0][0].url, url)
+        self.assertIn("<b>Демо: Перукарня «Оксана»</b>", card.input_message_content.message_text)
+        self.assertIn(f'<a href="{url}">Diasporain</a>', card.input_message_content.message_text)
+        self.assertTrue(card.thumbnail_url.startswith("https://example.test/media/"))
+        self.assertTrue(options["is_personal"])
+        self.assertFalse(TelegramUser.objects.filter(telegram_id=5080).exists())  # ищущих в базу не пишем
+
+        run(inline.on_inline_query, SimpleNamespace(query="такого точно нет", from_user=person, answer=answer))
+        results, options = answers[-1]
+        self.assertEqual(results, [])
+        self.assertEqual(options["button"].start_parameter, "menu")
+
+    # --- воркер: рассылки бота-помощника ---
+
+    def test_worker_delivers_everything_once(self):
+        reader_chat, reader = self.person(5090, saved_language="ru")
+        owner_chat, owner_user = self.person(5091, saved_language="uk")
+        # подписка читателя на вакансии Будапешта, новое объявление от владельца
+        companion.subscribe(reader.id, "g", self.jobs.id, self.budapest.id)
+        Subscription.objects.update(created_at=timezone.now() - timedelta(minutes=5))
+        job = Business(
+            owner_id=owner_user.id, country=self.budapest.country, city=self.budapest, name="Бариста в кофейню",
+            category=Category.objects.get(slug="jobs-food"), phone="+36 1 111 1111",
+            details={"salary_from": 350000, "salary_currency": "HUF", "salary_period": "month"},
+        )
+        for code in ("uk", "ru", "en"):
+            setattr(job, f"description_{code}", "Ищем бариста в кофейню в центре")
+        job.approve()
+        job.owner_notified = True
+        job.save()
+        # напоминание о событии, которое завтра
+        Business.objects.filter(pk=self.concert.pk).update(starts_at=timezone.now() + timedelta(days=3))
+        companion.add_event_reminder(reader.id, self.concert.id, "ru")
+        Business.objects.filter(pk=self.concert.pk).update(starts_at=timezone.now() + timedelta(hours=20))
+        # контакты салона открыты восемь дней назад
+        companion.record_contact_click(reader.id, self.salon.id)
+        ContactClick.objects.update(created_at=timezone.now() - timedelta(days=8))
+        # жалоба, заявка на продвижение, партнёрство кончается через три дня
+        cafe = Business.objects.get(name="Демо: Кафе «Варенична»")
+        complaint = companion.add_complaint(reader.id, cafe.id, "wrong", "Телефон не отвечает")
+        Business.objects.filter(is_partner=True).update(partner_until=None)
+        Business.objects.filter(pk=cafe.pk).update(
+            owner_id=owner_user.id, is_partner=True, partner_until=timezone.localdate() + timedelta(days=3)
+        )
+        companion.add_promo_request(owner_user.id, cafe.id, "verified")
+
+        bot = Bot()
+        now = timezone.localtime()
+        with self.settings(ADMIN_STATS_WEEKDAY=now.weekday(), ADMIN_STATS_HOUR=0):
+            run(worker.companion_tick, bot)
+            by_chat = {}
+            for chat_id, text, markup in bot.sent:
+                by_chat.setdefault(chat_id, []).append((text, markup))
+
+            reader_texts = [text for text, _ in by_chat[5090]]
+            self.assertEqual(len(reader_texts), 3)
+            self.assertIn("🆕 Новое в разделе «Вакансии · Будапешт»", reader_texts[0])
+            self.assertIn("<b>Бариста в кофейню</b>", reader_texts[0])
+            self.assertIn("350", reader_texts[0])  # зарплата — в карточке
+            open_button, unsubscribe = buttons(by_chat[5090][0][1])
+            self.assertEqual(open_button.url, f"https://example.test/b/{job.id}/")
+            self.assertTrue(unsubscribe.callback_data.startswith("sub:bye:"))
+            self.assertIn("🔔 Напоминание: «Демо: Вечер живой музыки»", reader_texts[1])
+            self.assertIn("Неделю назад вы смотрели контакты «Демо: Перукарня «Оксана»»", reader_texts[2])
+            self.assertEqual(len(buttons(by_chat[5090][2][1])), 6)  # пять оценок и «не обращался»
+
+            self.assertEqual([text for text, _ in by_chat[5091]][0][:14], "⭐ Партнерство ")  # владельцу — на его языке
+            self.assertIn("@support", by_chat[5091][0][0])
+
+            admin_texts = [text for text, _ in by_chat[ADMIN_ID]]
+            self.assertIn(f"⚠️ Жалоба #{complaint.id} на объявление «Демо: Кафе «Варенична»»", admin_texts[0])
+            self.assertIn("Причина: неверные данные", admin_texts[0])
+            self.assertIn("«Телефон не отвечает»", admin_texts[0])
+            self.assertEqual(labels(by_chat[ADMIN_ID][0][1])[:2], ["🙈 Скрыть", "✅ Оставить"])
+            self.assertIn("💼 Заявка на продвижение", admin_texts[1])
+            self.assertIn("знак «Проверено»", admin_texts[1])
+            self.assertIn("⏳ Партнёрство", admin_texts[2])
+            self.assertIn("Сводка за 7 дней", admin_texts[3])
+
+            # второй круг ничего не повторяет
+            sent = len(bot.sent)
+            run(worker.companion_tick, bot)
+            self.assertEqual(len(bot.sent), sent)
+
+        # «Отписаться» под присланным объявлением: подписка удаляется, кнопка «Открыть» остаётся
+        subscription = Subscription.objects.get(user_id=reader.id)
+        markup = by_chat[5090][0][1]
+        run(subs.on_subscription, reader_chat.press(reply_markup=markup), kb.SubCb(a="bye", t=subscription.id), reader)
+        self.assertFalse(Subscription.objects.filter(user_id=reader.id).exists())
+        self.assertEqual(labels(reader_chat.last[2]), ["Открыть объявление"])

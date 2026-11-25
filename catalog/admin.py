@@ -10,8 +10,13 @@ from .models import (
     CategoryGroup,
     ChannelPost,
     City,
+    Complaint,
+    ContactClick,
     Country,
+    EventReminder,
+    PromoRequest,
     Review,
+    Subscription,
     TelegramUser,
 )
 
@@ -140,7 +145,7 @@ class BusinessAdmin(admin.ModelAdmin):
     autocomplete_fields = ("owner",)
     readonly_fields = (
         "created_at", "updated_at", "approved_at", "views_count", "announced", "owner_notified", "last_report_at",
-        "priority", "rating_avg", "rating_count", "geocoded_address",
+        "priority", "rating_avg", "rating_count", "geocoded_address", "subs_sent",
     )
     inlines = [BusinessPhotoInline, BusinessVideoInline, ReviewInline]
     actions = ["approve_selected", "reject_selected", "retranslate_selected", "hide_selected"]
@@ -182,7 +187,7 @@ class BusinessAdmin(admin.ModelAdmin):
             "Служебное",
             {
                 "fields": (
-                    "announced", "owner_notified", "admin_notified", "views_count", "last_report_at",
+                    "announced", "owner_notified", "admin_notified", "subs_sent", "views_count", "last_report_at",
                     "created_at", "updated_at", "approved_at",
                 )
             },
@@ -308,3 +313,76 @@ class ChannelPostAdmin(admin.ModelAdmin):
     def resend_selected(self, request, queryset):
         updated = queryset.update(status=ChannelPost.PostStatus.PENDING, attempts=0, error="")
         self.message_user(request, f"Снова в очереди: {updated}", messages.SUCCESS)
+
+
+# --- бот-помощник: подписки, напоминания, жалобы, заявки -----------------------------------------
+
+@admin.register(Subscription)
+class SubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("user", "group", "category", "city", "country", "created_at")
+    list_filter = ("country", "group")
+    list_select_related = ("user", "group", "category", "city", "country")
+    autocomplete_fields = ("user",)
+    readonly_fields = ("created_at", "last_sent_at")
+
+
+@admin.register(EventReminder)
+class EventReminderAdmin(admin.ModelAdmin):
+    list_display = ("business", "user", "created_at", "sent_at")
+    list_select_related = ("business", "user")
+    autocomplete_fields = ("user", "business")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(ContactClick)
+class ContactClickAdmin(admin.ModelAdmin):
+    list_display = ("business", "user", "created_at", "asked_at")
+    list_select_related = ("business", "user")
+    autocomplete_fields = ("user", "business")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Complaint)
+class ComplaintAdmin(admin.ModelAdmin):
+    list_display = ("business", "about", "reason", "short_text", "reporter", "status", "created_at")
+    list_filter = ("status", "reason")
+    list_select_related = ("business", "reporter", "review")
+    search_fields = ("business__name", "text")
+    autocomplete_fields = ("reporter", "business", "review")
+    readonly_fields = ("created_at", "decided_at", "admin_notified")
+    actions = ["hide_selected", "keep_selected"]
+
+    @admin.display(description="На что")
+    def about(self, obj):
+        return "отзыв" if obj.review_id else "объявление"
+
+    @admin.display(description="Комментарий")
+    def short_text(self, obj):
+        return obj.text[:60]
+
+    @admin.action(description="Скрыть то, на что жалуются")
+    def hide_selected(self, request, queryset):
+        count = 0
+        for complaint in queryset.filter(status=Complaint.Status.NEW):
+            complaint.decide(True)
+            count += 1
+        self.message_user(request, f"Скрыто по жалобам: {count}", messages.WARNING)
+
+    @admin.action(description="Оставить как есть")
+    def keep_selected(self, request, queryset):
+        count = 0
+        for complaint in queryset.filter(status=Complaint.Status.NEW):
+            complaint.decide(False)
+            count += 1
+        self.message_user(request, f"Оставлено: {count}", messages.SUCCESS)
+
+
+@admin.register(PromoRequest)
+class PromoRequestAdmin(admin.ModelAdmin):
+    list_display = ("kind", "business", "user", "is_done", "created_at")
+    list_filter = ("is_done", "kind")
+    list_editable = ("is_done",)
+    list_select_related = ("business", "user")
+    autocomplete_fields = ("user", "business")
+    readonly_fields = ("created_at", "admin_notified")
+

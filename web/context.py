@@ -37,7 +37,7 @@ def site(request):
         "T": all_texts(lang, settings.PROJECT_NAME),
         "brand": settings.PROJECT_NAME,
         "lang_links": lang_links,
-        # пока бот нужен только для входа (BOT_MODE=auth), сайт на него не ссылается
+        # бот-помощник (BOT_MODE=auth): общей ссылки на бота нет — только вход, «Подписаться» и «Напомнить»
         "bot_url": telegram.bot_link() if settings.BOT_MODE == "full" else "",
         "add_url": "/my/new/",
         "privacy_url": "/privacy/",

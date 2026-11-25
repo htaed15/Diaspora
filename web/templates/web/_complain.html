@@ -1,0 +1,15 @@
+{# Жалоба на объявление (review_id пустой) или на отзыв. Уходит админам в бот: «Скрыть» / «Оставить». #}
+<details class="complain">
+  <summary>{{ summary }}</summary>
+  <form class="complain__form" action="/b/{{ b.id }}/complain/" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="review" value="{{ review_id }}">
+    <label>{{ T.complain_reason }}
+      <select name="reason">
+        {% for code, label in complain_reasons %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <input type="text" name="text" maxlength="500" placeholder="{{ T.complain_text }}">
+    <button class="btn btn--ghost btn--small" type="submit">{{ T.complain_send }}</button>
+  </form>
+</details>

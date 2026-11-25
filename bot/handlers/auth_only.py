@@ -1,55 +1,56 @@
-"""Режим BOT_MODE=auth (по умолчанию): бот нужен только для входа на сайт.
+"""Режим BOT_MODE=auth (по умолчанию): бот — помощник сайта, а не второй каталог.
 
-Каталог, анкеты и отзывы живут на сайте. Бот подтверждает вход («Да, это я») и на всё остальное
-отвечает одной фразой со ссылкой на сайт. Уведомления владельцам и заявки админам на модерацию
-отправляет воркер — они работают как раньше. Полный бот возвращается строкой BOT_MODE=full в .env."""
-from aiogram import F, Router
+Здесь меню, вход на сайт («Да, это я»), выбор языка и ответ на всё остальное. Рядом лежат:
+owner.py — «Мои объявления», subs.py — подписки и напоминания о событиях, rating.py — оценка после обращения,
+admin.py — жалобы и сводка для админа, inline.py — поиск из любого чата.
+Уведомления и рассылки отправляет воркер. Полный бот с каталогом в чате возвращается строкой BOT_MODE=full в .env."""
+from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, ReplyKeyboardRemove
+from aiogram.types import CallbackQuery, MenuButtonWebApp, Message, WebAppInfo
 from django.conf import settings
 
 from catalog.i18n import LANGS
 
 from .. import db
 from .. import keyboards as kb
-from ..texts import t
+from ..texts import LANG_PROMPT, t
 from ..utils import escape
-from .common import privacy_text, remove_markup
+from . import owner, subs
+from .common import pick_lang, privacy_text, remove_markup
 
 router = Router(name="auth_only")
 
 
-def pick_lang(user, telegram_language=""):
-    """Язык ответа: выбранный раньше в боте, иначе язык интерфейса Telegram, иначе язык сайта по умолчанию."""
-    if user.lang_chosen:
-        return user.lang
-    code = (telegram_language or "")[:2].lower()
-    if code in LANGS:
-        return code
-    return settings.SITE_DEFAULT_LANG if settings.SITE_DEFAULT_LANG in LANGS else "ru"
+def app_url():
+    """Страница, которая открывает сайт внутри Telegram уже со входом. Пусто, пока у сайта нет адреса с https."""
+    return db.site_url("/app/")
 
 
-def site_button(lang):
-    url = db.site_url()
+def menu_markup(lang):
+    return kb.companion_menu(lang, app_url=app_url(), site_url=db.site_url())
+
+
+async def show_menu(message: Message, lang: str, key="companion_start"):
+    await message.answer(t(lang, key, name=escape(settings.PROJECT_NAME)), reply_markup=menu_markup(lang))
+
+
+async def set_menu_button(bot: Bot, chat_id: int, lang: str):
+    """Кнопка «Каталог» рядом с полем ввода — на языке человека."""
+    url = app_url()
     if not url:
-        return None
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_open_site"), url=url)]])
-
-
-async def explain(message: Message, lang: str):
-    """Бот только для входа: объясняем и даём кнопку на сайт."""
-    markup = site_button(lang)
-    text = t(lang, "auth_only", name=escape(settings.PROJECT_NAME))
-    if markup is None:
-        # сайта с https ещё нет (локальный запуск) — заодно убираем меню прежнего, полного бота
-        await message.answer(text, reply_markup=ReplyKeyboardRemove())
-    else:
-        await message.answer(text, reply_markup=markup)
+        return
+    try:
+        await bot.set_chat_menu_button(
+            chat_id=chat_id, menu_button=MenuButtonWebApp(text=t(lang, "menu_button"), web_app=WebAppInfo(url=url))
+        )
+    except TelegramAPIError:
+        pass  # кнопка — удобство; без неё всё работает
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, command: CommandObject):
+async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, command: CommandObject, bot: Bot):
     await state.clear()
     lang = pick_lang(user, message.from_user.language_code)
     args = (command.args or "").strip()
@@ -60,7 +61,20 @@ async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, comma
             t(lang, "login_confirm", name=escape(settings.PROJECT_NAME)), reply_markup=kb.login_confirm(token, lang)
         )
         return
-    await explain(message, lang)
+    if args.startswith("sub_"):  # кнопка «Подписаться» в разделе сайта
+        await subs.subscribe_from_link(message, user, lang, args)
+        return
+    if args.startswith("rem_"):  # кнопка «Напомнить» на странице события
+        await subs.remind_from_link(message, user, lang, args)
+        return
+    if args == "my":
+        await owner.show_list(message, user, lang)
+        return
+    if args == "subs":
+        await subs.show_list(message, user, lang)
+        return
+    await set_menu_button(bot, message.chat.id, lang)
+    await show_menu(message, lang)
 
 
 @router.callback_query(F.data.startswith("login:"))
@@ -76,14 +90,43 @@ async def on_login_confirm(callback: CallbackQuery, user: db.UserCtx):
     await callback.message.answer(t(lang, "login_ok" if result == "ok" else "login_expired"))
 
 
+# --- язык ------------------------------------------------------------------------------
+
+@router.message(Command("lang"))
+async def cmd_lang(message: Message):
+    await message.answer(LANG_PROMPT, reply_markup=kb.languages())
+
+
+@router.callback_query(F.data == kb.MENU_LANG)
+async def on_menu_lang(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.answer(LANG_PROMPT, reply_markup=kb.languages())
+
+
+@router.callback_query(kb.LangCb.filter())
+async def on_language(callback: CallbackQuery, callback_data: kb.LangCb, user: db.UserCtx, bot: Bot):
+    await callback.answer()
+    lang = callback_data.code
+    if lang not in LANGS:
+        return
+    await db.set_language(user.id, lang)
+    await remove_markup(callback.message)
+    await callback.message.answer(t(lang, "lang_saved"))
+    await set_menu_button(bot, callback.message.chat.id, lang)
+    await show_menu(callback.message, lang)
+
+
 @router.message(Command("privacy"))
 async def cmd_privacy(message: Message, user: db.UserCtx):
     await message.answer(privacy_text(pick_lang(user, message.from_user.language_code)))
 
 
+# --- всё остальное: эти два обработчика должны идти последними --------------------------------
+
 @router.message()
-async def any_message(message: Message, user: db.UserCtx):
-    await explain(message, pick_lang(user, message.from_user.language_code))
+async def any_message(message: Message, user: db.UserCtx, state: FSMContext):
+    await state.clear()
+    await show_menu(message, pick_lang(user, message.from_user.language_code), key="companion_hint")
 
 
 @router.callback_query()

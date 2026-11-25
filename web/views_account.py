@@ -7,15 +7,27 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.db import transaction
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.http import require_POST
 
-from catalog import kinds, services
+from catalog import companion, kinds, services
 from catalog.geo import geocode
-from catalog.models import LISTING_DAYS, Business, BusinessPhoto, BusinessVideo, Category, City, SiteLogin
+from catalog.i18n import LANGS
+from catalog.models import (
+    LISTING_DAYS,
+    Business,
+    BusinessPhoto,
+    BusinessVideo,
+    Category,
+    City,
+    PromoRequest,
+    SiteLogin,
+    TelegramUser,
+)
 
 from . import telegram
 from .auth import log_in, log_out, login_required, safe_next
@@ -64,7 +76,7 @@ def login_check(request):
 
 
 def _remember_language(request, user):
-    """Бот в режиме «только вход» язык не спрашивает — берём язык сайта,
+    """Пока человек не выбрал язык в боте (/lang), берём язык сайта,
     чтобы уведомления («опубликовано», «новый отзыв») приходили на нём же."""
     lang = getattr(request, "site_lang", "")
     if settings.BOT_MODE != "full" and lang and not user.language:
@@ -76,6 +88,82 @@ def _remember_language(request, user):
 def logout_view(request):
     log_out(request)
     return redirect("/")
+
+
+# --- сайт внутри Telegram: кнопка бота «Открыть каталог» ---------------------------------------
+
+APP_FRAME_POLICY = "frame-ancestors https://web.telegram.org https://*.telegram.org"
+
+
+@xframe_options_exempt
+def app_view(request):
+    """Страница, которую открывает кнопка бота. Telegram передаёт ей подписанные данные человека,
+    страница отправляет их на /app/login/ — и сайт открывается уже со входом.
+    В веб-версии Telegram страница открывается во фрейме: там вход не делаем, а даём ссылку на сайт."""
+    next_url = safe_next(request, request.GET.get("next"))
+    if request.tg_user:
+        return redirect(next_url)
+    response = render(request, "web/app.html", {"next_url": next_url})
+    response.headers["Content-Security-Policy"] = APP_FRAME_POLICY + "; base-uri 'self'; form-action 'self'; object-src 'none'"
+    return response
+
+
+@require_POST
+def app_login(request):
+    info = telegram.check_init_data(request.POST.get("init_data", ""))
+    if info is None:
+        return JsonResponse({"status": "denied"}, status=403)
+    user, _created = TelegramUser.objects.get_or_create(
+        telegram_id=info["id"], defaults={"username": info["username"], "first_name": info["first_name"]}
+    )
+    if user.is_blocked:
+        return JsonResponse({"status": "denied"}, status=403)
+    log_in(request, user)
+    _remember_language(request, user)
+    companion.remember_login(user)
+    next_url = safe_next(request, request.POST.get("next"))
+    if next_url == "/" and user.language in LANGS and user.language != request.site_lang:
+        next_url = f"/?lang={user.language}"  # человек выбрал язык в боте — сайт откроется на нём же
+    return JsonResponse({"status": "ok", "next": next_url})
+
+
+# --- связь с ботом-помощником: контакты, жалобы, заявки на продвижение ---------------------------
+
+@require_POST
+def contact_ping(request, pk):
+    """Вошедший посетитель открыл контакты объявления (см. site.js). Через неделю бот спросит, как всё прошло."""
+    if request.tg_user is not None:
+        companion.record_contact_click(request.tg_user.id, pk)
+    return HttpResponse(status=204)
+
+
+@require_POST
+@login_required
+def complain(request, pk):
+    """Жалоба на объявление или на отзыв к нему — уходит админам в бот."""
+    lang = request.site_lang
+    review_id = request.POST.get("review", "")
+    complaint = companion.add_complaint(
+        request.tg_user.id, pk, request.POST.get("reason", ""), request.POST.get("text", ""),
+        review_id=int(review_id) if review_id.isdigit() and len(review_id) < 10 else None,
+    )
+    if complaint is None:
+        messages.error(request, tr(lang, "complain_error"))
+    else:
+        messages.success(request, tr(lang, "complain_sent"))
+    return redirect(f"/b/{pk}/")
+
+
+@require_POST
+@login_required
+def promo_request(request, pk):
+    """«Хочу знак „Проверено“» или «Хочу партнёрство» из кабинета — заявка уходит админам в бот."""
+    lang = request.site_lang
+    request_obj, _created = companion.add_promo_request(request.tg_user.id, pk, request.POST.get("kind", ""))
+    if request_obj is None:
+        raise Http404
+    messages.success(request, tr(lang, "promo_sent"))
+    return redirect("web:cabinet")
 
 
 # --- отзывы --------------------------------------------------------------------------
@@ -109,6 +197,7 @@ def review_submit(request, pk):
 def cabinet(request):
     lang = request.site_lang
     items = []
+    asked = companion.open_promo_requests(request.tg_user.id)  # заявки на продвижение, на которые ещё не ответили
     for business in Business.objects.filter(owner=request.tg_user).select_related(
         "category__group", "category__parent__group", "city"
     ).prefetch_related(
@@ -126,10 +215,23 @@ def cabinet(request):
             "reason": tr(lang, "cabinet_reason", reason=business.reject_reason)
             if business.status == Business.Status.REJECTED and business.reject_reason
             else "",
+            **_promo_info(business, asked.get(business.id, set())),
         })
     user = request.tg_user
     name = user.first_name or (f"@{user.username}" if user.username else str(user.telegram_id))
     return render(request, "web/cabinet.html", {"items": items, "logged_in_as": tr(lang, "logged_in_as", name=name)})
+
+
+def _promo_info(business, asked):
+    """Кнопки «Хочу знак „Проверено“» и «Хочу партнёрство» — у опубликованных заведений и услуг,
+    у которых этого ещё нет. После нажатия вместо кнопки — пометка, что заявка отправлена."""
+    Kind = PromoRequest.Kind
+    offer = business.status == Business.Status.APPROVED and business.kind == kinds.BUSINESS
+    return {
+        "promo_verified": offer and not business.is_verified and Kind.VERIFIED not in asked,
+        "promo_partner": offer and not business.partner_active() and Kind.PARTNER not in asked,
+        "promo_waiting": bool(asked),
+    }
 
 
 def _expiry_info(business, lang):

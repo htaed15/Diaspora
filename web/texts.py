@@ -367,6 +367,55 @@ TEXTS = {
     "map_all_sections": {"uk": "Усі розділи", "ru": "Все разделы", "en": "All categories"},
     "map_empty": {"uk": "Поки немає закладів з адресою на карті.", "ru": "Пока нет заведений с адресом на карте.", "en": "No businesses with an address on the map yet."},
     "photo_alt": {"uk": "Фото: {name}", "ru": "Фото: {name}", "en": "Photo: {name}"},
+    # --- бот-помощник: подписка на раздел, напоминание о событии, жалобы, заявки, вход из Telegram ---
+    "subscribe_btn": {"uk": "Підписатися на нові", "ru": "Подписаться на новые", "en": "Follow new listings"},
+    "subscribe_hint": {
+        "uk": "Нові оголошення цього розділу приходитимуть вам у Telegram",
+        "ru": "Новые объявления этого раздела будут приходить вам в Telegram",
+        "en": "New listings from this section will be sent to you on Telegram",
+    },
+    "remind_btn": {"uk": "Нагадати в Telegram", "ru": "Напомнить в Telegram", "en": "Remind me on Telegram"},
+    "complain": {"uk": "Поскаржитися на оголошення", "ru": "Пожаловаться на объявление", "en": "Report this listing"},
+    "complain_review": {"uk": "Поскаржитися", "ru": "Пожаловаться", "en": "Report"},
+    "complain_reason": {"uk": "Що не так?", "ru": "Что не так?", "en": "What is wrong?"},
+    "complain_spam": {"uk": "Спам або обман", "ru": "Спам или обман", "en": "Spam or scam"},
+    "complain_wrong": {"uk": "Неправильні дані", "ru": "Неверные данные", "en": "Wrong information"},
+    "complain_closed": {
+        "uk": "Більше не працює / неактуально", "ru": "Больше не работает / неактуально", "en": "Closed / out of date",
+    },
+    "complain_offensive": {"uk": "Образи", "ru": "Оскорбления", "en": "Offensive content"},
+    "complain_other": {"uk": "Інше", "ru": "Другое", "en": "Other"},
+    "complain_text": {
+        "uk": "Кілька слів, якщо хочете", "ru": "Пара слов, если хотите", "en": "A few words, if you like",
+    },
+    "complain_send": {"uk": "Надіслати", "ru": "Отправить", "en": "Send"},
+    "complain_sent": {
+        "uk": "Дякуємо! Скаргу надіслано модератору.",
+        "ru": "Спасибо! Жалоба отправлена модератору.",
+        "en": "Thank you! Your report was sent to a moderator.",
+    },
+    "complain_error": {
+        "uk": "Не вдалося надіслати скаргу.", "ru": "Не удалось отправить жалобу.", "en": "Could not send the report.",
+    },
+    "promo_verified_btn": {"uk": "Хочу знак «Перевірено»", "ru": "Хочу знак «Проверено»", "en": "I want the “Verified” badge"},
+    "promo_partner_btn": {"uk": "Хочу партнерство", "ru": "Хочу партнёрство", "en": "I want a partnership"},
+    "promo_sent": {
+        "uk": "Заявку надіслано. Ми напишемо вам у Telegram.",
+        "ru": "Заявка отправлена. Мы напишем вам в Telegram.",
+        "en": "Your request is sent. We will message you on Telegram.",
+    },
+    "promo_waiting": {
+        "uk": "Заявку на просування надіслано — напишемо вам у Telegram.",
+        "ru": "Заявка на продвижение отправлена — напишем вам в Telegram.",
+        "en": "Your promotion request is sent — we will message you on Telegram.",
+    },
+    "app_wait": {"uk": "Входимо через Telegram…", "ru": "Входим через Telegram…", "en": "Signing you in with Telegram…"},
+    "app_fallback": {
+        "uk": "Не вдалося увійти автоматично. Сайт можна відкрити у браузері:",
+        "ru": "Не получилось войти автоматически. Сайт можно открыть в браузере:",
+        "en": "Could not sign you in automatically. You can open the website in your browser:",
+    },
+    "app_open": {"uk": "Відкрити сайт", "ru": "Открыть сайт", "en": "Open the website"},
 }
 
 

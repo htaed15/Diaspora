@@ -23,3 +23,11 @@ class EditForm(StatesGroup):
 
 class ReviewForm(StatesGroup):
     text = State()
+
+
+class ModForm(StatesGroup):
+    reason = State()  # админ пишет свою причину отказа
+
+
+class RateForm(StatesGroup):
+    text = State()  # человек дописывает слова к оценке, поставленной кнопкой

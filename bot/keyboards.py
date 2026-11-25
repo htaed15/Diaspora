@@ -1,5 +1,5 @@
 from aiogram.filters.callback_data import CallbackData
-from aiogram.types import InlineKeyboardButton
+from aiogram.types import InlineKeyboardButton, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 from catalog.i18n import LANG_FLAGS, LANG_NAMES, LANGS, SERVED_LANG_LABELS, SERVED_LANGS
@@ -48,12 +48,28 @@ class ServedCb(CallbackData, prefix="sl"):
 
 class ModCb(CallbackData, prefix="mod"):
     id: int
-    action: str  # approve, reject
+    action: str  # approve, reject (показать причины), back, custom (своя причина), none и r_<причина>
+
+
+class SubCb(CallbackData, prefix="sub"):
+    a: str  # list — мои подписки, add — выбрать раздел, g — раздел выбран, s — подписаться, off и bye — отписаться
+    t: int = 0  # id надраздела (для off и bye — id подписки)
+    c: int = 0  # id города, 0 — вся страна
+
+
+class RateCb(CallbackData, prefix="rate"):
+    id: int  # объявление
+    v: int  # 1–5 — оценка, 0 — «не обращался», -1 — «без комментария»
+
+
+class CmpCb(CallbackData, prefix="cmp"):
+    id: int  # жалоба
+    a: str  # hide, keep
 
 
 class MyCb(CallbackData, prefix="my"):
     id: int
-    action: str  # open, edit, hide, show
+    action: str  # open, edit, hide, show; в боте-помощнике ещё renew и rr (продлить), list (к списку)
 
 
 class EditCb(CallbackData, prefix="ed"):
@@ -277,3 +293,162 @@ def login_confirm(token, lang):
     builder.button(text=t(lang, "btn_login_no"), callback_data="login:no")
     builder.adjust(1)
     return builder.as_markup()
+
+
+# --- бот-помощник сайта (BOT_MODE=auth) ---------------------------------------------------------
+
+MENU_MY = "menu:my"
+MENU_SUBS = "menu:subs"
+MENU_LANG = "menu:lang"
+REJECT_REASONS = ("contacts", "details", "duplicate", "category", "rules")
+
+
+def companion_menu(lang, app_url="", site_url=""):
+    """Меню под приветствием. «Открыть каталог» открывает сайт внутри Telegram (нужен адрес с https)."""
+    builder = InlineKeyboardBuilder()
+    if app_url:
+        builder.button(text=t(lang, "btn_catalog"), web_app=WebAppInfo(url=app_url))
+    elif site_url:
+        builder.button(text=t(lang, "btn_open_site"), url=site_url)
+    builder.button(text=t(lang, "btn_my_listings"), callback_data=MENU_MY)
+    builder.button(text=t(lang, "btn_my_subs"), callback_data=MENU_SUBS)
+    builder.button(text=t(lang, "btn_language"), callback_data=MENU_LANG)
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def url_button(text, url):
+    if not url:
+        return None
+    builder = InlineKeyboardBuilder()
+    builder.button(text=text, url=url)
+    return builder.as_markup()
+
+
+def my_listings(items, lang, add_url=""):
+    builder = InlineKeyboardBuilder()
+    for item in items:
+        label = f"{item['name'][:40]} — {t(lang, 'status_' + item['status'])}"
+        builder.button(text=label, callback_data=MyCb(id=item["id"], action="open"))
+    if add_url:
+        builder.button(text=t(lang, "btn_add_site"), url=add_url)
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def my_listing(item, lang, days, view_url="", edit_url=""):
+    builder = InlineKeyboardBuilder()
+    if item["can_renew"]:
+        builder.button(text=t(lang, "btn_renew", days=days), callback_data=MyCb(id=item["id"], action="renew"))
+    if item["can_hide"]:
+        builder.button(text=t(lang, "btn_hide"), callback_data=MyCb(id=item["id"], action="hide"))
+    elif item["can_show"]:
+        builder.button(text=t(lang, "btn_show"), callback_data=MyCb(id=item["id"], action="show"))
+    if view_url and item["is_public"]:
+        builder.button(text=t(lang, "btn_view_site"), url=view_url)
+    if edit_url:
+        builder.button(text=t(lang, "btn_edit_site"), url=edit_url)
+    builder.button(text=t(lang, "btn_back_list"), callback_data=MyCb(id=0, action="list"))
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def renew_reminder(business_id, lang, days, cabinet_url=""):
+    """Кнопка «Продлить» под напоминанием о сроке показа."""
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t(lang, "btn_renew", days=days), callback_data=MyCb(id=business_id, action="rr"))
+    if cabinet_url:
+        builder.button(text=t(lang, "btn_edit_site"), url=cabinet_url)
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def reject_reasons(business_id, lang):
+    """Причины отказа: типовые кнопками, своя — текстом."""
+    builder = InlineKeyboardBuilder()
+    for reason in REJECT_REASONS:
+        builder.button(text=t(lang, "mod_r_" + reason), callback_data=ModCb(id=business_id, action="r_" + reason))
+    builder.button(text=t(lang, "mod_r_custom"), callback_data=ModCb(id=business_id, action="custom"))
+    builder.button(text=t(lang, "mod_r_none"), callback_data=ModCb(id=business_id, action="none"))
+    builder.button(text=t(lang, "btn_back"), callback_data=ModCb(id=business_id, action="back"))
+    builder.adjust(2, 2, 1, 2, 1)
+    return builder.as_markup()
+
+
+def moderation(business_id, lang):
+    builder = InlineKeyboardBuilder()
+    builder.row(*moderation_row(business_id, lang))
+    return builder.as_markup()
+
+
+def subscriptions(items, lang):
+    builder = InlineKeyboardBuilder()
+    for subscription_id, label in items:
+        builder.button(text=f"🔕 {label}"[:60], callback_data=SubCb(a="off", t=subscription_id))
+    builder.button(text=t(lang, "btn_sub_add"), callback_data=SubCb(a="add"))
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def subscription_groups(groups, lang):
+    builder = InlineKeyboardBuilder()
+    for group_id, label in groups:
+        builder.button(text=label, callback_data=SubCb(a="g", t=group_id))
+    builder.adjust(2)
+    builder.row(InlineKeyboardButton(text=t(lang, "btn_back"), callback_data=SubCb(a="list").pack()))
+    return builder.as_markup()
+
+
+def subscription_cities(group_id, country_name, cities, lang):
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t(lang, "btn_all_cities", country=country_name), callback_data=SubCb(a="s", t=group_id, c=0))
+    for city_id, label in cities:
+        builder.button(text=label, callback_data=SubCb(a="s", t=group_id, c=city_id))
+    builder.adjust(1, 2)
+    builder.row(InlineKeyboardButton(text=t(lang, "btn_back"), callback_data=SubCb(a="add").pack()))
+    return builder.as_markup()
+
+
+def new_listing(lang, url, subscription_id):
+    """Под новым объявлением из подписки: открыть на сайте и отписаться."""
+    builder = InlineKeyboardBuilder()
+    if url:
+        builder.button(text=t(lang, "btn_open_listing"), url=url)
+    builder.button(text=t(lang, "btn_unsubscribe"), callback_data=SubCb(a="bye", t=subscription_id))
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def rate_stars(business_id, lang):
+    builder = InlineKeyboardBuilder()
+    for value in range(1, 6):
+        builder.button(text=f"{value} ★", callback_data=RateCb(id=business_id, v=value))
+    builder.button(text=t(lang, "btn_rate_skip"), callback_data=RateCb(id=business_id, v=0))
+    builder.adjust(5, 1)
+    return builder.as_markup()
+
+
+def rate_no_text(business_id, lang):
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t(lang, "btn_rate_no_text"), callback_data=RateCb(id=business_id, v=-1))
+    return builder.as_markup()
+
+
+def complaint(complaint_id, lang, url=""):
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t(lang, "btn_cmp_hide"), callback_data=CmpCb(id=complaint_id, a="hide"))
+    builder.button(text=t(lang, "btn_cmp_keep"), callback_data=CmpCb(id=complaint_id, a="keep"))
+    if url:
+        builder.button(text=t(lang, "btn_view_site"), url=url)
+    builder.adjust(2, 1)
+    return builder.as_markup()
+
+
+def promo_request(lang, username="", url=""):
+    builder = InlineKeyboardBuilder()
+    if username:
+        builder.button(text=t(lang, "btn_write_owner"), url=f"https://t.me/{username}")
+    if url:
+        builder.button(text=t(lang, "btn_view_site"), url=url)
+    builder.adjust(1)
+    return builder.as_markup() if (username or url) else None

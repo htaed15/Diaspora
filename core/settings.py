@@ -186,6 +186,9 @@ DIGEST_WEEKDAY = env_int("DIGEST_WEEKDAY", 6)  # 0 = понедельник, 6 =
 DIGEST_HOUR = env_int("DIGEST_HOUR", 18)
 # Отчёт владельцу о просмотрах: каждые N дней после публикации, в дневное время
 OWNER_REPORT_DAYS = env_int("OWNER_REPORT_DAYS", 30)
+# Сводка за неделю админам в бот (новые объявления, отзывы, входы, самое просматриваемое)
+ADMIN_STATS_WEEKDAY = env_int("ADMIN_STATS_WEEKDAY", 0)  # 0 = понедельник
+ADMIN_STATS_HOUR = env_int("ADMIN_STATS_HOUR", 9)
 # Карты OpenStreetMap показываются только если браузер сообщает серверу карт адрес нашего сайта (Referer).
 # Django по умолчанию это запрещает ("same-origin") — разрешаем передавать только домен, без пути страницы.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

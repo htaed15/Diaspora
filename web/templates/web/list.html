@@ -3,7 +3,11 @@
 {% block content %}
 <div class="wrap">
   <nav class="crumbs"><a href="/">{{ brand }}</a>{% for c in crumbs %} › <a href="{{ c.url }}">{{ c.label }}</a>{% endfor %}</nav>
-  <h1 class="page-title">{{ title }}</h1>
+  <div class="page-head">
+    <h1 class="page-title">{{ title }}</h1>
+    {# бот пришлёт новые объявления этого раздела (и выбранного города) в Telegram #}
+    {% if subscribe_url %}<a class="btn btn--ghost btn--small" href="{{ subscribe_url }}" target="_blank" rel="noopener" title="{{ T.subscribe_hint }}">🔔 {{ T.subscribe_btn }}</a>{% endif %}
+  </div>
   {% if chips %}
   <div class="chips chips--sub">
     {% for c in chips %}<a class="chip{% if c.active %} is-active{% endif %}" href="{{ c.url }}">{{ c.label }}</a>{% endfor %}

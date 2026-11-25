@@ -73,15 +73,22 @@
           <div class="review">
             <p class="review__head"><span class="rating__stars">{{ r.stars }}</span> <strong>{{ r.author }}</strong> <span class="muted">{{ r.date|date:"d.m.Y" }}</span></p>
             {% if r.text %}<p>{{ r.text|linebreaksbr }}</p>{% endif %}
+            {% if site_user and not r.mine %}{% include "web/_complain.html" with review_id=r.id summary=T.complain_review %}{% endif %}
           </div>
           {% empty %}
           <p class="muted">{{ T.reviews_empty }}</p>
           {% endfor %}
         </section>
         {% endif %}
+
+        {% if site_user %}
+          {% if not is_owner %}{% include "web/_complain.html" with review_id="" summary=T.complain %}{% endif %}
+        {% else %}
+          <p class="complain"><a class="muted" href="{{ complain_login_url }}">{{ T.complain }}</a></p>
+        {% endif %}
       </div>
 
-      <aside class="biz__side">
+      <aside class="biz__side"{% if contact_ping %} data-contact-ping="/b/{{ b.id }}/contact/" data-csrf="{{ csrf_token }}"{% endif %}>
         <h2>{{ T.contacts }}</h2>
         <dl class="facts">
           {% if b.phone %}<dt>{{ T.phone }}</dt><dd><a href="{{ phone_href }}">{{ b.phone }}</a></dd>{% endif %}
@@ -95,6 +102,8 @@
           {% if instagram_url %}<a class="btn btn--ghost" href="{{ instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
           {% if website_url %}<a class="btn btn--ghost" href="{{ website_url }}" target="_blank" rel="noopener nofollow ugc">{{ T.website }}</a>{% endif %}
           {% if open_in_bot_url %}<a class="btn btn--ghost" href="{{ open_in_bot_url }}">{{ T.btn_open_bot }}</a>{% endif %}
+          {# бот напомнит о событии за день до начала #}
+          {% if remind_url %}<a class="btn btn--ghost" href="{{ remind_url }}" target="_blank" rel="noopener" data-no-ping>🔔 {{ T.remind_btn }}</a>{% endif %}
         </div>
       </aside>
     </div>
