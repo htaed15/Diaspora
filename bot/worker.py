@@ -270,8 +270,19 @@ async def send_posts(bot):
 
 @sync_to_async
 def _pending_admin_notifications(limit=10):
-    qs = Business.objects.filter(admin_notified=False, status=Status.PENDING).order_by("updated_at")[:limit]
-    return [(b.id, b.approved_at is not None) for b in qs]
+    # ждут решения или уже опубликованы без проверки (PREMODERATION=0) — карточка админам нужна и тем, и другим
+    qs = Business.objects.filter(admin_notified=False, status__in=[Status.PENDING, Status.APPROVED]).order_by("updated_at")[:limit]
+    return [(b.id, _is_edit(b)) for b in qs]
+
+
+def _is_edit(business):
+    """Правка уже известного объявления, а не новое. Ждущее решения: его раньше публиковали. Опубликованное без
+    проверки: у нового дата публикации ставится при создании, поэтому смотрим, меняли ли его после создания."""
+    if business.approved_at is None:
+        return False
+    if business.status == Status.PENDING:
+        return True
+    return (business.updated_at - business.created_at).total_seconds() > 60
 
 
 @sync_to_async

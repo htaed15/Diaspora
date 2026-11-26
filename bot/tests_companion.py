@@ -318,6 +318,74 @@ class CompanionBotTest(TestCase):
         self.assertEqual(Business.objects.get(pk=business.pk).status, "rejected")
         self.assertIn("уже рассмотрена", chat.texts("alert")[-1])
 
+    # --- без проверки до публикации (PREMODERATION=0) ---
+
+    @override_settings(PREMODERATION=False)
+    def test_listing_published_without_review_still_comes_to_admin(self):
+        business = self.pending("Магазин «Сразу»", owner_language="uk")
+        business.submit()  # так объявление сохраняет анкета сайта
+        business.save()
+        self.assertEqual((business.status, business.admin_notified), ("approved", False))
+        bot = Bot()
+        run(worker.notify_admins_about_site_listings, bot)
+        (chat_id, text, markup), = bot.sent
+        self.assertEqual(chat_id, ADMIN_ID)
+        self.assertIn(f"🆕 Новое объявление #{business.id} — уже на сайте", text)
+        self.assertEqual(labels(markup)[-2:], ["👌 Оставить", "❌ Снять с сайта"])
+        run(worker.notify_admins_about_site_listings, bot)
+        self.assertEqual(len(bot.sent), 1)  # второй раз карточка не приходит
+
+        # «Оставить»: ничего не меняется, кнопки убираются
+        chat, moderator = self.person(ADMIN_ID)
+        state = State()
+        run(moderation.on_moderate, chat.press(reply_markup=markup), kb.ModCb(id=business.id, action="approve"), moderator, state)
+        self.assertEqual(Business.objects.get(pk=business.pk).status, "approved")
+        self.assertIn("👌 Оставлено на сайте", chat.last[1])
+
+        # правка владельца: объявление остаётся на сайте, админу приходит «изменено»
+        Business.objects.filter(pk=business.pk).update(created_at=timezone.now() - timedelta(hours=2))
+        business.refresh_from_db()
+        business.phone = "+36 1 999 9999"
+        business.submit()
+        business.save()
+        self.assertEqual(business.status, "approved")
+        run(worker.notify_admins_about_site_listings, bot)
+        self.assertIn(f"✏️ Объявление #{business.id} изменено — уже на сайте", bot.sent[-1][1])
+
+        # «Снять с сайта» с причиной: объявление отклонено, владелец узнаёт причину на своём языке
+        card = bot.sent[-1][2]
+        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
+        self.assertIn("Не по правилам", labels(chat.last[2]))
+        run(moderation.on_moderate, chat.press(reply_markup=chat.last[2]), kb.ModCb(id=business.id, action="back"), moderator, state)
+        self.assertEqual(labels(chat.last[2]), ["👌 Оставить", "❌ Снять с сайта"])
+        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="r_rules"), moderator, state)
+        business.refresh_from_db()
+        self.assertEqual(business.status, "rejected")
+        self.assertFalse(business.owner_notified)
+        self.assertIn("❌ Отклонено", chat.last[1])
+
+        # отклонённое после правки ждёт решения даже без проверки до публикации
+        business.submit()
+        business.save()
+        self.assertEqual(business.status, "pending")
+        run(worker.notify_admins_about_site_listings, bot)
+        self.assertIn(f"✏️ Заявка #{business.id} изменена", bot.sent[-1][1])
+        self.assertEqual(labels(bot.sent[-1][2])[-2:], ["✅ Одобрить", "❌ Отклонить"])
+
+    @override_settings(PREMODERATION=True)
+    def test_with_review_published_listing_cannot_be_taken_down_from_old_card(self):
+        business = self.pending("Салон «Зима»")
+        business.submit()
+        business.save()
+        self.assertEqual(business.status, "pending")
+        chat, moderator = self.person(ADMIN_ID)
+        run(moderation.on_moderate, chat.press(), kb.ModCb(id=business.id, action="approve"), moderator, State())
+        self.assertEqual(Business.objects.get(pk=business.pk).status, "approved")
+        # другой админ жмёт «Отклонить» под своей копией заявки — она уже рассмотрена
+        run(moderation.on_moderate, chat.press(), kb.ModCb(id=business.id, action="r_rules"), moderator, State())
+        self.assertEqual(Business.objects.get(pk=business.pk).status, "approved")
+        self.assertIn("уже рассмотрена", chat.texts("alert")[-1])
+
     def test_only_admin_moderates(self):
         business = self.pending("Салон «Осень»")
         chat, user = self.person(5020)

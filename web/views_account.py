@@ -580,8 +580,10 @@ def business_form(request, pk=None):
         if form.is_valid():
             if business is None and _just_saved(request.tg_user, form.cleaned_data):
                 return finished()  # двойное нажатие или повтор после обрыва: такая анкета только что сохранена
-            _save(request, form, business, photos, videos, remove_photos, remove_videos)
-            messages.success(request, tr(lang, "saved_new" if business is None else "saved_edit"))
+            saved = _save(request, form, business, photos, videos, remove_photos, remove_videos)
+            waits = saved.status == Business.Status.PENDING  # ждёт проверки или уже на сайте
+            key = ("saved_new" if waits else "published_new") if business is None else ("saved_edit" if waits else "published_edit")
+            messages.success(request, tr(lang, key))
             if submit_id:
                 request.session[SENT_FORMS_KEY] = (request.session.get(SENT_FORMS_KEY, []) + [submit_id])[-SENT_FORMS_KEPT:]
             return finished()
@@ -599,6 +601,8 @@ def business_form(request, pk=None):
         "title": tr(lang, "form_edit_title", name=business.name) if business else kinds.tx(lang, f"new.{kind}"),
         "photos": [{"id": p.pk, "url": photo_url(p)} for p in existing_photos],
         "videos": [{"id": v.pk, "url": video_url(v)} for v in existing_videos],
+        # что написать на кнопке и под заголовком: объявление уйдёт на проверку или появится на сайте сразу
+        "review_first": settings.PREMODERATION or (business is not None and business.status == Business.Status.REJECTED),
         # пределы для проверки файлов в браузере, до отправки
         "limits": {
             "photos": MAX_PHOTOS, "videos": MAX_VIDEOS,
@@ -724,9 +728,8 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
         business.starts_at = data.get("starts_at")
         if data["description"] != business.source_description():
             business.set_description(data["description"], lang)
-        # Любая правка — снова на модерацию; заявку админам в бот отправит воркер
-        business.status = Business.Status.PENDING
-        business.admin_notified = False
+        # На проверку или сразу на сайт (настройка PREMODERATION); карточку админам в бот отправит воркер
+        business.submit()
         business.save()
 
         for photo in BusinessPhoto.objects.filter(business=business, pk__in=remove_photos):

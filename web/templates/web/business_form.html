@@ -6,7 +6,7 @@
 <div class="wrap narrow">
   <nav class="crumbs"><a href="/my/">{{ T.cabinet_title }}</a></nav>
   <h1 class="page-title">{{ title }}</h1>
-  <p class="muted">{{ T.form_moderation_note }}</p>
+  <p class="muted">{% if review_first %}{{ T.form_moderation_note }}{% else %}{{ T.form_live_note }}{% endif %}</p>
 
   <form class="panel form" method="post" enctype="multipart/form-data" novalidate data-biz-form data-kind="{{ kind }}" data-other-cities="{{ form.other_city_ids|join:',' }}"
         data-max-photos="{{ limits.photos }}" data-max-videos="{{ limits.videos }}" data-photo-mb="{{ limits.photo_mb }}" data-video-mb="{{ limits.video_mb }}"
@@ -103,7 +103,7 @@
       <input type="file" name="videos" accept="video/mp4,video/quicktime" multiple>
     </fieldset>
 
-    <button class="btn btn--big" type="submit">{{ T.f_save }}</button>
+    <button class="btn btn--big" type="submit">{% if review_first %}{{ T.f_save }}{% else %}{{ T.f_save_live }}{% endif %}</button>
     <p class="hint send-status" data-send-status aria-live="polite"></p>
   </form>
 </div>

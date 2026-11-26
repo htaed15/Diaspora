@@ -403,6 +403,18 @@ TEXTS = {
     # --- модерация (для админов) ---
     "mod_new": {"uk": "🆕 Нова заявка #{id}", "ru": "🆕 Новая заявка #{id}", "en": "🆕 New listing #{id}"},
     "mod_edited": {"uk": "✏️ Заявку #{id} змінено", "ru": "✏️ Заявка #{id} изменена", "en": "✏️ Listing #{id} edited"},
+    # проверка до публикации выключена (PREMODERATION=0): объявление уже на сайте, карточка — для сведения
+    "mod_new_live": {
+        "uk": "🆕 Нове оголошення #{id} — уже на сайті", "ru": "🆕 Новое объявление #{id} — уже на сайте",
+        "en": "🆕 New listing #{id} — already live",
+    },
+    "mod_edited_live": {
+        "uk": "✏️ Оголошення #{id} змінено — уже на сайті", "ru": "✏️ Объявление #{id} изменено — уже на сайте",
+        "en": "✏️ Listing #{id} edited — already live",
+    },
+    "mod_keep": {"uk": "👌 Залишити", "ru": "👌 Оставить", "en": "👌 Keep"},
+    "mod_take_down": {"uk": "❌ Зняти із сайту", "ru": "❌ Снять с сайта", "en": "❌ Take down"},
+    "mod_kept": {"uk": "👌 Залишено на сайті ({admin})", "ru": "👌 Оставлено на сайте ({admin})", "en": "👌 Kept on the site ({admin})"},
     "mod_from": {"uk": "Від: {owner}", "ru": "От: {owner}", "en": "From: {owner}"},
     "mod_approve": {"uk": "✅ Схвалити", "ru": "✅ Одобрить", "en": "✅ Approve"},
     "mod_reject": {"uk": "❌ Відхилити", "ru": "❌ Отклонить", "en": "❌ Reject"},

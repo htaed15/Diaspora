@@ -22,6 +22,7 @@ class Card:
     business_id: int = 0
     review_count: int = 0
     is_own: bool = False  # карточку смотрит владелец — без кнопки «Оставить отзыв»
+    live: bool = False  # карточка админу: объявление уже на сайте (опубликовано без проверки)
 
 
 def stars(rating):

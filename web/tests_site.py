@@ -278,6 +278,60 @@ class FormSendTest(Base):
         self.assertIn("data-send-status", page)
 
 
+@override_settings(**SETTINGS, PREMODERATION=False)
+class NoReviewTest(FormSendTest):
+    """Проверка до публикации выключена: объявление с сайта появляется сразу, карточка админам всё равно уходит."""
+
+    def test_new_listing_is_live_at_once(self):
+        self.login(self.user)
+        page = self.client.get("/my/new/?kind=business&lang=ru").content.decode()
+        self.assertIn("Сохранить и опубликовать", page)
+        self.assertIn("объявление сразу появится на сайте", page)
+        self.assertNotIn("отправить на проверку", page)
+
+        response = self.client.post("/my/new/?kind=business&lang=ru", self.data(), follow=True)
+        self.assertContains(response, "Объявление опубликовано.")
+        shop = Business.objects.get(name="Магазин Тест")
+        self.assertEqual(shop.status, "approved")
+        self.assertIsNotNone(shop.approved_at)
+        self.assertFalse(shop.admin_notified)   # карточку админам отправит воркер
+        self.assertFalse(shop.owner_notified)   # и владельцу бот напишет «опубликовано»
+        self.client.logout()
+        self.assertContains(self.client.get(f"/b/{shop.id}/", HTTP_USER_AGENT=BROWSER), "Магазин Тест")
+        self.assertContains(self.client.get("/c/barbers/budapest/?lang=ru"), "Магазин Тест")
+
+    def test_edit_stays_live(self):
+        self.login(self.owner)
+        self.assertEqual(self.salon.status, "approved")
+        page = self.client.get(f"/my/{self.salon.id}/edit/")
+        fields = {k: v for k, v in page.context["form"].initial.items() if v is not None}
+        fields.update(location_ok="on", hours="Пн–Нд 9–21")
+        response = self.client.post(f"/my/{self.salon.id}/edit/?lang=ru", fields, follow=True)
+        self.assertContains(response, "Изменения сохранены и опубликованы.")
+        self.salon.refresh_from_db()
+        self.assertEqual((self.salon.status, self.salon.hours, self.salon.admin_notified), ("approved", "Пн–Нд 9–21", False))
+
+    def test_rejected_listing_goes_to_review_after_edit(self):
+        Business.objects.filter(pk=self.salon.pk).update(status="rejected", reject_reason="Нет контактов")
+        self.login(self.owner)
+        page = self.client.get(f"/my/{self.salon.id}/edit/?lang=ru")
+        self.assertContains(page, "Сохранить и отправить на проверку")
+        fields = {k: v for k, v in page.context["form"].initial.items() if v is not None}
+        fields.update(location_ok="on")
+        response = self.client.post(f"/my/{self.salon.id}/edit/?lang=ru", fields, follow=True)
+        self.assertContains(response, "Изменения сохранены и отправлены на проверку.")
+        self.assertEqual(Business.objects.get(pk=self.salon.pk).status, "pending")
+
+    @override_settings(PREMODERATION=True)
+    def test_with_review_listing_waits(self):
+        self.login(self.user)
+        self.assertContains(self.client.get("/my/new/?kind=business&lang=ru"), "Сохранить и отправить на проверку")
+        response = self.client.post("/my/new/?kind=business&lang=ru", self.data(), follow=True)
+        self.assertContains(response, "Объявление отправлено на проверку.")
+        shop = Business.objects.get(name="Магазин Тест")
+        self.assertEqual((shop.status, shop.approved_at, shop.admin_notified), ("pending", None, False))
+
+
 @override_settings(**SETTINGS)
 class SearchEnginesTest(Base):
     def head(self, path, **extra):

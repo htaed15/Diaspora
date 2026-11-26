@@ -22,8 +22,9 @@ def _with_links(message: Message, markup: InlineKeyboardMarkup):
     return InlineKeyboardMarkup(inline_keyboard=rows + markup.inline_keyboard)
 
 
-async def _report(message: Message, bid: int, name, approve: bool, admin: str, reason: str = ""):
-    """Итог решения в ответ на заявку. name: None — заявки нет, "" — её уже рассмотрели."""
+async def _report(message: Message, bid: int, name, approve: bool, admin: str, reason: str = "", kept: bool = False):
+    """Итог решения в ответ на заявку. name: None — заявки нет, "" — её уже рассмотрели.
+    kept — объявление уже было на сайте (опубликовано без проверки), и админ его оставил."""
     lang = settings.ADMIN_LANGUAGE
     if name is None:
         await message.reply(t(lang, "business_unavailable"))
@@ -31,7 +32,7 @@ async def _report(message: Message, bid: int, name, approve: bool, admin: str, r
     if not name:
         await message.reply(t(lang, "mod_already"))
         return
-    status = t(lang, "mod_approved" if approve else "mod_rejected", admin=escape(admin))
+    status = t(lang, "mod_kept" if kept else "mod_approved" if approve else "mod_rejected", admin=escape(admin))
     reason_line = t(lang, "reason", reason=escape(reason)) if reason else ""
     await message.reply(f"{status}\n#{bid} {escape(name)}{reason_line}")
 
@@ -44,9 +45,11 @@ async def on_moderate(callback: CallbackQuery, callback_data: kb.ModCb, user: db
         return
     action, bid = callback_data.action, callback_data.id
     reason_key = action.removeprefix("r_") if action.startswith("r_") else ""
+    # "pending" — ждёт решения; "live" — уже на сайте без проверки (можно оставить или снять); иначе решать нечего
+    review = await db.review_state(bid)
     if action in {"reject", "custom", "back"}:
-        # шаги выбора причины: заявка должна ещё ждать решения
-        if await db.pending_name(bid) is None:
+        # шаги выбора причины: решение по объявлению должно быть ещё возможно
+        if not review:
             await callback.answer(t(lang, "mod_already"), show_alert=True)
             await remove_markup(callback.message)
             return
@@ -56,7 +59,7 @@ async def on_moderate(callback: CallbackQuery, callback_data: kb.ModCb, user: db
         elif action == "back":
             await state.clear()
             await callback.answer()
-            await set_markup(callback.message, _with_links(callback.message, kb.moderation(bid, lang)))
+            await set_markup(callback.message, _with_links(callback.message, kb.moderation(bid, lang, live=review == "live")))
         else:
             await state.set_state(ModForm.reason)
             await state.update_data(mod_business=bid)
@@ -76,7 +79,7 @@ async def on_moderate(callback: CallbackQuery, callback_data: kb.ModCb, user: db
     await remove_markup(callback.message)
     if name:
         reason = t(lang, "reject_" + reason_key) if reason_key else ""
-        await _report(callback.message, bid, name, approve, user.display, reason)
+        await _report(callback.message, bid, name, approve, user.display, reason, kept=approve and review == "live")
 
 
 @router.message(ModForm.reason, F.text, ~F.text.startswith("/"))

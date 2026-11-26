@@ -70,7 +70,8 @@ async def send_card(bot, chat_id, card, reply_markup=None):
 
 
 async def notify_admins(bot, business_id, edited=False):
-    """Заявка всем админам из TELEGRAM_ADMIN_IDS с кнопками «Одобрить» / «Отклонить».
+    """Заявка всем админам из TELEGRAM_ADMIN_IDS с кнопками «Одобрить» / «Отклонить»; если объявление уже на сайте
+    (опубликовано без проверки) — «Оставить» / «Снять с сайта».
     False — временный сбой (нет связи, лимит Telegram) и заявку не получил никто: стоит повторить позже."""
     if not settings.TELEGRAM_ADMIN_IDS:
         logger.warning("TELEGRAM_ADMIN_IDS не задан — заявку #%s некому модерировать в боте", business_id)
@@ -78,7 +79,7 @@ async def notify_admins(bot, business_id, edited=False):
     card = await db.admin_card(business_id, edited=edited)
     if card is None:
         return True
-    markup = kb.card(card.links, extra_rows=[kb.moderation_row(business_id, settings.ADMIN_LANGUAGE)])
+    markup = kb.card(card.links, extra_rows=[kb.moderation_row(business_id, settings.ADMIN_LANGUAGE, live=card.live)])
     delivered = temporary = 0
     for admin_id in settings.TELEGRAM_ADMIN_IDS:
         try:

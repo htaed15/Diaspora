@@ -192,6 +192,9 @@ DIGEST_HOUR = env_int("DIGEST_HOUR", 18)
 OWNER_REPORT_DAYS = env_int("OWNER_REPORT_DAYS", 30)
 # Сколько новых объявлений один человек может добавить за сутки (админам — без ограничения)
 LISTINGS_PER_DAY = env_int("LISTINGS_PER_DAY", 5)
+# Проверка объявлений до публикации. 0 — объявление с сайта публикуется сразу, а админам в бот приходит его
+# карточка с кнопками «Оставить» / «Снять с сайта». 1 — объявление ждёт кнопки «Одобрить».
+PREMODERATION = env_bool("PREMODERATION", False)
 # Сводка за неделю админам в бот (новые объявления, отзывы, входы, самое просматриваемое)
 ADMIN_STATS_WEEKDAY = env_int("ADMIN_STATS_WEEKDAY", 0)  # 0 = понедельник
 ADMIN_STATS_HOUR = env_int("ADMIN_STATS_HOUR", 9)

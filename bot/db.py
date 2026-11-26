@@ -409,8 +409,10 @@ def admin_card(bid, edited=False):
     card = _card(business, lang, description=business.source_description())
     owner = business.owner
     owner_label = (f"@{owner.username}" if owner.username else owner.first_name or "—") if owner else "—"
+    card.live = business.status == Business.Status.APPROVED  # опубликовано без проверки: решать уже нечего
+    title = ("mod_edited_live" if edited else "mod_new_live") if card.live else ("mod_edited" if edited else "mod_new")
     header = [
-        t(lang, "mod_edited" if edited else "mod_new", id=business.id),
+        t(lang, title, id=business.id),
         t(lang, "mod_from", owner=escape(owner_label)),
     ]
     card.text = "\n".join(header) + "\n\n" + card.text
@@ -458,9 +460,13 @@ def moderate(bid, approve, reason_key="", reason_text=""):
     business = Business.objects.select_related("owner").filter(id=bid).first()
     if not business:
         return None
-    if business.status != Business.Status.PENDING:
+    # опубликованное без проверки (PREMODERATION=0) можно снять с сайта той же кнопкой
+    live = business.status == Business.Status.APPROVED and not settings.PREMODERATION
+    if business.status != Business.Status.PENDING and not live:
         return ""
     if approve:
+        if live:
+            return business.name  # уже на сайте — оставляем как есть
         business.approve()
     else:
         lang = (business.owner.language if business.owner else "") or "uk"
@@ -468,6 +474,20 @@ def moderate(bid, approve, reason_key="", reason_text=""):
         business.reject(reason[:255])
     business.save()
     return business.name
+
+
+@sync_to_async
+def review_state(bid):
+    """Что админ может сделать с объявлением из карточки: "pending" — ждёт решения; "live" — опубликовано без
+    проверки (PREMODERATION=0), его можно оставить или снять с сайта; "" — решение уже принято; None — его нет."""
+    status = Business.objects.filter(id=bid).values_list("status", flat=True).first()
+    if status is None:
+        return None
+    if status == Business.Status.PENDING:
+        return "pending"
+    if status == Business.Status.APPROVED and not settings.PREMODERATION:
+        return "live"
+    return ""
 
 
 @sync_to_async

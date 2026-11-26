@@ -401,6 +401,18 @@ TEXTS = {
         "ru": "Файл «{name}» — не видео MP4/MOV или больше 20 МБ.",
         "en": "“{name}” is not an MP4/MOV video or is larger than 20 MB.",
     },
+    "form_live_note": {
+        "uk": "Після збереження оголошення одразу з'явиться на сайті.",
+        "ru": "После сохранения объявление сразу появится на сайте.",
+        "en": "After saving, the listing appears on the site right away.",
+    },
+    "f_save_live": {"uk": "Зберегти й опублікувати", "ru": "Сохранить и опубликовать", "en": "Save and publish"},
+    "published_new": {"uk": "Оголошення опубліковано.", "ru": "Объявление опубликовано.", "en": "Your listing is published."},
+    "published_edit": {
+        "uk": "Зміни збережено й опубліковано.",
+        "ru": "Изменения сохранены и опубликованы.",
+        "en": "Changes saved and published.",
+    },
     "saved_new": {
         "uk": "Оголошення надіслано на перевірку. Ми повідомимо вас у Telegram.",
         "ru": "Объявление отправлено на проверку. Мы сообщим вам в Telegram.",

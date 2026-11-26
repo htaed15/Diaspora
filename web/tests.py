@@ -185,7 +185,8 @@ class SiteTest(TestCase):
 
 
 @override_settings(
-    TELEGRAM_BOT_TOKEN="", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", MEDIA_ROOT=MEDIA, BOT_MODE="auth"
+    TELEGRAM_BOT_TOKEN="", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", MEDIA_ROOT=MEDIA, BOT_MODE="auth",
+    PREMODERATION=True,  # здесь — объявления с проверкой до публикации; без неё — web/tests_site.py, NoReviewTest
 )
 class AccountTest(TestCase):
     @classmethod

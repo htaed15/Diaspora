@@ -3,6 +3,7 @@ import secrets
 from datetime import timedelta
 from urllib.parse import quote_plus
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import IntegrityError, models, transaction
@@ -359,6 +360,16 @@ class Business(models.Model):
         return [code for code in LANGS if not getattr(self, f"description_{code}", "")]
 
     # --- модерация ---
+
+    def submit(self):
+        """Автор создал или изменил объявление на сайте. С проверкой до публикации (PREMODERATION=1) оно ждёт
+        решения админа; без неё публикуется сразу. Отклонённое объявление после правки ждёт решения в любом
+        случае — иначе отказ снимался бы простым «сохранить ещё раз». Карточку админам в бот отправит воркер."""
+        self.admin_notified = False
+        if settings.PREMODERATION or self.status == self.Status.REJECTED:
+            self.status = self.Status.PENDING
+        else:
+            self.approve()
 
     def approve(self):
         self.status = self.Status.APPROVED

@@ -253,10 +253,12 @@ def preview(lang):
     return builder.as_markup()
 
 
-def moderation_row(business_id, lang):
+def moderation_row(business_id, lang, live=False):
+    """Кнопки решения под карточкой админа. live — объявление уже на сайте: его оставляют или снимают."""
+    yes, no = ("mod_keep", "mod_take_down") if live else ("mod_approve", "mod_reject")
     return [
-        InlineKeyboardButton(text=t(lang, "mod_approve"), callback_data=ModCb(id=business_id, action="approve").pack()),
-        InlineKeyboardButton(text=t(lang, "mod_reject"), callback_data=ModCb(id=business_id, action="reject").pack()),
+        InlineKeyboardButton(text=t(lang, yes), callback_data=ModCb(id=business_id, action="approve").pack()),
+        InlineKeyboardButton(text=t(lang, no), callback_data=ModCb(id=business_id, action="reject").pack()),
     ]
 
 
@@ -387,9 +389,9 @@ def reject_reasons(business_id, lang):
     return builder.as_markup()
 
 
-def moderation(business_id, lang):
+def moderation(business_id, lang, live=False):
     builder = InlineKeyboardBuilder()
-    builder.row(*moderation_row(business_id, lang))
+    builder.row(*moderation_row(business_id, lang, live=live))
     return builder.as_markup()
 
 
