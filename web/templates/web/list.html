@@ -80,8 +80,9 @@
   <div class="grid">{% for it in items %}{% include "web/_card.html" %}{% endfor %}</div>
   {% else %}
   <div class="empty">
-    <p>{{ T.nothing }}</p>
-    <a class="btn" href="{{ add_url }}">{{ T.cta_btn }}</a>
+    <p>{{ empty_text }}</p>
+    {% if empty_all_url %}<a class="btn" href="{{ empty_all_url }}">{{ T.show_all_cities }}</a>
+    {% else %}<a class="btn" href="{{ add_url }}">{{ T.cta_btn }}</a>{% endif %}
   </div>
   {% endif %}
 

@@ -192,6 +192,93 @@ class GoneAndLimitTest(Base):
 
 
 @override_settings(**SETTINGS)
+class FormSendTest(Base):
+    """Анкета, которую страница отправляет сама (form.js): короткий ответ вместо новой страницы."""
+
+    AJAX = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+
+    def data(self, **extra):
+        from catalog.models import Category, City
+
+        fields = {
+            "name": "Магазин Тест",
+            "category": Category.objects.get(slug="barbers").id,
+            "city": City.objects.get(slug="budapest").id,
+            "address": "Király utca 10",
+            "latitude": "47.4990", "longitude": "19.0600", "location_ok": "on",
+            "phone": "+36 30 111 2233", "telegram": "", "instagram": "", "website": "",
+            "languages": ["ru", "uk"], "hours": "Пн–Сб 10–20",
+            "description": "Продукты из дома, говорим по-русски и по-украински.",
+            "no_language_note": "", "consent": "on",
+        }
+        fields.update(extra)
+        return fields
+
+    def test_page_gets_short_answer_instead_of_new_page(self):
+        self.login(self.user)
+        photo = SimpleUploadedFile("shop.jpg", jpeg(), content_type="image/jpeg")
+        response = self.client.post("/my/new/?kind=business", {**self.data(), "photos": [photo], "submit_id": "one"}, **self.AJAX)
+        self.assertEqual(response.json(), {"ok": True, "redirect": "/my/"})
+        shop = Business.objects.get(name="Магазин Тест")
+        self.assertEqual(shop.photos.count(), 1)
+        self.assertContains(self.client.get("/my/"), "Магазин Тест")
+
+    def test_remarks_come_as_list_and_nothing_is_saved(self):
+        self.login(self.user)
+        response = self.client.post("/my/new/?kind=business&lang=ru", self.data(name="", location_ok=""), **self.AJAX)
+        reply = response.json()
+        self.assertFalse(reply["ok"])
+        fields = {row["field"]: row for row in reply["errors"]}
+        self.assertIn("name", fields)
+        self.assertIn("location_ok", fields)
+        self.assertTrue(fields["name"]["label"])
+        self.assertFalse(Business.objects.filter(owner=self.user).exists())
+        # лишний файл — замечание ко всей анкете
+        photos = [SimpleUploadedFile(f"p{i}.jpg", jpeg(), content_type="image/jpeg") for i in range(6)]
+        reply = self.client.post("/my/new/?kind=business&lang=ru", {**self.data(), "photos": photos}, **self.AJAX).json()
+        self.assertEqual([row["text"] for row in reply["errors"]], ["Максимум 5 фото."])
+
+    def test_repeated_send_is_not_saved_twice(self):
+        self.login(self.user)
+        for _ in range(2):  # ответ потерялся по дороге — страница отправила ту же анкету ещё раз
+            reply = self.client.post("/my/new/?kind=business", {**self.data(), "submit_id": "same"}, **self.AJAX).json()
+            self.assertEqual(reply, {"ok": True, "redirect": "/my/"})
+        self.assertEqual(Business.objects.filter(owner=self.user).count(), 1)
+        # и без номера отправки: двойное нажатие на кнопку в обычной форме
+        self.assertRedirects(self.client.post("/my/new/?kind=business", self.data()), "/my/")
+        self.assertEqual(Business.objects.filter(owner=self.user).count(), 1)
+        # второй филиал с тем же названием по другому адресу — это другое объявление
+        self.client.post("/my/new/?kind=business", self.data(address="Váci út 1"))
+        self.assertEqual(Business.objects.filter(owner=self.user).count(), 2)
+
+    def test_edit_repeated_send_does_not_add_photos_twice(self):
+        self.login(self.owner)
+        before = self.salon.photos.count()
+        for _ in range(2):
+            photo = SimpleUploadedFile("new.jpg", jpeg(), content_type="image/jpeg")
+            page = self.client.get(f"/my/{self.salon.id}/edit/")
+            fields = {k: v for k, v in page.context["form"].initial.items() if v is not None}
+            fields.update(location_ok="on", photos=[photo], submit_id="edit-1")
+            reply = self.client.post(f"/my/{self.salon.id}/edit/", fields, **self.AJAX).json()
+            self.assertTrue(reply["ok"], reply)
+        self.assertEqual(self.salon.photos.count(), before + 1)
+
+    def test_daily_limit_answer_leads_to_cabinet(self):
+        self.login(self.user)
+        with override_settings(LISTINGS_PER_DAY=0):
+            reply = self.client.post("/my/new/?kind=business", self.data(), **self.AJAX).json()
+        self.assertEqual(reply, {"ok": False, "redirect": "/my/"})
+
+    def test_form_page_carries_limits_and_texts_for_the_page_script(self):
+        self.login(self.user)
+        page = self.client.get("/my/new/?kind=business&lang=ru").content.decode()
+        self.assertIn('data-max-photos="5" data-max-videos="2" data-photo-mb="10" data-video-mb="20"', page)
+        self.assertIn('data-send-retry="Связь прервалась, пробуем ещё раз…"', page)
+        self.assertIn("data-send-errors hidden", page)
+        self.assertIn("data-send-status", page)
+
+
+@override_settings(**SETTINGS)
 class SearchEnginesTest(Base):
     def head(self, path, **extra):
         return self.client.get(path, **extra).content.decode()
@@ -265,6 +352,42 @@ class SearchEnginesTest(Base):
         self.assertIn(f"<loc>https://example.test/b/{self.job.id}/?lang=ru</loc>", xml)
         self.assertIn('hreflang="x-default" href="https://example.test/offers/"', xml)
         self.assertNotIn("/c/hairdressers/debrecen/", xml)  # в разделе нет объявлений этого города
+        # пустые разделы закрыты от поисковиков, в карте сайта им делать нечего
+        self.assertIn("<loc>https://example.test/c/hairdressers/?lang=ru</loc>", xml)
+        self.assertNotIn("/c/barbers/", xml)
+        Business.objects.filter(category__group__slug="places").delete()
+        Business.objects.filter(category__parent__group__slug="places").delete()
+        self.assertNotIn("/g/places/", self.head("/sitemap.xml"))
+
+    def test_empty_city_leads_to_other_cities(self):
+        # в Дьёре жилья нет, а в стране есть: вместо тупика — выход во все города
+        response = self.client.get("/g/housing/gyor/?lang=ru")
+        self.assertEqual(response.context["items"], [])
+        self.assertContains(response, "здесь пока пусто. В других городах объявлений: 2.")
+        self.assertContains(response, 'href="/g/housing/?city=all">Показать все города</a>')
+        # «Все города» со страницы города забывают запомненный город — посетителя не возвращает обратно
+        self.assertContains(self.client.get("/g/housing/budapest/"), 'href="/g/housing/?city=all"')
+        response = self.client.get("/g/housing/?city=all", follow=True)
+        self.assertEqual(response.request["PATH_INFO"], "/g/housing/")
+        self.assertEqual(len(response.context["items"]), 2)
+        self.assertEqual(self.client.get("/g/housing/").status_code, 200)
+        self.assertContains(response, 'chip chip--small is-active" href="/g/housing/"')
+
+    def test_empty_section_text_fits_the_kind(self):
+        from catalog.models import Category
+
+        used = set(Business.objects.values_list("category_id", flat=True))
+        used |= set(Business.objects.values_list("category__parent_id", flat=True))
+        empty_job = Category.objects.filter(group__kind="job", is_active=True).exclude(id__in=used).first()
+        response = self.client.get(f"/c/{empty_job.slug}/?lang=ru")
+        self.assertContains(response, "Вакансий здесь пока нет.")
+        self.assertNotContains(response, "Знаете хорошего мастера")
+        self.assertNotContains(response, "Показать все города")
+
+    def test_listing_description_is_one_line(self):
+        Business.objects.filter(pk=self.salon.pk).update(description_uk="Перший рядок.\n\nДругий рядок опису салону.")
+        page = self.head(f"/b/{self.salon.id}/?lang=uk")
+        self.assertIn('<meta name="description" content="Перший рядок. Другий рядок опису салону.">', page)
 
 
 @override_settings(**SETTINGS)

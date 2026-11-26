@@ -123,8 +123,16 @@ check_dns() {
 start_app() {
     say "Собираю и запускаю (первый раз 5–10 минут)"
     docker compose up -d --build --remove-orphans
-    # файл настроек Caddy заменён новым — перезапуск, чтобы он его перечитал
-    docker compose restart caddy >/dev/null 2>&1 || true
+    # Файл настроек Caddy заменён новым — нужен перезапуск, чтобы он его перечитал. Сначала проверяем файл:
+    # с ошибкой в нём веб-сервер не поднялся бы и сайт перестал бы открываться.
+    if timeout 120 docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/caddy-check.log 2>&1; then
+        docker compose restart caddy >/dev/null 2>&1 || true
+    else
+        echo
+        echo "[!] Caddyfile не прошёл проверку — веб-сервер оставлен на прежних настройках, сайт работает."
+        echo "    Отправьте эти строки Claude:"
+        tail -n 12 /tmp/caddy-check.log
+    fi
     docker image prune -f >/dev/null 2>&1 || true
 }
 

@@ -191,3 +191,317 @@
     if (showMap(saved, 17)) { placeMarker(saved); ok.checked = checked; status.textContent = message("found"); }
   }
 })();
+
+// --- Отправка анкеты -------------------------------------------------------------------------------------
+// Обычная отправка формы на телефоне ненадёжна. Анкету заполняют несколько минут, соединение с сайтом за это
+// время закрывается, и браузер (чаще всего Safari на iPhone) вместо отправки показывает «потеряно сетевое
+// соединение» — попытку он сам не повторяет, а человек остаётся с пустой страницей.
+// Поэтому страница отправляет анкету сама:
+//   • пока анкета открыта, изредка делает маленький запрос — соединение не «засыпает»;
+//   • до отправки проверяет число и размер файлов и уменьшает фото (с телефона уходит в разы меньше данных);
+//   • показывает, сколько отправлено, а при обрыве повторяет отправку — сервер второй раз её не сохранит;
+//   • замечания к анкете показывает здесь же: введённое и выбранные файлы остаются на месте.
+// Если что-то пошло не так в самом этом коде, анкета уходит обычным способом, как раньше.
+(function () {
+  var form = document.querySelector("[data-biz-form]");
+  if (!form || !window.FormData || !window.XMLHttpRequest || !window.Promise || !window.fetch) { return; }
+  if (typeof FormData.prototype.delete !== "function") { return; }  // очень старый браузер — обычная отправка
+
+  var button = form.querySelector("button[type=submit]");
+  var statusLine = form.querySelector("[data-send-status]");
+  var errorBox = form.querySelector("[data-send-errors]");
+  var photosInput = form.querySelector("input[name=photos]");
+  var videosInput = form.querySelector("input[name=videos]");
+  if (!button || !statusLine || !errorBox) { return; }
+
+  var MB = 1024 * 1024;
+  var maxPhotos = parseInt(form.getAttribute("data-max-photos"), 10) || 5;
+  var maxVideos = parseInt(form.getAttribute("data-max-videos"), 10) || 2;
+  var photoMb = parseInt(form.getAttribute("data-photo-mb"), 10) || 10;
+  var videoMb = parseInt(form.getAttribute("data-video-mb"), 10) || 20;
+  var PHOTO_SIDE = 2000;        // сервер потом уменьшит до 1600; больше слать незачем
+  var PHOTO_QUALITY = 0.85;
+  var KEEP_AS_IS = 700 * 1024;  // небольшое фото подходящего размера не трогаем
+  var TRIES = 3;
+  var commaDecimal = /^(ru|uk)/.test(document.documentElement.lang || "");
+
+  // номер этой отправки: по нему сервер узнаёт повтор и не сохраняет анкету второй раз
+  var submitId = (window.crypto && typeof window.crypto.randomUUID === "function")
+    ? window.crypto.randomUUID()
+    : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+  var sending = false;
+
+  function text(name, values) {
+    var result = form.getAttribute("data-send-" + name) || "";
+    Object.keys(values || {}).forEach(function (key) { result = result.split("{" + key + "}").join(values[key]); });
+    return result;
+  }
+
+  function megabytes(bytes) {
+    var value = (bytes / MB).toFixed(1);
+    return commaDecimal ? value.replace(".", ",") : value;
+  }
+
+  function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  function nothing() {}
+  function chosen(input) { return input && input.files ? Array.prototype.slice.call(input.files) : []; }
+  function each(selector, action) { Array.prototype.forEach.call(form.querySelectorAll(selector), action); }
+
+  // --- соединение не должно «заснуть» ---
+  // Маленький запрос браузер при обрыве повторяет сам и открывает свежее соединение; большая отправка после
+  // него идёт уже по живому.
+  function touch() {
+    var request = fetch("/robots.txt?t=" + Date.now(), { cache: "no-store", credentials: "same-origin" }).then(nothing, nothing);
+    return Promise.race([request, wait(8000)]);
+  }
+  setInterval(function () { if (!document.hidden && !sending) { touch(); } }, 120000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && !sending) { touch(); } });
+  window.addEventListener("pageshow", function (event) { if (event.persisted && !sending) { touch(); } });
+
+  // --- замечания ---
+  function clearErrors() {
+    errorBox.hidden = true;
+    errorBox.textContent = "";
+    each(".error-text", function (el) { el.parentNode.removeChild(el); });
+    each(".field--error", function (el) { el.classList.remove("field--error"); });
+    each(".form-errors:not([data-send-errors])", function (el) { el.parentNode.removeChild(el); });
+  }
+
+  function line(content) {
+    var p = document.createElement("p");
+    p.textContent = content;
+    return p;
+  }
+
+  function reveal() {
+    errorBox.hidden = false;
+    try { errorBox.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { errorBox.scrollIntoView(true); }
+    try { errorBox.focus({ preventScroll: true }); } catch (e) { /* фокус не обязателен */ }
+  }
+
+  function showMessage(content) {
+    errorBox.textContent = "";
+    errorBox.appendChild(line(content));
+    reveal();
+  }
+
+  // rows: [{field, label, text}] — так же их присылает сервер
+  function showErrors(rows) {
+    errorBox.textContent = "";
+    errorBox.appendChild(line(text("fix")));
+    rows.forEach(function (row) {
+      errorBox.appendChild(line((row.label ? row.label + ": " : "") + row.text));
+      if (!row.field) { return; }
+      var input = form.querySelector('[name="' + row.field + '"]');
+      var holder = input && input.closest ? input.closest(".field") : null;
+      if (!holder) { return; }
+      holder.classList.add("field--error");
+      var note = line(row.text);
+      note.className = "error-text";
+      holder.appendChild(note);
+    });
+    reveal();
+  }
+
+  function status(content) { statusLine.textContent = content; }
+
+  function busy(on, content) {
+    sending = on;
+    button.disabled = on;
+    status(on ? (content || "") : "");
+  }
+
+  // --- файлы ---
+  function checkFiles(photos, videos) {
+    var problems = [];
+    var keptPhotos = form.querySelectorAll("input[name=remove_photo]:not(:checked)").length;
+    var keptVideos = form.querySelectorAll("input[name=remove_video]:not(:checked)").length;
+    if (keptPhotos + photos.length > maxPhotos) { problems.push({ field: "photos", label: "", text: text("many-photos") }); }
+    if (keptVideos + videos.length > maxVideos) { problems.push({ field: "videos", label: "", text: text("many-videos") }); }
+    videos.forEach(function (file) {
+      if (file.size > videoMb * MB) {
+        problems.push({ field: "videos", label: "", text: text("big-video", { name: file.name, size: megabytes(file.size), limit: videoMb }) });
+      }
+    });
+    return problems;
+  }
+
+  // После долгого простоя вкладки браузер может потерять доступ к выбранному файлу — тогда вместо него ушла бы пустота.
+  function readable(file) {
+    return new Promise(function (resolve) {
+      try {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(true); };
+        reader.onerror = reader.onabort = function () { resolve(false); };
+        reader.readAsArrayBuffer(file.slice(0, 64));
+      } catch (e) { resolve(true); }
+    });
+  }
+
+  function picture(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { resolve({ img: img, release: function () { URL.revokeObjectURL(url); } }); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("picture")); };
+      img.src = url;
+    });
+  }
+
+  // Телефону может не хватить памяти раскрыть большой снимок — тогда на холсте остаётся один сплошной цвет.
+  // Такой результат не отправляем: пусть уйдёт исходный файл.
+  function blank(canvas) {
+    try {
+      var probe = document.createElement("canvas");
+      probe.width = probe.height = 16;
+      var context = probe.getContext("2d");
+      context.drawImage(canvas, 0, 0, 16, 16);
+      var pixels = context.getImageData(0, 0, 16, 16).data;
+      for (var i = 4; i < pixels.length; i += 4) {
+        if (Math.abs(pixels[i] - pixels[0]) > 2 || Math.abs(pixels[i + 1] - pixels[1]) > 2 || Math.abs(pixels[i + 2] - pixels[2]) > 2) {
+          return false;
+        }
+      }
+      return true;
+    } catch (e) { return true; }
+  }
+
+  // Фото → {blob, name}: уменьшенная копия в JPEG или сам файл, если уменьшать незачем или не получилось.
+  function shrink(file) {
+    var asIs = { blob: file, name: file.name };
+    if (!/^image\/(jpeg|png)$/.test(file.type)) { return Promise.resolve(asIs); }
+    return picture(file).then(function (loaded) {
+      var img = loaded.img;
+      var width = img.naturalWidth;
+      var height = img.naturalHeight;
+      var scale = width && height ? Math.min(1, PHOTO_SIDE / Math.max(width, height)) : 0;
+      if (!scale || (scale === 1 && file.size <= KEEP_AS_IS)) { loaded.release(); return asIs; }
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      var context = canvas.getContext("2d");
+      if (!context || !canvas.toBlob) { loaded.release(); return asIs; }
+      context.fillStyle = "#ffffff";  // прозрачный PNG ложится на белый фон, как и на сервере
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
+      loaded.release();
+      if (blank(canvas)) { return asIs; }
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (blob) {
+          canvas.width = canvas.height = 0;  // память отдаём сразу: на телефоне её мало
+          var smaller = blob && blob.size && blob.size < file.size;
+          resolve(smaller ? { blob: blob, name: file.name.replace(/\.[^.]*$/, "") + ".jpg" } : asIs);
+        }, "image/jpeg", PHOTO_QUALITY);
+      });
+    }).then(null, function () { return asIs; });
+  }
+
+  // --- отправка ---
+  function post(data) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      var uploaded = false;
+      xhr.open("POST", form.getAttribute("action") || window.location.href.split("#")[0], true);
+      xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.upload.onprogress = function (event) {
+        if (event.lengthComputable && event.total) {
+          status(text("progress", { n: Math.min(99, Math.floor(event.loaded / event.total * 100)) }));
+        }
+      };
+      xhr.upload.onload = function () { uploaded = true; status(text("saving")); };
+      xhr.onload = function () {
+        // сервер перезапускается (идёт обновление сайта) — это тоже повод повторить
+        if (xhr.status >= 502 && xhr.status <= 504) { reject({ uploaded: true }); } else { resolve(xhr); }
+      };
+      xhr.onerror = xhr.onabort = xhr.ontimeout = function () { reject({ uploaded: uploaded }); };
+      xhr.send(data);
+    });
+  }
+
+  function deliver(data, attempt) {
+    return touch().then(function () { return post(data); }).then(null, function (failure) {
+      if (attempt >= TRIES) { throw failure; }
+      status(text("retry"));
+      // Если анкета успела уйти целиком, потерялся только ответ: даём серверу её сохранить и спрашиваем снова —
+      // повтор с тем же номером он не сохранит, а ответит «готово».
+      return wait(failure && failure.uploaded ? 6000 : 1500).then(function () { return deliver(data, attempt + 1); });
+    });
+  }
+
+  function finish(xhr) {
+    var reply = null;
+    try { reply = JSON.parse(xhr.responseText); } catch (e) { reply = null; }
+    if (reply && reply.redirect && (reply.ok || !reply.errors)) { window.location.assign(reply.redirect); return; }
+    busy(false);
+    if (reply && reply.errors) { showErrors(reply.errors); return; }
+    // вход устарел: вместо ответа пришла страница входа
+    if (xhr.status === 200 && xhr.responseURL && xhr.responseURL.indexOf("/login") !== -1) {
+      window.location.assign(xhr.responseURL);
+      return;
+    }
+    showMessage(text("failed", { code: xhr.status || "?" }));
+  }
+
+  function plainSubmit() {
+    form.setAttribute("data-plain-submit", "1");
+    button.disabled = false;
+    form.submit();
+  }
+
+  function start() {
+    var photos = chosen(photosInput);
+    var videos = chosen(videosInput);
+    var files = photos.concat(videos);
+    var answered = false;
+    clearErrors();
+    var problems = checkFiles(photos, videos);
+    if (problems.length) { showErrors(problems); return; }
+    busy(true, photos.length ? text("preparing") : text("progress", { n: 0 }));
+
+    Promise.all(files.map(readable)).then(function (flags) {
+      var lost = files.filter(function (file, index) { return !flags[index]; });
+      if (lost.length) {
+        throw { problems: [{ field: "", label: "", text: text("unreadable", { name: lost[0].name }) }] };
+      }
+      // фото уменьшаем по одному: раскрыть пять больших снимков сразу телефону не хватит памяти
+      var ready = [];
+      return photos.reduce(function (chain, file) {
+        return chain.then(function () { return shrink(file); }).then(function (item) { ready.push(item); });
+      }, Promise.resolve()).then(function () { return ready; });
+    }).then(function (ready) {
+      var tooBig = ready.filter(function (item) { return item.blob.size > photoMb * MB; });
+      if (tooBig.length) {
+        throw { problems: tooBig.map(function (item) {
+          return { field: "photos", label: "", text: text("big-photo", { name: item.name, size: megabytes(item.blob.size), limit: photoMb }) };
+        }) };
+      }
+      var data = new FormData(form);
+      data.delete("photos");
+      ready.forEach(function (item) { data.append("photos", item.blob, item.name); });
+      data.append("submit_id", submitId);
+      status(text("progress", { n: 0 }));
+      return deliver(data, 1);
+    }).then(function (xhr) {
+      answered = true;
+      finish(xhr);
+    }).then(null, function (failure) {
+      if (failure instanceof Error) {
+        // ошибка в самом коде страницы: до ответа сервера отправляем по-старому, после — анкета могла сохраниться
+        if (!answered) { plainSubmit(); return; }
+        busy(false);
+        showMessage(text("failed", { code: "?" }));
+        return;
+      }
+      busy(false);
+      if (failure && failure.problems) { showErrors(failure.problems); } else { showMessage(text("lost")); }
+    });
+  }
+
+  form.addEventListener("submit", function (event) {
+    if (form.getAttribute("data-plain-submit") === "1") { return; }
+    event.preventDefault();
+    if (sending) { return; }
+    try { start(); } catch (e) { plainSubmit(); }
+  });
+})();

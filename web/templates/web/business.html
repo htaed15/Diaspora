@@ -1,8 +1,8 @@
 {% extends "web/base.html" %}
 {% block title %}{{ b.name }} — {{ item.category }}, {{ item.city }} | {{ brand }}{% endblock %}
-{% block description %}{{ description|truncatechars:155 }}{% endblock %}
+{% block description %}{{ meta_description|truncatechars:155 }}{% endblock %}
 {% block og_title %}{{ b.name }} — {{ item.category }}, {{ item.city }}{% endblock %}
-{% block og_description %}{% if item.fact %}{{ item.fact }}. {% endif %}{{ description|truncatechars:200 }}{% endblock %}
+{% block og_description %}{% if item.fact %}{{ item.fact }}. {% endif %}{{ meta_description|truncatechars:200 }}{% endblock %}
 {# превью ссылки: первое фото, а у объявления без фото — картинка с названием, разделом и городом #}
 {% block og_image %}{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}{% endblock %}
 {% block head %}{% if point %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endif %}{% endblock %}

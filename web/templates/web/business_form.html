@@ -8,8 +8,15 @@
   <h1 class="page-title">{{ title }}</h1>
   <p class="muted">{{ T.form_moderation_note }}</p>
 
-  <form class="panel form" method="post" enctype="multipart/form-data" novalidate data-biz-form data-kind="{{ kind }}" data-other-cities="{{ form.other_city_ids|join:',' }}">
+  <form class="panel form" method="post" enctype="multipart/form-data" novalidate data-biz-form data-kind="{{ kind }}" data-other-cities="{{ form.other_city_ids|join:',' }}"
+        data-max-photos="{{ limits.photos }}" data-max-videos="{{ limits.videos }}" data-photo-mb="{{ limits.photo_mb }}" data-video-mb="{{ limits.video_mb }}"
+        data-send-preparing="{{ T.send_preparing }}" data-send-progress="{{ T.send_progress }}" data-send-saving="{{ T.send_saving }}"
+        data-send-retry="{{ T.send_retry }}" data-send-lost="{{ T.send_lost }}" data-send-failed="{{ T.send_failed }}" data-send-fix="{{ T.send_fix }}"
+        data-send-many-photos="{{ T.f_too_many_photos }}" data-send-many-videos="{{ T.f_too_many_videos }}"
+        data-send-big-photo="{{ T.send_big_photo }}" data-send-big-video="{{ T.send_big_video }}" data-send-unreadable="{{ T.send_unreadable }}">
     {% csrf_token %}
+    {# замечания, которые показывает сама страница (проверка файлов до отправки и ответ сервера без перезагрузки) #}
+    <div class="form-errors" data-send-errors hidden tabindex="-1"></div>
     {% if form.non_field_errors %}<div class="form-errors">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
 
     {% for field in form %}
@@ -97,6 +104,7 @@
     </fieldset>
 
     <button class="btn btn--big" type="submit">{{ T.f_save }}</button>
+    <p class="hint send-status" data-send-status aria-live="polite"></p>
   </form>
 </div>
 {{ form.city_countries|json_script:"city-countries" }}

@@ -215,13 +215,20 @@ def _city_chips(qs, base, place, lang):
     if not counts:
         return []
     cities = sorted(City.objects.filter(id__in=counts), key=lambda c: (-counts[c.id], c.order, c.name_uk))
-    chips = [{"url": base, "label": tr(lang, "city_all"), "count": sum(counts.values()), "active": place.city is None}]
+    # со страницы города «Все города» ведут через ?city=all: он забывает запомненный город,
+    # иначе сайт тут же вернул бы посетителя обратно
+    everywhere = base if place.city is None else f"{base}?city=all"
+    chips = [{"url": everywhere, "label": tr(lang, "city_all"), "count": sum(counts.values()), "active": place.city is None}]
     chips += [
         {"url": f"{base}{c.slug}/", "label": c.get_name(lang), "count": counts[c.id],
          "active": place.city is not None and c.id == place.city.id}
         for c in cities
     ]
     return chips
+
+
+EMPTY_TEXTS = {kinds.JOB: "nothing_job", kinds.EVENT: "nothing_event", kinds.HOUSING: "nothing_housing",
+               kinds.PLACE: "nothing_place"}
 
 
 def _list_page(request, ctx, qs, ad_category_id=None, kind=kinds.BUSINESS, **extra):
@@ -235,6 +242,14 @@ def _list_page(request, ctx, qs, ad_category_id=None, kind=kinds.BUSINESS, **ext
     params.pop("lang", None)
     total = page.paginator.count
     place_name = ctx["city_name"] or ctx["country_name"]
+    if total == 0:
+        key = EMPTY_TEXTS.get(kind, "nothing") if "query" not in extra else "nothing"
+        ctx["empty_text"] = tr(lang, key).replace("{brand}", settings.PROJECT_NAME)
+        city_chips = extra.get("city_chips") or []
+        # в выбранном городе пусто, а в стране объявления есть — не оставляем посетителя в тупике
+        if ctx["city"] and city_chips and city_chips[0]["count"] and not lf.any_filter_param(request.GET):
+            ctx["empty_text"] = tr(lang, "nothing_in_city", city=ctx["city_name"], count=city_chips[0]["count"])
+            ctx["empty_all_url"] = city_chips[0]["url"]
     ctx.update(
         items=[_item(b, lang) for b in objects],
         page=page,
@@ -381,6 +396,7 @@ def business(request, pk):
         "hours_label": kinds.tx(lang, hours_key) if hours_key in kinds.TEXTS else tr(lang, "hours"),
         "item": _item(obj, lang),
         "description": obj.get_description(lang),
+        "meta_description": " ".join(obj.get_description(lang).split()),  # без переносов строк
         "photos": [url for url in (photo_url(p) for p in obj.photos.all()) if url],
         "videos": [url for url in (video_url(v) for v in obj.videos.all()) if url],
         # «хлебные крошки» ведут в раздел в городе объявления
@@ -664,11 +680,13 @@ SITEMAP_LISTINGS = 5000
 
 
 def sitemap_xml(request):
-    """Карта сайта для поисковиков: страницы, надразделы и разделы (вся страна и города, где есть объявления),
+    """Карта сайта для поисковиков: страницы, надразделы и разделы, где есть объявления (вся страна и города),
     опубликованные объявления. Каждая страница — в трёх языковых версиях (?lang=) с указанием друг на друга."""
     base = seo.site_base(request)
-    paths = ["/", "/map/", "/about/", "/for-business/", "/offers/", "/rules/"]
+    paths = ["/", "/map/", "/about/", "/for-business/", "/rules/"]
     published = queries.published().filter(country__is_active=True)
+    if published.filter(priority=2).exclude(partner_offer="").exists():
+        paths.append("/offers/")  # без предложений страница пустая и закрыта от поисковиков
     groups = {g.id: g.slug for g in CategoryGroup.objects.filter(is_active=True)}
     sections = {}
     for cat in Category.objects.filter(is_active=True).select_related("parent"):
@@ -685,8 +703,9 @@ def sitemap_xml(request):
             cat_city.add((section.slug, city_id))
         if section.group_id in groups:
             group_city.add((groups[section.group_id], city_id))
-    paths += [f"/g/{slug}/" for slug in sorted(groups.values())]
-    paths += [f"/c/{cat.slug}/" for cat in sorted(sections.values(), key=lambda c: c.slug)]
+    # пустые разделы закрыты от поисковиков (noindex), поэтому и в карту сайта не попадают
+    paths += [f"/g/{slug}/" for slug in sorted({slug for slug, _city in group_city})]
+    paths += [f"/c/{slug}/" for slug in sorted({slug for slug, _city in cat_city})]
     paths += [f"/g/{slug}/{city_slugs[city]}/" for slug, city in sorted(group_city) if city in city_slugs]
     paths += [f"/c/{slug}/{city_slugs[city]}/" for slug, city in sorted(cat_city) if city in city_slugs]
     paths += [f"/b/{pk}/" for pk in published.order_by("-approved_at").values_list("id", flat=True)[:SITEMAP_LISTINGS]]

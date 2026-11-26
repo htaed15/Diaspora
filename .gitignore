@@ -13,3 +13,4 @@ backups/
 
 # адрес сервера для deploy.bat
 deploy.cfg
+server_logs.txt

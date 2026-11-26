@@ -1,5 +1,6 @@
 @echo off
-rem Show what is running on the server and the last messages of the bot and the worker.
+rem Show what is running on the server: containers, memory and disk, the last messages of the bot and
+rem the worker, form submissions and errors of the site, errors of the web server (Caddy).
 cd /d "%~dp0"
 
 rem ssh: Windows has it built in; if not, Git for Windows brings its own.
@@ -15,8 +16,11 @@ if "%SERVER%"=="" (echo [!] deploy.cfg is empty. Delete it and run deploy.bat. &
 
 echo === Server %SERVER% (the server password is asked once) ===
 rem A bot token, if one ever shows up in the messages, is replaced with TOKEN-HIDDEN.
-ssh root@%SERVER% "cd /root/diaspora && (docker compose ps -a; echo --- BOT ---; docker compose logs --no-color --tail=40 bot; echo --- WORKER ---; docker compose logs --no-color --tail=25 worker) 2>&1 | sed -E 's/[0-9]{8,10}:[A-Za-z0-9_-]{30,}/TOKEN-HIDDEN/g'"
+rem Times in the messages are UTC (Budapest winter time minus one hour).
+rem The answer is saved to server_logs.txt next to this file (Claude reads it from there) and shown here.
+ssh root@%SERVER% "cd /root/diaspora && (date -u; uptime; docker compose ps -a; echo --- MEMORY AND DISK ---; free -m; df -h / | tail -1; dmesg -T 2>/dev/null | grep -i -E 'out of memory|killed process' | tail -5; echo --- BOT ---; docker compose logs --no-color --tail=40 bot; echo --- WORKER ---; docker compose logs --no-color --tail=25 worker; echo --- SITE: forms sent and errors, last 36 hours ---; docker compose logs --no-color --timestamps --since 36h web | grep -E 'POST /my/|HTTP/[0-9.]+. [45][0-9][0-9] |Traceback|Error|WORKER|Booting worker|Killed' | tail -80; echo --- CADDY: errors, last 36 hours ---; docker compose logs --no-color --timestamps --since 36h caddy | grep -i -E 'error|too large|aborted|reset' | cut -c1-600 | tail -30) 2>&1 | sed -E 's/[0-9]{8,10}:[A-Za-z0-9_-]{30,}/TOKEN-HIDDEN/g'" > server_logs.txt
+type server_logs.txt
 
 echo.
-echo Copy the text above and send it to Claude.
+echo Saved to server_logs.txt. Tell Claude it is ready - it reads the file itself.
 pause

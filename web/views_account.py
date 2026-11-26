@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_exempt
@@ -37,7 +38,16 @@ from catalog.models import (
 
 from . import telegram
 from .auth import log_in, log_out, login_required, safe_next
-from .forms import MAX_PHOTOS, MAX_VIDEOS, BusinessForm, check_photo, check_video, renamed
+from .forms import (
+    MAX_PHOTOS,
+    MAX_VIDEOS,
+    PHOTO_MAX_BYTES,
+    VIDEO_MAX_BYTES,
+    BusinessForm,
+    check_photo,
+    check_video,
+    renamed,
+)
 from .texts import tr
 from .views import is_bot_agent, photo_url, thumb_url, video_url
 
@@ -479,6 +489,35 @@ def over_daily_limit(user):
     return Business.objects.filter(owner=user, created_at__gte=since).count() >= settings.LISTINGS_PER_DAY
 
 
+SENT_FORMS_KEY = "sent_forms"  # в сессии: номера уже принятых отправок анкеты
+SENT_FORMS_KEPT = 8
+
+
+REPEAT_SECONDS = 120
+
+
+def _just_saved(user, data):
+    """Точно такое же объявление (название, раздел, адрес) этот человек создал только что."""
+    since = timezone.now() - timedelta(seconds=REPEAT_SECONDS)
+    return Business.objects.filter(
+        owner=user, name=data["name"], category_id=data["category"], address=data.get("address", ""), created_at__gte=since
+    ).exists()
+
+
+def _form_errors(form):
+    """Замечания к анкете списком для страницы: [{field, label, text}]; field пустой — замечание ко всей анкете."""
+    rows = []
+    for name, texts in form.errors.items():
+        field = form.fields.get(name)
+        for text in texts:
+            rows.append({
+                "field": "" if name == "__all__" else name,
+                "label": str(field.label or "") if field is not None else "",
+                "text": str(text),
+            })
+    return rows
+
+
 @login_required
 def business_form(request, pk=None):
     lang = request.site_lang
@@ -514,9 +553,23 @@ def business_form(request, pk=None):
         "keep_city": business.city_id if business else None,
     }
 
+    # Страница отправляет анкету сама (form.js) и ждёт короткий ответ: «готово, перейти туда-то» или список
+    # замечаний. Так при обрыве связи отправку можно повторить, а введённое и выбранные файлы не пропадают.
+    # Без JavaScript всё работает по-старому: обычная отправка формы и новая страница в ответ.
+    wants_json = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    done_url = reverse("web:cabinet")
+
+    def finished(ok=True):
+        return JsonResponse({"ok": ok, "redirect": done_url}) if wants_json else redirect(done_url)
+
+    # Повтор той же отправки (ответ потерялся по дороге, страница послала анкету ещё раз) второй раз не сохраняем.
+    submit_id = request.POST.get("submit_id", "")[:40] if request.method == "POST" else ""
+    if submit_id and submit_id in request.session.get(SENT_FORMS_KEY, []):
+        return finished()
+
     if request.method == "POST" and business is None and over_daily_limit(request.tg_user):
         messages.error(request, tr(lang, "limit_per_day", count=settings.LISTINGS_PER_DAY))
-        return redirect("web:cabinet")
+        return finished(ok=False)
     if request.method == "POST":
         form = BusinessForm(request.POST, **options)
         remove_photos = {int(x) for x in request.POST.getlist("remove_photo") if x.isdigit()}
@@ -525,9 +578,15 @@ def business_form(request, pk=None):
         keep_videos = len([v for v in existing_videos if v.pk not in remove_videos])
         photos, videos = _check_uploads(request, form, keep_photos, keep_videos)
         if form.is_valid():
+            if business is None and _just_saved(request.tg_user, form.cleaned_data):
+                return finished()  # двойное нажатие или повтор после обрыва: такая анкета только что сохранена
             _save(request, form, business, photos, videos, remove_photos, remove_videos)
             messages.success(request, tr(lang, "saved_new" if business is None else "saved_edit"))
-            return redirect("web:cabinet")
+            if submit_id:
+                request.session[SENT_FORMS_KEY] = (request.session.get(SENT_FORMS_KEY, []) + [submit_id])[-SENT_FORMS_KEPT:]
+            return finished()
+        if wants_json:
+            return JsonResponse({"ok": False, "errors": _form_errors(form)})
     else:
         initial = _initial(business) if business else ({"languages": [lang]} if kind in kinds.WITH_LANGUAGES else {})
         form = BusinessForm(initial=initial, **options)
@@ -540,6 +599,11 @@ def business_form(request, pk=None):
         "title": tr(lang, "form_edit_title", name=business.name) if business else kinds.tx(lang, f"new.{kind}"),
         "photos": [{"id": p.pk, "url": photo_url(p)} for p in existing_photos],
         "videos": [{"id": v.pk, "url": video_url(v)} for v in existing_videos],
+        # пределы для проверки файлов в браузере, до отправки
+        "limits": {
+            "photos": MAX_PHOTOS, "videos": MAX_VIDEOS,
+            "photo_mb": PHOTO_MAX_BYTES // (1024 * 1024), "video_mb": VIDEO_MAX_BYTES // (1024 * 1024),
+        },
     })
 
 

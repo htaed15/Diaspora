@@ -29,7 +29,7 @@ rem read a path with a drive letter (C:\...) as a server address.
 set "PACK=../diaspora_deploy.tgz"
 set "PACK_WIN=..\diaspora_deploy.tgz"
 del "%PACK_WIN%" >nul 2>&1
-tar -czf "%PACK%" --exclude=.venv --exclude=venv --exclude=.git --exclude=.env --exclude=*.sqlite3 --exclude=__pycache__ --exclude=staticfiles --exclude=media --exclude=backups --exclude=deploy.cfg --exclude=.idea --exclude=.vscode --exclude=.ruff_cache . || goto :fail
+tar -czf "%PACK%" --exclude=.venv --exclude=venv --exclude=.git --exclude=.env --exclude=*.sqlite3 --exclude=__pycache__ --exclude=staticfiles --exclude=media --exclude=backups --exclude=deploy.cfg --exclude=server_logs.txt --exclude=.idea --exclude=.vscode --exclude=.ruff_cache . || goto :fail
 
 echo === Uploading to %SERVER% (the server password is asked twice: upload, then start) ===
 scp "%PACK%" root@%SERVER%:/root/diaspora.tgz || goto :fail

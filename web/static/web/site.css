@@ -75,8 +75,9 @@ h2 { font-size: 1.3rem; }
 .card:hover { text-decoration: none; border-color: var(--line); }
 .card--partner { border-color: var(--partner); background: var(--partner-bg); }
 .card--partner:hover { border-color: var(--partner); }
-.card__media { aspect-ratio: 16 / 9; background: #e9edf3; display: flex; align-items: center; justify-content: center; }
-.card__media img { width: 100%; height: 100%; object-fit: cover; }
+/* фото лежит поверх рамки 16:9: вертикальный снимок (прайс, афиша) обрезается, а не растягивает карточку */
+.card__media { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: #e9edf3; display: flex; align-items: center; justify-content: center; }
+.card__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .card__placeholder { font-size: 2.4rem; font-weight: 800; color: #b5bfcc; }
 .card__body { padding: 14px 16px 16px; }
 .card__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
@@ -197,6 +198,10 @@ h2 { font-size: 1.3rem; }
 .field--error input, .field--error select, .field--error textarea { border-color: #f04438; }
 .form-errors { background: #fdecec; color: #9b1c1c; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
 .form-errors p { margin: 4px 0; }
+.form-errors:focus { outline: none; }
+.form-errors[data-send-errors] { scroll-margin-top: 170px; }  /* шапка сайта не уезжает при прокрутке */
+.form .btn[disabled] { opacity: .65; cursor: progress; }
+.form .send-status:empty { display: none; }
 .checks { display: flex; flex-wrap: wrap; gap: 14px; }
 .check { display: inline-flex !important; align-items: center; gap: 8px; font-weight: 400 !important; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
