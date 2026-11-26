@@ -114,7 +114,7 @@ async def on_category(callback: CallbackQuery, callback_data: kb.CatCb, user: db
         )
         return
     await state.update_data(category_id=info["id"])
-    await safe_edit(callback.message, f"✅ {escape(info['label'])}")
+    await safe_edit(callback.message, escape(info['label']))
     await state.set_state(AddForm.city)
     await ask_city(callback.message, user, ctx="add")
 
@@ -136,7 +136,7 @@ async def on_city(callback: CallbackQuery, callback_data: kb.CityCb, user: db.Us
     if not name:
         return
     await state.update_data(city_id=callback_data.id, city_name="")
-    await safe_edit(callback.message, f"✅ {escape(name)}")
+    await safe_edit(callback.message, escape(name))
     if await db.is_other_city(callback_data.id):
         await state.set_state(AddForm.city_name)
         await callback.message.answer(t(user.lang, "ask_city_name"))
@@ -211,7 +211,7 @@ async def on_served_language(callback: CallbackQuery, callback_data: kb.ServedCb
             await callback.answer(t(user.lang, "err_languages"), show_alert=True)
             return
         await callback.answer()
-        await safe_edit(callback.message, "🗣 " + format_served_langs(selected))
+        await safe_edit(callback.message, t(user.lang, "label_languages") + " " + format_served_langs(selected))
         await ask_hours(callback.message, user, state)
         return
     if callback_data.code in SERVED_LANGS:

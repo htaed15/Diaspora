@@ -45,23 +45,23 @@ def build_card_text(*, lang, name, category, city, description, address="", phon
     if rating_count:
         lines.append(t(lang, "rating_line", stars=stars(rating_avg), avg=f"{rating_avg:.1f}", count=rating_count))
     if is_partner and partner_offer:
-        lines += ["", f"🎁 <b>{escape(partner_offer)}</b>"]
+        lines += ["", f"{t(lang, 'label_offer')} <b>{escape(partner_offer)}</b>"]
     if description:
         if description_limit is not None:
             description = truncate(description, description_limit)
         lines += ["", escape(description)]
     details = []
     if address:
-        details.append(f"📍 {escape(address)}")
+        details.append(f"{t(lang, 'label_address')} {escape(address)}")
     if phone:
-        details.append(f"📞 {escape(phone)}")
+        details.append(f"{t(lang, 'label_phone')} {escape(phone)}")
     if hours:
-        details.append(f"🕒 {escape(hours)}")
+        details.append(f"{t(lang, 'label_hours')} {escape(hours)}")
     served = format_served_langs(languages)
     if served:
-        details.append(f"🗣 {t(lang, 'label_languages')} {served}")
+        details.append(f"{t(lang, 'label_languages')} {served}")
     if no_language_note:
-        details.append(f"💬 {escape(no_language_note)}")
+        details.append(f"{t(lang, 'label_no_language')} {escape(no_language_note)}")
     if details:
         lines += [""] + details
     if is_verified and admin_review:

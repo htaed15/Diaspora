@@ -686,10 +686,13 @@ class FiltersMapPagesTest(TestCase):
             self.assertContains(self.client.get(url), text)
         page = self.client.get("/for-business/")
         self.assertNotContains(page, "Telegram-бот")
-        # цены написаны прямо на странице
-        self.assertContains(page, "9&nbsp;900&nbsp;Ft в месяц")
-        self.assertNotContains(page, "по запросу")
-        self.assertContains(self.client.get("/for-business/?lang=en"), "9,900&nbsp;Ft per month")
+        # цен платных услуг на странице нет: условия сообщаем в ответ на заявку
+        for lang in ("ru", "uk", "en"):
+            text = self.client.get(f"/for-business/?lang={lang}").content.decode()
+            self.assertNotIn("Ft", text, lang)
+            self.assertNotIn("offer__price\">", text.replace('offer__price">Бесплатно', "").replace('offer__price">Безкоштовно', "").replace('offer__price">Free', ""), lang)
+        self.assertContains(page, "Чтобы узнать условия")
+        self.assertContains(self.client.get("/for-business/?lang=en"), "To learn the terms")
         self.assertContains(self.client.get("/privacy/?lang=en"), "Privacy policy")
 
 

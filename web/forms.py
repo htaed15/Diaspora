@@ -19,6 +19,7 @@ from bot.utils import (
     normalize_phone,
     normalize_telegram,
     normalize_website,
+    split_phones,
 )
 from catalog import kinds, services
 from catalog.i18n import SERVED_LANG_LABELS, SERVED_LANGS
@@ -212,7 +213,7 @@ class BusinessForm(forms.Form):
     def clean_description(self):
         text = clean_text(self.cleaned_data["description"])
         if not DESCRIPTION_MIN <= len(text) <= DESCRIPTION_MAX:
-            raise forms.ValidationError(self.fields["description"].label)  # в подписи есть «20–1000 символов»
+            raise forms.ValidationError(self._t("f_description_error", min=DESCRIPTION_MIN, max=DESCRIPTION_MAX, count=len(text)))
         return text
 
     def clean_phone(self):
@@ -221,7 +222,7 @@ class BusinessForm(forms.Form):
             return ""
         phone = normalize_phone(raw)
         if not phone:
-            raise forms.ValidationError(self._t("f_bad_phone"))
+            raise forms.ValidationError(self._t("f_two_phones" if split_phones(raw) else "f_bad_phone"))
         return phone
 
     def _link(self, field_name, normalize):
@@ -266,7 +267,10 @@ class BusinessForm(forms.Form):
             data["city_name"] = ""
         if data.get("address"):
             has_point = data.get("latitude") is not None and data.get("longitude") is not None
-            if not has_point or not data.get("location_ok"):
+            map_failed = self.data.get("location_auto") == "1" and not has_point  # карта на странице не загрузилась
+            if map_failed:
+                data["latitude"] = data["longitude"] = None  # точку по адресу найдёт воркер
+            elif not has_point or not data.get("location_ok"):
                 self.add_error("location_ok", self._t("f_location_error"))
         else:
             data["latitude"] = data["longitude"] = None
@@ -287,7 +291,7 @@ class BusinessForm(forms.Form):
         if needs_contact and not self.errors and not any(data.get(f) for f in ("phone", "telegram", "instagram", "website")):
             raise forms.ValidationError(self._t("f_need_contact"))
         if self.require_consent and not data.get("consent"):
-            self.add_error("consent", self._t("f_consent", brand=settings.PROJECT_NAME))
+            self.add_error("consent", self._t("f_consent_error"))
         return data
 
 

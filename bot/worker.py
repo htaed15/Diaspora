@@ -498,7 +498,7 @@ async def send_event_reminders(bot):
             place = ", ".join(part for part in (reminder["address"], reminder["city"]) if part)
             text = t(
                 lang, "rem_notice", name=escape(reminder["name"]), when=escape(reminder["when"]),
-                place=f"\n📍 {escape(place)}" if place else "",
+                place=f"\n{t(lang, 'label_place')} {escape(place)}" if place else "",
             )
             markup = kb.url_button(t(lang, "btn_view_site"), site_url(reminder["path"]))
             if not await _deliver(bot, reminder["chat_id"], text, markup, "Напоминание о событии"):

@@ -504,15 +504,21 @@ def _just_saved(user, data):
     ).exists()
 
 
+# Замечания к этим полям — полные фразы («Найдите адрес на карте…», «Описание должно быть…»): подпись поля
+# перед ними не нужна. У остальных подпись нужна: «Телефон: Обязательное поле».
+SELF_EXPLAINED = {"location_ok", "consent", "description", "city_name", "address", "starts_at", "salary_to"}
+
+
 def _form_errors(form):
     """Замечания к анкете списком для страницы: [{field, label, text}]; field пустой — замечание ко всей анкете."""
     rows = []
     for name, texts in form.errors.items():
         field = form.fields.get(name)
+        labelled = field is not None and name not in SELF_EXPLAINED
         for text in texts:
             rows.append({
                 "field": "" if name == "__all__" else name,
-                "label": str(field.label or "") if field is not None else "",
+                "label": str(field.label or "") if labelled else "",
                 "text": str(text),
             })
     return rows
@@ -526,6 +532,10 @@ def business_form(request, pk=None):
         business = get_object_or_404(Business.objects.select_related("category__group", "category__parent__group"), pk=pk)
         if business.owner_id != request.tg_user.id:
             raise Http404
+    # Лимит новых объявлений в сутки — сразу, а не после того, как человек заполнил всю анкету
+    if business is None and request.method == "GET" and over_daily_limit(request.tg_user):
+        messages.error(request, tr(lang, "limit_per_day", count=settings.LISTINGS_PER_DAY))
+        return redirect("web:cabinet")
     # Тип анкеты: у существующего объявления он задан разделом, у нового — выбирается первым шагом (?kind=job)
     if business is not None:
         kind = business.kind

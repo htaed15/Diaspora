@@ -159,11 +159,11 @@ def business_list(page_data, mode, key, lang, back_to=None, ad=None):
         builder.row(InlineKeyboardButton(text=label, callback_data=BizCb(id=business_id).pack()))
     nav = []
     if page_data.page > 0:
-        nav.append(InlineKeyboardButton(text="◀️", callback_data=ListCb(mode=mode, key=key, page=page_data.page - 1).pack()))
+        nav.append(InlineKeyboardButton(text="«", callback_data=ListCb(mode=mode, key=key, page=page_data.page - 1).pack()))
     if page_data.pages > 1:
         nav.append(InlineKeyboardButton(text=f"{page_data.page + 1}/{page_data.pages}", callback_data="noop"))
     if page_data.page < page_data.pages - 1:
-        nav.append(InlineKeyboardButton(text="▶️", callback_data=ListCb(mode=mode, key=key, page=page_data.page + 1).pack()))
+        nav.append(InlineKeyboardButton(text="»", callback_data=ListCb(mode=mode, key=key, page=page_data.page + 1).pack()))
     if nav:
         builder.row(*nav)
     if ad:
@@ -196,7 +196,7 @@ def public_rows(card, lang, site_url=""):
 def review_stars(business_id):
     builder = InlineKeyboardBuilder()
     for value in range(1, 6):
-        builder.button(text="⭐" * value, callback_data=StarCb(id=business_id, value=value))
+        builder.button(text="★" * value, callback_data=StarCb(id=business_id, value=value))
     builder.adjust(1)
     return builder.as_markup()
 
@@ -232,7 +232,7 @@ def done(lang):
 def served_languages(selected, lang):
     builder = InlineKeyboardBuilder()
     for code in SERVED_LANGS:
-        mark = "✅ " if code in selected else "▫️ "
+        mark = "✓ " if code in selected else ""
         builder.button(text=mark + SERVED_LANG_LABELS[code], callback_data=ServedCb(code=code))
     builder.adjust(4)
     builder.row(InlineKeyboardButton(text=t(lang, "btn_done"), callback_data=ServedCb(code="done").pack()))
@@ -398,7 +398,7 @@ def moderation(business_id, lang, live=False):
 def subscriptions(items, lang):
     builder = InlineKeyboardBuilder()
     for subscription_id, label in items:
-        builder.button(text=f"🔕 {label}"[:60], callback_data=SubCb(a="off", t=subscription_id))
+        builder.button(text=t(lang, "btn_unsub_item", label=label)[:60], callback_data=SubCb(a="off", t=subscription_id))
     builder.button(text=t(lang, "btn_sub_add"), callback_data=SubCb(a="add"))
     builder.adjust(1)
     return builder.as_markup()

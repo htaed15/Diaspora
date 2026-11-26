@@ -11,6 +11,7 @@ from .utils import (
     normalize_phone,
     normalize_telegram,
     normalize_website,
+    split_phones,
     parse_links,
     truncate,
     validate_description,
@@ -91,6 +92,29 @@ class ValidatorsTest(unittest.TestCase):
         self.assertEqual(normalize_website("http://mysalon.hu/menu"), "http://mysalon.hu/menu")
         self.assertIsNone(normalize_website("не сайт"))
 
+    def test_what_people_really_type(self):
+        # венгерская запись через косую черту и пометки мессенджеров
+        self.assertEqual(normalize_phone("06 30/123-4567"), "06 30/123-4567")
+        self.assertEqual(normalize_phone("+36 30 123 4567 (Viber)"), "+36 30 123 4567")
+        self.assertEqual(normalize_phone("тел.: +36 70 123 4567"), "+36 70 123 4567")
+        self.assertEqual(normalize_phone("WhatsApp +380 67 123 45 67"), "+380 67 123 45 67")
+        self.assertIsNone(normalize_phone("+36 70 123 4567, +36 30 765 4321"))
+        self.assertEqual(split_phones("+36 70 123 4567, +36 30 765 4321"), ["+36 70 123 4567", "+36 30 765 4321"])
+        self.assertEqual(split_phones("+36 70 123 4567"), [])
+        # Telegram: ссылка с параметрами, приглашение в группу, номер телефона
+        self.assertEqual(normalize_telegram("https://t.me/multi_market?start=site"), "multi_market")
+        self.assertEqual(normalize_telegram("https://t.me/+AbCdEfGh123"), "+AbCdEfGh123")
+        self.assertEqual(normalize_telegram("t.me/joinchat/AbCdEfGh12"), "joinchat/AbCdEfGh12")
+        self.assertEqual(normalize_telegram("https://t.me/s/multi_market"), "multi_market")
+        self.assertEqual(normalize_telegram("+36 70 123 4567"), "+36701234567")
+        self.assertIsNone(normalize_telegram("+36"))
+        # Instagram: ссылка из приложения, вкладка профиля, история; пост — не профиль
+        self.assertEqual(normalize_instagram("https://www.instagram.com/multi.market?igsh=MTN2c2"), "multi.market")
+        self.assertEqual(normalize_instagram("https://instagram.com/multi.market/reels/"), "multi.market")
+        self.assertEqual(normalize_instagram("instagram.com/stories/multi.market/3412/"), "multi.market")
+        self.assertIsNone(normalize_instagram("https://www.instagram.com/p/C1abcDEF/"))
+        self.assertEqual(normalize_website("мойсайт.рф"), "https://мойсайт.рф")
+
     def test_parse_links(self):
         links, unknown = parse_links("@my_salon\ninstagram.com/my_salon\nmysalon.hu\nщось")
         self.assertEqual(links, {"telegram": "my_salon", "instagram": "my_salon", "website": "https://mysalon.hu"})
@@ -139,7 +163,7 @@ class CardsTest(unittest.TestCase):
 
     def test_links(self):
         links = build_links("en", telegram="my_salon", website="https://x.hu", maps_url="https://maps")
-        self.assertEqual([label for label, _ in links], ["Telegram", "🌐 Website", "📍 Directions"])
+        self.assertEqual([label for label, _ in links], ["Telegram", "Website", "Directions"])
         self.assertEqual(links[0][1], "https://t.me/my_salon")
 
 
@@ -154,8 +178,8 @@ class BadgesTest(unittest.TestCase):
             brand="Diasporain", is_partner=True, partner_offer="−10% <на первый>", is_verified=True,
             admin_review="Проверили лично", rating_avg=4.5, rating_count=12, no_language_note="Меню на английском",
         )
-        self.assertIn("⭐ Партнёр Diasporain", text)
-        self.assertIn("✅ Проверено Diasporain", text)
+        self.assertIn("Партнёр Diasporain", text)
+        self.assertIn("Проверено Diasporain", text)
         self.assertIn("отзывов: 12", text)
         self.assertIn("&lt;на первый&gt;", text)
         self.assertIn("Проверили лично", text)

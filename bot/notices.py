@@ -9,8 +9,10 @@ def listing_message(item, lang, header="", link=""):
     """Короткая карточка: название, раздел и город, главное (зарплата, дата, цена), начало описания.
     item — словарь из catalog.companion.brief()."""
     lines = [header] if header else []
-    badge = ("⭐ " if item.get("is_partner") else "") + ("✅ " if item.get("is_verified") else "")
-    lines.append(f"{badge}<b>{escape(item['name'])}</b>")
+    lines.append(f"<b>{escape(item['name'])}</b>")
+    marks = [t(lang, key) for key, on in (("mark_partner", item.get("is_partner")), ("mark_verified", item.get("is_verified"))) if on]
+    if marks:
+        lines.append(" · ".join(marks))
     place = f"{escape(item['category'])} · {escape(item['city'])}"
     if item.get("rating"):
         place += f" · ★ {item['rating']}"

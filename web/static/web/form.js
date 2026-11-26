@@ -34,6 +34,19 @@
   var map = null;
   var marker = null;
   var busy = false;
+  var auto = form.querySelector("[name=location_auto]");
+  // Библиотека карты подключена обычным тегом перед этим файлом: если её нет сейчас, она не загрузилась совсем
+  var mapLibrary = typeof L !== "undefined";
+  if (!mapLibrary && auto) { auto.value = "1"; }
+
+  // Карта не загрузилась (сервис карт недоступен с этого телефона): не держим человека — адрес примем без
+  // метки, точку по адресу найдёт сервер.
+  function noMap() {
+    if (auto) { auto.value = "1"; }
+    mapBox.hidden = true;
+    confirmBox.hidden = true;
+    status.textContent = message("no-map");
+  }
 
   function message(name) { return box.getAttribute("data-msg-" + name) || ""; }
 
@@ -71,6 +84,7 @@
   }
 
   function reset(text) {
+    if (auto && mapLibrary) { auto.value = ""; }
     lat.value = "";
     lng.value = "";
     ok.checked = false;
@@ -147,6 +161,7 @@
       cityName.focus();
       return;
     }
+    if (!mapLibrary) { noMap(); return; }  // без карты искать точку незачем: её найдёт сервер
     if (busy) { return; }
     busy = true;
     reset(message("search"));
@@ -159,7 +174,7 @@
         // ничего не нашлось — показываем карту страны, точку автор ставит сам
         var known = data && data.lat !== null && data.lat !== undefined;
         var point = known ? [data.lat, data.lng] : [47.16, 19.5];
-        if (!showMap(point, known ? data.zoom : 7)) { status.textContent = ""; return; }
+        if (!showMap(point, known ? data.zoom : 7)) { noMap(); return; }
         if (known && data.found) {
           // дом, улица или хотя бы центр города: метка стоит, автор её поправляет и подтверждает
           placeMarker(point);
@@ -189,6 +204,25 @@
     var saved = [parseFloat(lat.value), parseFloat(lng.value)];
     var checked = ok.checked;
     if (showMap(saved, 17)) { placeMarker(saved); ok.checked = checked; status.textContent = message("found"); }
+  }
+
+  // --- описание: сколько символов набрано из скольких можно ---
+  var description = form.querySelector("textarea[name=description]");
+  if (description) {
+    var MIN_TEXT = 20;
+    var MAX_TEXT = 1000;
+    var counter = document.createElement("p");
+    counter.className = "hint text-count";
+    counter.setAttribute("aria-live", "polite");
+    description.removeAttribute("maxlength");  // лишнее браузер обрезал бы молча; лучше показать счётчик
+    description.parentNode.insertBefore(counter, description.nextSibling);
+    var count = function () {
+      var length = description.value.trim().replace(/[ \t]+/g, " ").length;
+      counter.textContent = length + " / " + MAX_TEXT;
+      counter.classList.toggle("text-count--bad", length > MAX_TEXT || (length > 0 && length < MIN_TEXT));
+    };
+    description.addEventListener("input", count);
+    count();
   }
 })();
 

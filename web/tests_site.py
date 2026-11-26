@@ -232,6 +232,7 @@ class FormSendTest(Base):
         self.assertIn("name", fields)
         self.assertIn("location_ok", fields)
         self.assertTrue(fields["name"]["label"])
+        self.assertEqual(fields["location_ok"]["label"], "")  # фраза и так понятна без подписи поля
         self.assertFalse(Business.objects.filter(owner=self.user).exists())
         # лишний файл — замечание ко всей анкете
         photos = [SimpleUploadedFile(f"p{i}.jpg", jpeg(), content_type="image/jpeg") for i in range(6)]
@@ -263,11 +264,43 @@ class FormSendTest(Base):
             self.assertTrue(reply["ok"], reply)
         self.assertEqual(self.salon.photos.count(), before + 1)
 
+    def test_contacts_as_people_type_them(self):
+        self.login(self.user)
+        reply = self.client.post("/my/new/?kind=business&lang=ru", self.data(phone="+36 70 123 4567, +36 30 765 4321"), **self.AJAX).json()
+        self.assertEqual([row["text"] for row in reply["errors"]], ["Здесь помещается один номер. Второй можно написать в описании."])
+        reply = self.client.post("/my/new/?kind=business&lang=ru", self.data(
+            phone="06 30/123-4567 (Viber)", telegram="https://t.me/+AbCdEfGh123",
+            instagram="https://www.instagram.com/multi.market/reels/?igsh=MTN2", website="facebook.com/multimarket",
+        ), **self.AJAX).json()
+        self.assertTrue(reply["ok"], reply)
+        shop = Business.objects.get(name="Магазин Тест")
+        self.assertEqual((shop.phone, shop.telegram, shop.instagram, shop.website),
+                         ("06 30/123-4567", "+AbCdEfGh123", "multi.market", "https://facebook.com/multimarket"))
+        page = self.client.get(f"/b/{shop.id}/", HTTP_USER_AGENT=BROWSER).content.decode()
+        self.assertIn('href="tel:06301234567"', page)
+        self.assertIn('href="https://t.me/+AbCdEfGh123"', page)
+
     def test_daily_limit_answer_leads_to_cabinet(self):
         self.login(self.user)
         with override_settings(LISTINGS_PER_DAY=0):
             reply = self.client.post("/my/new/?kind=business", self.data(), **self.AJAX).json()
-        self.assertEqual(reply, {"ok": False, "redirect": "/my/"})
+            self.assertEqual(reply, {"ok": False, "redirect": "/my/"})
+            # и анкету заполнять не дают — сразу кабинет с объяснением
+            for path in ("/my/new/", "/my/new/?kind=job"):
+                response = self.client.get(path + "&lang=ru" if "?" in path else path + "?lang=ru", follow=True)
+                self.assertEqual(response.request["PATH_INFO"], "/my/")
+                self.assertContains(response, "За сутки можно добавить не больше 0 объявлений")
+        self.assertEqual(self.client.get("/my/new/").status_code, 200)
+
+    def test_address_without_pin_when_map_did_not_load(self):
+        self.login(self.user)
+        no_point = self.data(latitude="", longitude="", location_ok="")
+        reply = self.client.post("/my/new/?kind=business&lang=ru", no_point, **self.AJAX).json()
+        self.assertEqual([row["field"] for row in reply["errors"]], ["location_ok"])  # карта была — метку надо подтвердить
+        reply = self.client.post("/my/new/?kind=business", {**no_point, "location_auto": "1"}, **self.AJAX).json()
+        self.assertTrue(reply["ok"], reply)
+        shop = Business.objects.get(name="Магазин Тест")
+        self.assertEqual((shop.address, shop.latitude, shop.geocoded_address), ("Király utca 10", None, ""))  # точку найдёт воркер
 
     def test_form_page_carries_limits_and_texts_for_the_page_script(self):
         self.login(self.user)

@@ -228,10 +228,9 @@ def site_url(path=""):
 
 
 def list_label(name, priority, is_verified, rating_avg, rating_count):
-    """Строка в списке: партнёр — ⭐, проверено — ✅, рейтинг — в конце."""
-    prefix = "⭐ " if priority == 2 else ("✅ " if is_verified else "")
+    """Строка в списке: название и рейтинг в конце (партнёры и так стоят первыми)."""
     suffix = f" · ★{rating_avg:.1f}" if rating_count else ""
-    return truncate(prefix + name, 60) + suffix
+    return truncate(name, 60) + suffix
 
 
 def _page(qs, page, title):
@@ -254,7 +253,7 @@ def _attach_ad(result, lang, city_id, category_id=None):
     result.ad_text = f"{t(lang, 'ad_prefix')}: {text}"
     if ad.url:
         # Через сайт, если он есть, — чтобы считать переходы
-        result.ad = (f"📢 {truncate(ad.title, 40)}", site_url(f"go/ad/{ad.id}/") or ad.url)
+        result.ad = (f"{t(lang, 'ad_prefix')}: {truncate(ad.title, 40)}", site_url(f"go/ad/{ad.id}/") or ad.url)
     return result
 
 

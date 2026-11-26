@@ -39,8 +39,10 @@
         {# место на карте: появляется, когда вписан адрес #}
         <div class="field locate{% if field.errors %} field--error{% endif %}" data-locate hidden
              data-msg-found="{{ T.loc_found }}" data-msg-street="{{ T.loc_street }}" data-msg-city="{{ T.loc_city_only }}" data-msg-manual="{{ T.loc_manual }}" data-msg-search="{{ T.loc_searching }}"
-             data-msg-changed="{{ T.loc_changed }}" data-msg-need-city="{{ T.f_city_name_error }}">
+             data-msg-changed="{{ T.loc_changed }}" data-msg-need-city="{{ T.f_city_name_error }}" data-msg-no-map="{{ T.loc_no_map }}">
           {{ form.latitude }}{{ form.longitude }}
+          {# карта не загрузилась (нет связи с сервисом карт): адрес принимаем без метки, точку найдёт воркер #}
+          <input type="hidden" name="location_auto" value="">
           <p class="locate__title">{{ T.loc_title }}</p>
           <button class="btn btn--ghost" type="button" data-locate-find>{{ T.loc_find }}</button>
           <p class="hint" data-locate-status aria-live="polite"></p>

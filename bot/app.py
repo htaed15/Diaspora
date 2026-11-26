@@ -51,9 +51,9 @@ async def on_error(event: ErrorEvent):
     update = event.update
     try:
         if update.callback_query:
-            await update.callback_query.answer("⚠️ Error. /start", show_alert=True)
+            await update.callback_query.answer("Error. /start", show_alert=True)
         elif update.message:
-            await update.message.answer("⚠️ Щось пішло не так · Что-то пошло не так · Something went wrong. /start")
+            await update.message.answer("Щось пішло не так · Что-то пошло не так · Something went wrong. /start")
     except Exception:  # noqa: BLE001 — ответить не удалось, ошибка уже в логе
         pass
     return True

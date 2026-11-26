@@ -93,8 +93,7 @@ class CategoryGroup(TranslatedName):
         ordering = ["order", "name_uk"]
 
     def label(self, lang="uk"):
-        name = self.get_name(lang)
-        return f"{self.emoji} {name}" if self.emoji else name
+        return self.get_name(lang)  # смайлики в названиях разделов не показываем ни на сайте, ни в боте
 
 
 class Category(TranslatedName):
@@ -124,8 +123,7 @@ class Category(TranslatedName):
         ordering = ["order", "name_uk"]
 
     def label(self, lang="uk"):
-        name = self.get_name(lang)
-        return f"{self.emoji} {name}" if self.emoji else name
+        return self.get_name(lang)  # смайлики в названиях разделов не показываем ни на сайте, ни в боте
 
     def __str__(self):
         base = super().__str__()

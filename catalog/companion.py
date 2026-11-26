@@ -208,7 +208,7 @@ def unsubscribe(user_id, subscription_id, lang):
 def subscription_groups(lang):
     """Надразделы для выбора подписки в боте."""
     return [
-        (group.id, f"{group.emoji} {group.get_name(lang)}".strip())
+        (group.id, group.get_name(lang))
         for group in CategoryGroup.objects.filter(is_active=True).order_by("order", "name_uk")
     ]
 

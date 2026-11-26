@@ -268,6 +268,11 @@ TEXTS = {
     },
     "loc_title": {"uk": "Місце на карті", "ru": "Место на карте", "en": "Place on the map"},
     "loc_find": {"uk": "Знайти на карті", "ru": "Найти на карте", "en": "Find on the map"},
+    "loc_no_map": {
+        "uk": "Карта зараз не завантажилася — нічого страшного: точку за адресою ми знайдемо самі.",
+        "ru": "Карта сейчас не загрузилась — ничего страшного: точку по адресу мы найдём сами.",
+        "en": "The map didn't load right now — no problem: we'll find the spot from the address ourselves.",
+    },
     "loc_searching": {"uk": "Шукаємо адресу…", "ru": "Ищем адрес…", "en": "Looking up the address…"},
     "loc_found": {
         "uk": "Перевірте мітку. Якщо вона стоїть не там — перетягніть її або натисніть на потрібне місце.",
@@ -338,6 +343,16 @@ TEXTS = {
     "f_photos": {"uk": "Фото (JPG або PNG, до 5 штук, до 10 МБ)", "ru": "Фото (JPG или PNG, до 5 штук, до 10 МБ)", "en": "Photos (JPG or PNG, up to 5, up to 10 MB)"},
     "f_videos": {"uk": "Відео (MP4 або MOV, до 2 штук, до 20 МБ)", "ru": "Видео (MP4 или MOV, до 2 штук, до 20 МБ)", "en": "Videos (MP4 or MOV, up to 2, up to 20 MB)"},
     "f_remove": {"uk": "Видалити", "ru": "Удалить", "en": "Remove"},
+    "f_consent_error": {
+        "uk": "Щоб опублікувати оголошення, поставте позначку згоди внизу анкети.",
+        "ru": "Чтобы опубликовать объявление, поставьте отметку согласия внизу анкеты.",
+        "en": "To publish the listing, tick the consent box at the bottom of the form.",
+    },
+    "f_description_error": {
+        "uk": "Опис має бути від {min} до {max} символів, зараз {count}.",
+        "ru": "Описание должно быть от {min} до {max} символов, сейчас {count}.",
+        "en": "The description must be {min} to {max} characters long; it is {count} now.",
+    },
     "f_consent": {
         "uk": "Я погоджуюся на публікацію цих даних у каталозі, на сайті та в каналах {brand}",
         "ru": "Я согласен на публикацию этих данных в каталоге, на сайте и в каналах {brand}",
@@ -348,6 +363,11 @@ TEXTS = {
         "uk": "Потрібен хоча б один контакт: телефон, Telegram, Instagram або сайт.",
         "ru": "Нужен хотя бы один контакт: телефон, Telegram, Instagram или сайт.",
         "en": "At least one contact is needed: phone, Telegram, Instagram or website.",
+    },
+    "f_two_phones": {
+        "uk": "Тут поміщається один номер. Другий можна написати в описі.",
+        "ru": "Здесь помещается один номер. Второй можно написать в описании.",
+        "en": "This field takes one number. Add the second one to the description.",
     },
     "f_bad_phone": {
         "uk": "Це не схоже на номер телефону. Приклад: +36 30 123 4567. Якщо телефону немає — залиште поле порожнім.",

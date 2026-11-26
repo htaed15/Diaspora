@@ -375,6 +375,8 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 
 /* анкета: название города и место на карте */
 .form .hint { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
+.form .text-count { text-align: right; font-variant-numeric: tabular-nums; }
+.form .text-count--bad { color: #b42318; font-weight: 600; }
 .form [hidden] { display: none !important; }
 .locate { background: var(--bg); border-radius: var(--radius); padding: 14px !important; }
 .locate__title { font-weight: 600; margin: 0 0 8px; }

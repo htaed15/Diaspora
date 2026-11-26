@@ -223,8 +223,8 @@ class CompanionBotTest(TestCase):
         Business.objects.filter(pk=self.job.pk).update(expires_at=timezone.now() - timedelta(hours=2))
         run(owner.cmd_my, chat.message("/my"), user)
         names = labels(chat.last[2])
-        self.assertIn("Демо: Повар в кафе — ⌛ срок показа истёк", names)
-        self.assertIn("Демо: Перукарня «Оксана» — ✅ опубликовано", names)
+        self.assertIn("Демо: Повар в кафе — срок показа истёк", names)
+        self.assertIn("Демо: Перукарня «Оксана» — опубликовано", names)
 
         run(owner.on_listing, chat.press(), kb.MyCb(id=self.job.id, action="open"), user)
         _kind, text, markup = chat.last
@@ -241,7 +241,7 @@ class CompanionBotTest(TestCase):
 
         run(owner.on_listing, chat.press(), kb.MyCb(id=self.salon.id, action="hide"), user)
         self.assertEqual(Business.objects.get(pk=self.salon.pk).status, "hidden")
-        self.assertIn("🙈 скрыто", chat.last[1])
+        self.assertIn("скрыто", chat.last[1])
         run(owner.on_listing, chat.press(), kb.MyCb(id=self.salon.id, action="show"), user)
         self.assertEqual(Business.objects.get(pk=self.salon.pk).status, "approved")
 
@@ -281,7 +281,7 @@ class CompanionBotTest(TestCase):
         shown = chat.last[2]
         self.assertEqual(labels(shown)[0], "Instagram")  # ссылки объявления остались
         self.assertIn("Нет контактов", labels(shown))
-        self.assertIn("✍️ Своя причина", labels(shown))
+        self.assertIn("Своя причина", labels(shown))
         self.assertEqual(Business.objects.get(pk=business.pk).status, "pending")  # пока ничего не решено
 
         run(moderation.on_moderate, chat.press(reply_markup=shown), kb.ModCb(id=business.id, action="r_contacts"), moderator, state)
@@ -304,7 +304,7 @@ class CompanionBotTest(TestCase):
         card = kb.moderation(business.id, "ru")
         run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
         run(moderation.on_moderate, chat.press(reply_markup=chat.last[2]), kb.ModCb(id=business.id, action="back"), moderator, state)
-        self.assertEqual(labels(chat.last[2]), ["✅ Одобрить", "❌ Отклонить"])
+        self.assertEqual(labels(chat.last[2]), ["Одобрить", "Отклонить"])
 
         run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="custom"), moderator, state)
         self.assertEqual(state.state, ModForm.reason)
@@ -318,6 +318,15 @@ class CompanionBotTest(TestCase):
         self.assertEqual(Business.objects.get(pk=business.pk).status, "rejected")
         self.assertIn("уже рассмотрена", chat.texts("alert")[-1])
 
+    def test_bot_texts_have_no_emoji(self):
+        import re
+
+        from .texts import LANG_PROMPT, TEXTS
+        emoji = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u26FF\u2700-\u27BF\u2B00-\u2BFF\u2300-\u23FF\uFE0F]")
+        found = {key: text for key, variants in TEXTS.items() for text in variants.values() if emoji.search(text.replace("✓", ""))}
+        self.assertEqual(found, {})
+        self.assertIsNone(emoji.search(LANG_PROMPT))
+
     # --- без проверки до публикации (PREMODERATION=0) ---
 
     @override_settings(PREMODERATION=False)
@@ -330,8 +339,8 @@ class CompanionBotTest(TestCase):
         run(worker.notify_admins_about_site_listings, bot)
         (chat_id, text, markup), = bot.sent
         self.assertEqual(chat_id, ADMIN_ID)
-        self.assertIn(f"🆕 Новое объявление #{business.id} — уже на сайте", text)
-        self.assertEqual(labels(markup)[-2:], ["👌 Оставить", "❌ Снять с сайта"])
+        self.assertIn(f"Новое объявление #{business.id} — уже на сайте", text)
+        self.assertEqual(labels(markup)[-2:], ["Оставить", "Снять с сайта"])
         run(worker.notify_admins_about_site_listings, bot)
         self.assertEqual(len(bot.sent), 1)  # второй раз карточка не приходит
 
@@ -340,7 +349,7 @@ class CompanionBotTest(TestCase):
         state = State()
         run(moderation.on_moderate, chat.press(reply_markup=markup), kb.ModCb(id=business.id, action="approve"), moderator, state)
         self.assertEqual(Business.objects.get(pk=business.pk).status, "approved")
-        self.assertIn("👌 Оставлено на сайте", chat.last[1])
+        self.assertIn("Оставлено на сайте", chat.last[1])
 
         # правка владельца: объявление остаётся на сайте, админу приходит «изменено»
         Business.objects.filter(pk=business.pk).update(created_at=timezone.now() - timedelta(hours=2))
@@ -350,27 +359,27 @@ class CompanionBotTest(TestCase):
         business.save()
         self.assertEqual(business.status, "approved")
         run(worker.notify_admins_about_site_listings, bot)
-        self.assertIn(f"✏️ Объявление #{business.id} изменено — уже на сайте", bot.sent[-1][1])
+        self.assertIn(f"Объявление #{business.id} изменено — уже на сайте", bot.sent[-1][1])
 
         # «Снять с сайта» с причиной: объявление отклонено, владелец узнаёт причину на своём языке
         card = bot.sent[-1][2]
         run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
         self.assertIn("Не по правилам", labels(chat.last[2]))
         run(moderation.on_moderate, chat.press(reply_markup=chat.last[2]), kb.ModCb(id=business.id, action="back"), moderator, state)
-        self.assertEqual(labels(chat.last[2]), ["👌 Оставить", "❌ Снять с сайта"])
+        self.assertEqual(labels(chat.last[2]), ["Оставить", "Снять с сайта"])
         run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="r_rules"), moderator, state)
         business.refresh_from_db()
         self.assertEqual(business.status, "rejected")
         self.assertFalse(business.owner_notified)
-        self.assertIn("❌ Отклонено", chat.last[1])
+        self.assertIn("Отклонено", chat.last[1])
 
         # отклонённое после правки ждёт решения даже без проверки до публикации
         business.submit()
         business.save()
         self.assertEqual(business.status, "pending")
         run(worker.notify_admins_about_site_listings, bot)
-        self.assertIn(f"✏️ Заявка #{business.id} изменена", bot.sent[-1][1])
-        self.assertEqual(labels(bot.sent[-1][2])[-2:], ["✅ Одобрить", "❌ Отклонить"])
+        self.assertIn(f"Заявка #{business.id} изменена", bot.sent[-1][1])
+        self.assertEqual(labels(bot.sent[-1][2])[-2:], ["Одобрить", "Отклонить"])
 
     @override_settings(PREMODERATION=True)
     def test_with_review_published_listing_cannot_be_taken_down_from_old_card(self):
@@ -400,7 +409,7 @@ class CompanionBotTest(TestCase):
         self.start(chat, user, companion.subscribe_payload("g", self.jobs.id, self.budapest.id, "HU"))
         self.assertIn("Подписка оформлена: Вакансии · Будапешт", chat.texts()[0])
         subscription = Subscription.objects.get(user_id=user.id)
-        self.assertEqual(labels(chat.last[2]), ["🔕 Вакансии · Будапешт", "➕ Подписаться на раздел"])
+        self.assertEqual(labels(chat.last[2]), ["Отписаться: Вакансии · Будапешт", "Подписаться на раздел"])
         self.start(chat, user, companion.subscribe_payload("g", self.jobs.id, self.budapest.id, "HU"))
         self.assertTrue(any("Вы уже подписаны" in text for text in chat.texts()))
         self.start(chat, user, "sub_g999999_0_HU")
@@ -419,7 +428,7 @@ class CompanionBotTest(TestCase):
 
         run(subs.on_subscription, chat.press(), kb.SubCb(a="off", t=subscription.id), user)
         self.assertEqual(Subscription.objects.filter(user_id=user.id).count(), 1)
-        self.assertEqual(labels(chat.last[2])[0], "🔕 Жильё · Венгрия")
+        self.assertEqual(labels(chat.last[2])[0], "Отписаться: Жильё · Венгрия")
 
     def test_event_reminder_from_site_link(self):
         chat, user = self.person(5040)
@@ -474,7 +483,7 @@ class CompanionBotTest(TestCase):
         salon = Business.objects.get(pk=self.salon.pk)
         self.assertEqual(salon.status, "rejected")
         self.assertIn("не работает или неактуально", salon.reject_reason)
-        self.assertIn("🙈 Скрыто", chat.last[1])
+        self.assertIn("Скрыто", chat.last[1])
         run(admin.on_complaint, chat.press(), kb.CmpCb(id=complaint.id, a="keep"), moderator)
         self.assertIn("уже рассмотрели", chat.texts("alert")[-1])
 
@@ -561,27 +570,27 @@ class CompanionBotTest(TestCase):
 
             reader_texts = [text for text, _ in by_chat[5090]]
             self.assertEqual(len(reader_texts), 3)
-            self.assertIn("🆕 Новое в разделе «Вакансии · Будапешт»", reader_texts[0])
+            self.assertIn("Новое в разделе «Вакансии · Будапешт»", reader_texts[0])
             self.assertIn("<b>Бариста в кофейню</b>", reader_texts[0])
             self.assertIn("350", reader_texts[0])  # зарплата — в карточке
             open_button, unsubscribe = buttons(by_chat[5090][0][1])
             self.assertEqual(open_button.url, f"https://example.test/b/{job.id}/")
             self.assertTrue(unsubscribe.callback_data.startswith("sub:bye:"))
-            self.assertIn("🔔 Напоминание: «Демо: Вечер живой музыки»", reader_texts[1])
+            self.assertIn("Напоминание: «Демо: Вечер живой музыки»", reader_texts[1])
             self.assertIn("Неделю назад вы смотрели контакты «Демо: Перукарня «Оксана»»", reader_texts[2])
             self.assertEqual(len(buttons(by_chat[5090][2][1])), 6)  # пять оценок и «не обращался»
 
-            self.assertEqual([text for text, _ in by_chat[5091]][0][:14], "⭐ Партнерство ")  # владельцу — на его языке
+            self.assertEqual([text for text, _ in by_chat[5091]][0][:12], "Партнерство ")  # владельцу — на его языке
             self.assertIn("@support", by_chat[5091][0][0])
 
             admin_texts = [text for text, _ in by_chat[ADMIN_ID]]
-            self.assertIn(f"⚠️ Жалоба #{complaint.id} на объявление «Демо: Кафе «Варенична»»", admin_texts[0])
+            self.assertIn(f"Жалоба #{complaint.id} на объявление «Демо: Кафе «Варенична»»", admin_texts[0])
             self.assertIn("Причина: неверные данные", admin_texts[0])
             self.assertIn("«Телефон не отвечает»", admin_texts[0])
-            self.assertEqual(labels(by_chat[ADMIN_ID][0][1])[:2], ["🙈 Скрыть", "✅ Оставить"])
-            self.assertIn("💼 Заявка на продвижение", admin_texts[1])
+            self.assertEqual(labels(by_chat[ADMIN_ID][0][1])[:2], ["Скрыть", "Оставить"])
+            self.assertIn("Заявка на продвижение", admin_texts[1])
             self.assertIn("знак «Проверено»", admin_texts[1])
-            self.assertIn("⏳ Партнёрство", admin_texts[2])
+            self.assertIn("Партнёрство", admin_texts[2])
             self.assertIn("Сводка за 7 дней", admin_texts[3])
 
             # второй круг ничего не повторяет
