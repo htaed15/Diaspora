@@ -305,13 +305,16 @@ MENU_LANG = "menu:lang"
 REJECT_REASONS = ("contacts", "details", "duplicate", "category", "rules")
 
 
-def companion_menu(lang, app_url="", site_url=""):
-    """Меню под приветствием. «Открыть каталог» открывает сайт внутри Telegram (нужен адрес с https)."""
+def companion_menu(lang, app_url="", site_url="", add_url=""):
+    """Меню под приветствием. «Открыть каталог» открывает сайт внутри Telegram (нужен адрес с https),
+    «Добавить объявление» — сразу анкету там же: вход на сайт происходит сам, без пароля."""
     builder = InlineKeyboardBuilder()
     if app_url:
         builder.button(text=t(lang, "btn_catalog"), web_app=WebAppInfo(url=app_url))
     elif site_url:
         builder.button(text=t(lang, "btn_open_site"), url=site_url)
+    if add_url:
+        builder.button(text=t(lang, "btn_add_site"), web_app=WebAppInfo(url=add_url))
     builder.button(text=t(lang, "btn_my_listings"), callback_data=MENU_MY)
     builder.button(text=t(lang, "btn_my_subs"), callback_data=MENU_SUBS)
     builder.button(text=t(lang, "btn_language"), callback_data=MENU_LANG)
@@ -339,13 +342,26 @@ def shared_listing(lang, url="", bot_url="", brand=""):
     return builder.as_markup() if (url or bot_url) else None
 
 
-def my_listings(items, lang, add_url=""):
+def add_listing(lang, app_add_url="", site_add_url=""):
+    """Кнопка «Добавить объявление»: анкета внутри Telegram, а без https-адреса — обычная ссылка на сайт."""
+    builder = InlineKeyboardBuilder()
+    _add_button(builder, lang, app_add_url, site_add_url)
+    return builder.as_markup() if (app_add_url or site_add_url) else None
+
+
+def _add_button(builder, lang, app_add_url="", site_add_url=""):
+    if app_add_url:
+        builder.button(text=t(lang, "btn_add_site"), web_app=WebAppInfo(url=app_add_url))
+    elif site_add_url:
+        builder.button(text=t(lang, "btn_add_site"), url=site_add_url)
+
+
+def my_listings(items, lang, app_add_url="", site_add_url=""):
     builder = InlineKeyboardBuilder()
     for item in items:
         label = f"{item['name'][:40]} — {t(lang, 'status_' + item['status'])}"
         builder.button(text=label, callback_data=MyCb(id=item["id"], action="open"))
-    if add_url:
-        builder.button(text=t(lang, "btn_add_site"), url=add_url)
+    _add_button(builder, lang, app_add_url, site_add_url)
     builder.adjust(1)
     return builder.as_markup()
 

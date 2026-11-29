@@ -18,11 +18,12 @@ router = Router(name="owner")
 
 async def show_list(message: Message, user: db.UserCtx, lang: str, edit=False):
     items = await store.owner_listings(user.id, lang)
-    add_url = db.site_url("/my/new/")
+    # «Добавить объявление» открывает анкету прямо в Telegram (вход сам), без https — ссылку на сайт
+    app_add, site_add = db.app_url("/my/new/"), db.site_url("/my/new/")
     if items:
-        text, markup = t(lang, "my_list_title"), kb.my_listings(items, lang, add_url)
+        text, markup = t(lang, "my_list_title"), kb.my_listings(items, lang, app_add, site_add)
     else:
-        text, markup = t(lang, "my_none"), kb.url_button(t(lang, "btn_add_site"), add_url)
+        text, markup = t(lang, "my_none"), kb.add_listing(lang, app_add, site_add)
     if edit:
         await safe_edit(message, text, markup)
     else:

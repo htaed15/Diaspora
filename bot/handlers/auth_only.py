@@ -23,13 +23,22 @@ from .common import pick_lang, privacy_text, remove_markup
 router = Router(name="auth_only")
 
 
+# Ссылки для рассылки владельцам: t.me/<бот>?start=add — анкета сразу внутри Telegram, вход без пароля.
+# add_job / add_housing / add_event открывают анкету нужного типа.
+ADD_LINKS = {"add": "", "add_business": "business", "add_job": "job", "add_housing": "housing", "add_event": "event"}
+
+
 def app_url():
     """Страница, которая открывает сайт внутри Telegram уже со входом. Пусто, пока у сайта нет адреса с https."""
-    return db.site_url("/app/")
+    return db.app_url()
+
+
+def add_path(kind=""):
+    return "/my/new/" + (f"?kind={kind}" if kind else "")
 
 
 def menu_markup(lang):
-    return kb.companion_menu(lang, app_url=app_url(), site_url=db.site_url())
+    return kb.companion_menu(lang, app_url=app_url(), site_url=db.site_url(), add_url=db.app_url(add_path()))
 
 
 async def show_menu(message: Message, lang: str, key="companion_start"):
@@ -69,6 +78,14 @@ async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, comma
         return
     if args == "my":
         await owner.show_list(message, user, lang)
+        return
+    if args in ADD_LINKS:  # ссылка из приглашения: сразу кнопка с анкетой нужного типа
+        path = add_path(ADD_LINKS[args])
+        await set_menu_button(bot, message.chat.id, lang)
+        await message.answer(
+            t(lang, "companion_add", name=escape(settings.PROJECT_NAME)),
+            reply_markup=kb.add_listing(lang, db.app_url(path), db.site_url(path)),
+        )
         return
     if args == "subs":
         await subs.show_list(message, user, lang)

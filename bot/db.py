@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
 from math import ceil
+from urllib.parse import urlencode
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -225,6 +226,15 @@ def site_url(path=""):
     if not base.startswith("https://"):
         return ""
     return f"{base}/{path.lstrip('/')}"
+
+
+def app_url(next_path=""):
+    """Сайт внутри Telegram (кнопка-WebApp): /app/ сам входит на сайт по данным Telegram и открывает next_path.
+    Пусто, если у сайта нет адреса с https — такую кнопку Telegram не примет."""
+    base = site_url("/app/")
+    if not base or not next_path:
+        return base
+    return f"{base}?{urlencode({'next': next_path})}"
 
 
 def list_label(name, priority, is_verified, rating_avg, rating_count):

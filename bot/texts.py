@@ -452,18 +452,35 @@ TEXTS = {
     },
     # === бот-помощник сайта (BOT_MODE=auth): меню, объявления владельца, подписки, напоминания, оценки ===
     "companion_start": {
-        "uk": "Це бот сайту {name}.\n\nЩо він робить:\n• підтверджує вхід на сайт;\n"
+        "uk": "Це бот сайту {name}.\n\nЩо він робить:\n"
+              "• допомагає додати оголошення: кнопка «Додати оголошення» відкриє анкету просто в Telegram, без пароля;\n"
+              "• підтверджує вхід на сайт;\n"
               "• повідомляє про ваші оголошення: опубліковано, відхилено, закінчується строк, новий відгук;\n"
               "• надсилає нові оголошення з розділів, на які ви підписані;\n"
               "• нагадує про події за день до початку.\n\nКаталог і оголошення — на сайті.",
-        "ru": "Это бот сайта {name}.\n\nЧто он делает:\n• подтверждает вход на сайт;\n"
+        "ru": "Это бот сайта {name}.\n\nЧто он делает:\n"
+              "• помогает добавить объявление: кнопка «Добавить объявление» откроет анкету прямо в Telegram, без пароля;\n"
+              "• подтверждает вход на сайт;\n"
               "• сообщает о ваших объявлениях: опубликовано, отклонено, кончается срок, новый отзыв;\n"
               "• присылает новые объявления из разделов, на которые вы подписаны;\n"
               "• напоминает о событиях за день до начала.\n\nКаталог и объявления — на сайте.",
-        "en": "This is the {name} website bot.\n\nWhat it does:\n• confirms your sign-in to the website;\n"
+        "en": "This is the {name} website bot.\n\nWhat it does:\n"
+              "• helps you add a listing: the “Add a listing” button opens the form right in Telegram, no password needed;\n"
+              "• confirms your sign-in to the website;\n"
               "• tells you about your listings: published, rejected, about to expire, new review;\n"
               "• sends new listings from the sections you follow;\n"
               "• reminds you about events a day before they start.\n\nThe directory and listings are on the website.",
+    },
+    "companion_add": {
+        "uk": "Розміщення в {name} безкоштовне. Натисніть кнопку нижче — анкета відкриється просто в Telegram, "
+              "вхід уже виконано, пароль не потрібен.\n\nПісля публікації я повідомлятиму про нові відгуки, "
+              "а для вакансій і житла — нагадаю, коли закінчується строк.",
+        "ru": "Размещение в {name} бесплатное. Нажмите кнопку ниже — анкета откроется прямо в Telegram, "
+              "вход уже выполнен, пароль не нужен.\n\nПосле публикации я буду сообщать о новых отзывах, "
+              "а для вакансий и жилья — напомню, когда кончается срок.",
+        "en": "Listing on {name} is free. Press the button below and the form opens right in Telegram — "
+              "you are already signed in, no password needed.\n\nOnce it is published I will tell you about new reviews "
+              "and, for jobs and housing, remind you when the listing is about to expire.",
     },
     "companion_hint": {
         "uk": "Я не веду листування — лише сповіщення та вхід на сайт. Ось що можна зробити:",

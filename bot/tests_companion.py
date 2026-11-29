@@ -169,8 +169,11 @@ class CompanionBotTest(TestCase):
         self.start(chat, user, bot=bot)
         _kind, text, markup = chat.last
         self.assertIn("Це бот сайту Diasporain", text)
-        catalog, mine, my_subs, language = buttons(markup)
+        self.assertIn("Додати оголошення", text)
+        catalog, add, mine, my_subs, language = buttons(markup)
         self.assertEqual(catalog.web_app.url, "https://example.test/app/")  # сайт внутри Telegram, уже со входом
+        # анкета тоже внутри Telegram: /app/ входит на сайт сам и открывает /my/new/
+        self.assertEqual((add.text, add.web_app.url), ("Додати оголошення", "https://example.test/app/?next=%2Fmy%2Fnew%2F"))
         self.assertEqual([mine.callback_data, my_subs.callback_data, language.callback_data],
                          [kb.MENU_MY, kb.MENU_SUBS, kb.MENU_LANG])
         self.assertEqual(bot.menu_buttons[0]["chat_id"], 5001)
@@ -178,7 +181,28 @@ class CompanionBotTest(TestCase):
         # любое другое сообщение — та же подсказка с меню, без «каталога в чате»
         run(auth_only.any_message, chat.message("привіт"), user, State())
         self.assertIn("не веду листування", chat.last[1])
-        self.assertEqual(len(buttons(chat.last[2])), 4)
+        self.assertEqual(len(buttons(chat.last[2])), 5)
+
+    def test_add_links_open_the_form_in_telegram(self):
+        # ссылки из приглашений: t.me/<бот>?start=add, add_job, add_housing, add_event
+        chat, user = self.person(5005, language="ru")
+        bot = Bot()
+        for arg, url in (
+            ("add", "https://example.test/app/?next=%2Fmy%2Fnew%2F"),
+            ("add_job", "https://example.test/app/?next=%2Fmy%2Fnew%2F%3Fkind%3Djob"),
+            ("add_housing", "https://example.test/app/?next=%2Fmy%2Fnew%2F%3Fkind%3Dhousing"),
+            ("add_event", "https://example.test/app/?next=%2Fmy%2Fnew%2F%3Fkind%3Devent"),
+        ):
+            self.start(chat, user, arg, bot=bot)
+            self.assertIn("Размещение в Diasporain бесплатное", chat.last[1])
+            (button,) = buttons(chat.last[2])
+            self.assertEqual((button.text, button.web_app.url), ("Добавить объявление", url))
+        self.assertEqual(bot.menu_buttons[-1]["menu_button"].web_app.url, "https://example.test/app/")
+        # без https-адреса — обычная ссылка на сайт не получится (Telegram её не примет), но текст приходит
+        with self.settings(SITE_URL="http://localhost:8000"):
+            self.start(chat, user, "add_job", bot=Bot())
+        self.assertIn("Размещение в Diasporain бесплатное", chat.last[1])
+        self.assertIsNone(chat.last[2])
 
     def test_without_https_site_there_is_no_web_app_button(self):
         chat, user = self.person(5002)
@@ -217,7 +241,7 @@ class CompanionBotTest(TestCase):
         chat, user = self.person(5010)
         run(owner.cmd_my, chat.message("/my"), user)
         self.assertIn("пока нет объявлений", chat.last[1])
-        self.assertEqual(buttons(chat.last[2])[0].url, "https://example.test/my/new/")
+        self.assertEqual(buttons(chat.last[2])[0].web_app.url, "https://example.test/app/?next=%2Fmy%2Fnew%2F")
 
         Business.objects.filter(pk__in=[self.job.pk, self.salon.pk]).update(owner_id=user.id)
         Business.objects.filter(pk=self.job.pk).update(expires_at=timezone.now() - timedelta(hours=2))

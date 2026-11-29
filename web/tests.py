@@ -905,6 +905,17 @@ class CompanionSiteTest(TestCase):
         self.assertNotIn("tg_user_id", self.client.session)
         blocked.delete()
 
+    def test_add_button_in_bot_opens_the_form_signed_in(self):
+        # кнопка «Добавить объявление» в боте: /app/?next=/my/new/?kind=job — вход по данным Telegram и сразу анкета
+        response = self.client.get("/app/", {"next": "/my/new/?kind=job"})
+        self.assertContains(response, 'value="/my/new/?kind=job"')
+        login = self.client.post("/app/login/", {"init_data": self.init_data(), "next": "/my/new/?kind=job"})
+        self.assertEqual(login.json(), {"status": "ok", "next": "/my/new/?kind=job"})
+        self.assertEqual(self.client.get("/my/new/?kind=job").status_code, 200)
+        # уже вошёл — /app/ сразу ведёт в анкету; на чужой сайт не уводит
+        self.assertEqual(self.client.get("/app/", {"next": "/my/new/?kind=job"})["Location"], "/my/new/?kind=job")
+        self.assertEqual(self.client.get("/app/", {"next": "https://evil.test/"})["Location"], "/")
+
     def test_bot_language_opens_site_in_that_language(self):
         TelegramUser.objects.create(telegram_id=6100, language="uk")
         response = self.client.post("/app/login/", {"init_data": self.init_data()})
