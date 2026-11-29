@@ -146,27 +146,25 @@ def home(request):
     lang = ctx["lang"]
     qs = _published(ctx)
     city_part = get_place(request).city_part
-    # ряды по типам: ближайшие события, свежие вакансии, жильё — листаются вбок
+    # ряд ближайших событий листается вбок. Вакансий, жилья и мест на главной нет (решение от 26.11.2026):
+    # главная — для партнёров, заведений, рекламы, позже новостей; остальное — в своих надразделах.
     rows = []
     for title, kind, objects in (
         ("home_events", kinds.EVENT,
          _of_kinds(qs, [kinds.EVENT]).filter(starts_at__gte=timezone.now()).order_by("starts_at", "id")[:HOME_ROW]),
-        ("home_jobs", kinds.JOB, _of_kinds(qs, [kinds.JOB]).order_by(*lf.ORDER_NEW)[:HOME_ROW]),
-        ("home_housing", kinds.HOUSING, _of_kinds(qs, [kinds.HOUSING]).order_by(*lf.ORDER_NEW)[:HOME_ROW]),
     ):
         items = [_item(b, lang) for b in objects]
         if items:
             rows.append({"title": tr(lang, title), "items": items, "url": _group_url(kind, city_part)})
-    # партнёры — отдельным рядом; остальные заведения, услуги и места — по 20 на страницу, сначала новые
-    rest = qs.exclude(priority=2)
-    if rows:
-        rest = rest.exclude(pk__in=_of_kinds(qs, [kinds.EVENT, kinds.JOB, kinds.HOUSING]).values("pk"))
-    page = Paginator(rest.order_by("-approved_at", "-id"), PAGE_SIZE).get_page(request.GET.get("page"))
+    # Ниже — только заведения, мастера, услуги и перевозки (решение от 26.11.2026): туристических мест на
+    # главной нет, они в своём надразделе. Партнёры — первым рядом, дальше «Проверено», потом новые.
+    businesses = _of_kinds(qs, [kinds.BUSINESS])
+    page = Paginator(businesses.exclude(priority=2).order_by(*lf.ORDER_NEW), PAGE_SIZE).get_page(request.GET.get("page"))
     ctx.update(
-        partners=[_item(b, lang) for b in qs.filter(priority=2).order_by("-rating_avg", "name")[:PARTNERS_ROW]],
+        partners=[_item(b, lang) for b in businesses.filter(priority=2).order_by("-rating_avg", "name")[:PARTNERS_ROW]],
         rows=rows,
         newest=[_item(b, lang) for b in page.object_list],
-        newest_title=tr(lang, "new_title_rest") if rows else "",
+        newest_title=tr(lang, "new_title_rest"),
         page=page,
         ad=_ad(ctx),
         total=qs.count(),
@@ -320,7 +318,12 @@ def category(request, slug, city_slug=None):
     lang = ctx["lang"]
     place = get_place(request)
     section = cat.parent or cat
-    children = list(section.children.filter(is_active=True).order_by("order", "name_uk"))
+    # чипы подразделов — только те, где есть объявления в выбранном месте (и открытый сейчас)
+    counts = queries.category_counts(queries.in_category(_published(ctx), section.id))
+    children = [
+        c for c in section.children.filter(is_active=True).order_by("order", "name_uk")
+        if counts.get(c.id) or c.id == cat.id
+    ]
     city_part = place.city_part
     chips = [{"url": f"/c/{section.slug}/{city_part}", "label": tr(lang, "all_in_section"), "active": cat.id == section.id}]
     chips += [{"url": f"/c/{c.slug}/{city_part}", "label": c.get_name(lang), "active": c.id == cat.id} for c in children]
@@ -395,10 +398,14 @@ def business(request, pk):
         "hours_text": "" if kind == kinds.EVENT and not obj.starts_at else obj.hours,
         "hours_label": kinds.tx(lang, hours_key) if hours_key in kinds.TEXTS else tr(lang, "hours"),
         "item": _item(obj, lang),
+        # все подразделы объявления: «Маникюр и педикюр, Брови и ресницы»
+        "categories_label": ", ".join(c.get_name(lang) for c in obj.all_categories()),
         "description": obj.get_description(lang),
         "meta_description": " ".join(obj.get_description(lang).split()),  # без переносов строк
         "photos": [url for url in (photo_url(p) for p in obj.photos.all()) if url],
         "videos": [url for url in (video_url(v) for v in obj.videos.all()) if url],
+        # автор и лицензия чужих фото (Викисклад) — подпись под галереей обязательна по лицензии
+        "photo_credits": [(p.credit, p.source_url) for p in obj.photos.all() if p.credit],
         # «хлебные крошки» ведут в раздел в городе объявления
         "crumbs": _crumbs(lang, section.group, section, f"{obj.city.slug}/"),
         "category_slug": f"{obj.category.slug}/{obj.city.slug}" if obj.category_id != section.id else "",
@@ -693,7 +700,14 @@ def sitemap_xml(request):
         sections[cat.id] = cat
     city_slugs = dict(City.objects.values_list("id", "slug"))
     group_city, cat_city = set(), set()
-    for category_id, city_id in published.values_list("category_id", "city_id").distinct():
+    pairs = set(published.values_list("category_id", "city_id").distinct())
+    # подразделы, где объявление стоит дополнительно, тоже не пустые
+    pairs |= set(
+        Business.extra_categories.through.objects.filter(business__in=published.values("id"))
+        .values_list("category_id", "business__city_id")
+        .distinct()
+    )
+    for category_id, city_id in pairs:
         cat = sections.get(category_id)
         if cat is None:
             continue

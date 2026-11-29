@@ -539,3 +539,72 @@
     try { start(); } catch (e) { plainSubmit(); }
   });
 })();
+
+// Выбор категории в два шага: раздел, потом до трёх его подразделов. Без JavaScript видны все подразделы,
+// сервер берёт только отмеченные в выбранном разделе.
+(function () {
+  var form = document.querySelector("[data-biz-form]");
+  var box = form && form.querySelector("[data-subcats]");
+  var section = form && form.querySelector("[name=section]");
+  if (!box || !section) { return; }
+  var max = parseInt(box.getAttribute("data-max"), 10) || 3;
+  var groups = box.querySelectorAll("[data-section]");
+  var empty = box.querySelector("[data-subcats-empty]");
+  box.classList.add("is-live");
+
+  function current() {
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].getAttribute("data-section") === section.value) { return groups[i]; }
+    }
+    return null;
+  }
+
+  // не больше трёх отметок: остальные пункты гаснут; «Другое» — отдельно от подразделов
+  function limit(group) {
+    if (!group) { return; }
+    var boxes = group.querySelectorAll("input[type=checkbox]");
+    var ticked = 0;
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].checked && !boxes[i].hasAttribute("data-other")) { ticked++; }
+    }
+    for (var j = 0; j < boxes.length; j++) {
+      var off = !boxes[j].checked && !boxes[j].hasAttribute("data-other") && ticked >= max;
+      boxes[j].disabled = off;
+      boxes[j].parentNode.classList.toggle("is-off", off);
+    }
+  }
+
+  function show() {
+    var group = current();
+    for (var i = 0; i < groups.length; i++) {
+      var mine = groups[i] === group;
+      groups[i].hidden = !mine;
+      if (!mine) {  // отметки в другом разделе не нужны
+        var boxes = groups[i].querySelectorAll("input[type=checkbox]");
+        for (var j = 0; j < boxes.length; j++) { boxes[j].checked = false; boxes[j].disabled = false; }
+      }
+    }
+    // у раздела без подразделов («Другая работа») выбирать больше нечего
+    box.hidden = !!section.value && !group;
+    if (empty) { empty.hidden = !!section.value; }
+    limit(group);
+  }
+
+  box.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input || input.type !== "checkbox") { return; }
+    var group = current();
+    if (!group) { return; }
+    if (input.checked) {
+      var boxes = group.querySelectorAll("input[type=checkbox]");
+      for (var i = 0; i < boxes.length; i++) {
+        var other = boxes[i].hasAttribute("data-other");
+        // «Другое» снимает подразделы, подраздел снимает «Другое»
+        if (boxes[i] !== input && (input.hasAttribute("data-other") ? !other : other)) { boxes[i].checked = false; }
+      }
+    }
+    limit(group);
+  });
+  section.addEventListener("change", show);
+  show();
+})();

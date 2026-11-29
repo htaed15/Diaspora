@@ -23,7 +23,7 @@ from bot.utils import (
 )
 from catalog import kinds, services
 from catalog.i18n import SERVED_LANG_LABELS, SERVED_LANGS
-from catalog.models import Category, City
+from catalog.models import MAX_CATEGORIES, Category, City
 
 from .texts import tr
 
@@ -38,32 +38,41 @@ def section_kind(section):
     return section.group.kind if section.group_id else kinds.BUSINESS
 
 
-def category_choices(lang, kind=kinds.BUSINESS):
-    """Список для выбора в анкете — только разделы этого типа анкеты, сгруппированные по надразделам:
-    «Заведения › Еда» → подкатегории; разделы без подкатегорий — прямо под названием надраздела."""
+def section_tree(lang, kind=kinds.BUSINESS):
+    """Разделы этого типа анкеты, сгруппированные по надразделам, с подразделами — для выбора в два шага:
+    [(название надраздела, [{"id", "label", "subs": [(id, название)], "other": bool}])].
+    «Другое» — это сам раздел: его предлагаем, если в разделе нет своего «Другие …»."""
     sections = (
         Category.objects.filter(is_active=True, parent__isnull=True)
         .select_related("group")
         .prefetch_related("children")
         .order_by("group__order", "order", "name_uk")
     )
-    choices = []
-    plain = {}  # надраздел → разделы без подкатегорий
+    groups, by_name = [], {}
     for section in sections:
         if section_kind(section) != kind:
             continue
-        group_name = section.group.get_name(lang) if section.group and section.group.is_active else ""
+        group_name = section.group.get_name(lang) if section.group and section.group.is_active else tr(lang, "cat_other")
         children = sorted((c for c in section.children.all() if c.is_active), key=lambda c: (c.order, c.name_uk))
-        if children:
-            title = f"{group_name} › {section.get_name(lang)}" if group_name else section.get_name(lang)
-            choices.append((title, [(c.id, c.get_name(lang)) for c in children]))
-        else:
-            key = group_name or tr(lang, "cat_other")
-            if key not in plain:
-                plain[key] = []
-                choices.append((key, plain[key]))
-            plain[key].append((section.id, section.get_name(lang)))
-    return choices
+        entry = {
+            "id": section.id,
+            "label": section.get_name(lang),
+            "subs": [(c.id, c.get_name(lang)) for c in children],
+            "other": bool(children) and not any("other" in c.slug.split("-") for c in children),
+        }
+        if group_name not in by_name:
+            by_name[group_name] = []
+            groups.append((group_name, by_name[group_name]))
+        by_name[group_name].append(entry)
+    return groups
+
+
+def category_fields(business):
+    """Раздел и отмеченные подразделы объявления — для анкеты при правке."""
+    category = business.category
+    section_id = category.parent_id or category.id
+    checked = [c.id for c in business.all_categories()]
+    return {"section": section_id, "subcats": checked}
 
 
 def city_choices(lang, keep_id=None):
@@ -80,7 +89,9 @@ def city_choices(lang, keep_id=None):
 
 class BusinessForm(forms.Form):
     name = forms.CharField(max_length=NAME_MAX)
-    category = forms.TypedChoiceField(coerce=int)
+    # категория выбирается в два шага: раздел, потом до трёх его подразделов (или «Другое» — сам раздел)
+    section = forms.TypedChoiceField(coerce=int)
+    subcats = forms.TypedMultipleChoiceField(coerce=int, required=False)
     city = forms.TypedChoiceField(coerce=int)
     # название города, если выбран «Другой город»
     city_name = forms.CharField(max_length=services.CITY_NAME_MAX, required=False)
@@ -103,17 +114,30 @@ class BusinessForm(forms.Form):
 
     # порядок полей на странице; дополнительные поля типа встают на место "*"
     ORDER = [
-        "name", "category", "starts_at", "*", "city", "city_name", "address", "latitude", "longitude", "location_ok",
+        "name", "section", "subcats", "starts_at", "*", "city", "city_name", "address", "latitude", "longitude", "location_ok",
         "hours", "phone", "telegram", "instagram", "website", "languages", "description", "no_language_note", "consent",
     ]
 
-    def __init__(self, *args, lang="ru", require_consent=True, keep_city=None, kind=kinds.BUSINESS, **kwargs):
+    def __init__(
+        self, *args, lang="ru", require_consent=True, keep_city=None, kind=kinds.BUSINESS, keep_category=None, **kwargs
+    ):
         super().__init__(*args, **kwargs)
         self.lang = lang
         self.kind = kind
         self.require_consent = require_consent
+        self.keep_category = keep_category  # основной подраздел при правке остаётся основным
         self._build_for_kind()
-        self.fields["category"].choices = category_choices(lang, kind)
+        self.section_groups = section_tree(lang, kind)
+        self.sections = {s["id"]: s for _name, items in self.section_groups for s in items}
+        self.fields["section"].choices = [("", tr(lang, "f_section_pick"))] + [
+            (name, [(s["id"], s["label"]) for s in items]) for name, items in self.section_groups
+        ]
+        self.fields["subcats"].choices = [
+            (value, label)
+            for s in self.sections.values()
+            for value, label in [*s["subs"], *([(s["id"], tr(lang, "f_subcat_other"))] if s["other"] else [])]
+        ]
+        self.max_categories = MAX_CATEGORIES
         self.fields["city"].choices = city_choices(lang, keep_city)
         # «Другой город» есть в каждой стране; по этим id страница показывает поле для названия
         self.other_city_ids = list(
@@ -127,8 +151,9 @@ class BusinessForm(forms.Form):
         self.fields["city_name"].label = tr(lang, "f_city_name")
         self.fields["city_name"].widget.attrs["placeholder"] = tr(lang, "f_city_name_hint")
         self.fields["location_ok"].label = tr(lang, "f_location_ok")
+        self.fields["subcats"].label = tr(lang, "f_subcats", max=MAX_CATEGORIES)
         labels = {
-            "name": "f_name", "category": "f_category", "city": "f_city", "address": "f_address", "phone": "f_phone",
+            "name": "f_name", "section": "f_section", "city": "f_city", "address": "f_address", "phone": "f_phone",
             "telegram": "f_telegram", "instagram": "f_instagram", "website": "f_website", "languages": "f_languages",
             "hours": "f_hours", "description": "f_description", "no_language_note": "f_no_language",
         }
@@ -181,6 +206,48 @@ class BusinessForm(forms.Form):
         for name in self.ORDER:
             order.extend(extra if name == "*" else [name])
         self.order_fields([name for name in order if name in self.fields])
+
+    def subcat_groups(self):
+        """Подразделы для шаблона: по разделам, с отметками (из отправленной анкеты или из объявления)."""
+        if self.is_bound:
+            checked = {int(x) for x in self.data.getlist("subcats") if str(x).isdigit()}
+        else:
+            checked = set(self.initial.get("subcats") or [])
+        return [
+            {
+                "id": s["id"],
+                "label": s["label"],
+                "subs": [{"id": i, "label": label, "checked": i in checked} for i, label in s["subs"]],
+                "other": s["other"],
+                "other_checked": s["id"] in checked,
+            }
+            for s in self.sections.values()
+            if s["subs"]
+        ]
+
+    def _clean_categories(self, data):
+        """Основная категория и дополнительные подразделы из выбранного раздела и отметок."""
+        section = self.sections.get(data.get("section"))
+        if section is None:
+            return
+        if not section["subs"]:  # раздел без подразделов («Другая работа»)
+            data["category"], data["extra_categories"] = section["id"], []
+            return
+        ticked = set(data.get("subcats") or [])
+        # в порядке каталога; отметки в других разделах (выбрали раздел, потом передумали) не считаются
+        chosen = [i for i, _label in section["subs"] if i in ticked]
+        if not chosen:
+            if section["id"] in ticked:  # «Другое» — объявление стоит в самом разделе
+                data["category"], data["extra_categories"] = section["id"], []
+            else:
+                self.add_error("subcats", self._t("f_subcats_error"))
+            return
+        if len(chosen) > MAX_CATEGORIES:
+            self.add_error("subcats", self._t("f_subcats_max", max=MAX_CATEGORIES, count=len(chosen)))
+            return
+        main = self.keep_category if self.keep_category in chosen else chosen[0]
+        data["category"] = main
+        data["extra_categories"] = [i for i in chosen if i != main]
 
     def extra_bound(self):
         """Дополнительные поля типа — для шаблона: выводятся одной сеткой в две колонки."""
@@ -260,6 +327,7 @@ class BusinessForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        self._clean_categories(data)
         if data.get("city") in self.other_city_ids:
             if not data.get("city_name"):
                 self.add_error("city_name", self._t("f_city_name_error"))

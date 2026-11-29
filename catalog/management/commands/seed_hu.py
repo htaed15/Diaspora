@@ -11,6 +11,7 @@ from catalog.models import (
     Ad,
     Business,
     BusinessPhoto,
+    BotState,
     BusinessVideo,
     Category,
     CategoryGroup,
@@ -21,6 +22,7 @@ from catalog.models import (
 )
 from catalog.seed_data import (
     CATALOG,
+    CATALOG_REVISION,
     CITIES_HU,
     COUNTRY_HU,
     DEMO_BUSINESSES,
@@ -29,11 +31,14 @@ from catalog.seed_data import (
     DEMO_REVIEWS,
     DEMO_VIDEOS,
     GROUP_KINDS,
+    LISTING_MOVES,
     REMOVED_GROUPS,
     RETIRED,
+    SECTION_MOVES,
 )
 
 DEMO_MEDIA_DIR = Path(__file__).resolve().parent.parent.parent / "demo_media"
+REVISION_KEY = "catalog_revision"  # в BotState: какая версия дерева из seed_data.py уже записана в базу
 
 
 def upsert(model, lookup, defaults, update):
@@ -59,6 +64,9 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         update = options["update"]
+        # Новая версия дерева (CATALOG_REVISION): один раз переписываем названия, порядок и место разделов
+        # и подкатегорий, как с --update, и делаем разовые переносы объявлений.
+        new_revision = BotState.get(REVISION_KEY) != str(CATALOG_REVISION)
         uk, ru, en = COUNTRY_HU["names"]
         country = upsert(
             Country,
@@ -82,7 +90,7 @@ class Command(BaseCommand):
                 CategoryGroup,
                 {"slug": group_slug},
                 {"emoji": group_emoji, "name_uk": g_uk, "name_ru": g_ru, "name_en": g_en, "order": group_order},
-                update,
+                update or new_revision,
             )
             # тип анкеты (вакансия, событие, жильё, место) задаётся кодом, а не админкой
             kind = GROUP_KINDS.get(group_slug, "business")
@@ -93,7 +101,7 @@ class Command(BaseCommand):
                 existing = Category.objects.filter(slug=slug).first()
                 # Раздел впервые попадает в надраздел (база создана до надразделов) —
                 # берём из seed_data его название, порядок и подкатегории, как при --update.
-                regroup = update or (existing is not None and existing.group_id is None)
+                regroup = update or new_revision or (existing is not None and existing.group_id is None)
                 parent = upsert(
                     Category,
                     {"slug": slug},
@@ -103,15 +111,19 @@ class Command(BaseCommand):
                 )
                 section_order += 1
                 for child_order, (child_slug, (c_uk, c_ru, c_en)) in enumerate(children):
-                    # подкатегория, переехавшая в другой раздел, тоже обновляется
+                    # подкатегория, переехавшая в другой раздел (или бывший раздел), тоже обновляется
                     moved = Category.objects.filter(slug=child_slug).exclude(parent=parent).exists()
                     upsert(
                         Category,
                         {"slug": child_slug},
-                        {"parent": parent, "name_uk": c_uk, "name_ru": c_ru, "name_en": c_en, "order": child_order},
+                        {"parent": parent, "group": None, "name_uk": c_uk, "name_ru": c_ru, "name_en": c_en,
+                         "order": child_order},
                         regroup or moved,
                     )
 
+        if new_revision:
+            self._one_time_moves()
+            BotState.set(REVISION_KEY, CATALOG_REVISION)
         self._retire_sections()
         self._remove_groups()
 
@@ -148,7 +160,9 @@ class Command(BaseCommand):
                     business.save()
                     created += 1
                 else:
-                    # демо из прежних версий: добавляем точку на карте и поля анкеты по типу
+                    # демо из прежних версий: подраздел из нового дерева, точка на карте и поля анкеты по типу
+                    if business.category.slug != item["category"]:
+                        business.category = Category.objects.get(slug=item["category"])
                     if business.latitude is None:
                         business.address = item["address"]
                         business.latitude, business.longitude = item["latitude"], item["longitude"]
@@ -195,6 +209,18 @@ class Command(BaseCommand):
             path = stored(f"{key}.mp4")
             if path:
                 BusinessVideo.objects.create(business=business, video=path)
+
+    def _one_time_moves(self):
+        """Переносы при переходе на новую версию дерева: объявления прямо в разделе, который получил
+        подразделы, — в подраздел; отдельные объявления — по началу названия."""
+        for section_slug, target_slug in SECTION_MOVES.items():
+            target = Category.objects.filter(slug=target_slug).first()
+            if target is not None:
+                Business.objects.filter(category__slug=section_slug).update(category=target)
+        for from_slug, name_start, target_slug in LISTING_MOVES:
+            target = Category.objects.filter(slug=target_slug).first()
+            if target is not None:
+                Business.objects.filter(category__slug=from_slug, name__startswith=name_start).update(category=target)
 
     def _retire_sections(self):
         """Убирает разделы из RETIRED, когда в них не осталось подкатегорий: заведения и реклама переезжают."""

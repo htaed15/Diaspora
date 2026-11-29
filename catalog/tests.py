@@ -84,14 +84,14 @@ class CatalogGroupsTest(TestCase):
         call_command("seed_hu", verbosity=0)
         section = Category.objects.get(slug="services")
         self.assertEqual(section.group.slug, "services")
-        self.assertEqual(section.name_ru, "Деловые услуги")
+        self.assertEqual(section.name_ru, "Право, финансы, бизнес")
 
     def test_transport_becomes_group(self):
         """Старая база: «Перевозки» — раздел с подкатегориями. После seed — надраздел, раздел удалён."""
         old = Category.objects.create(slug="transport", name_uk="Перевезення", name_ru="Перевозки")
         trips = Category.objects.get(slug="to-ukraine")
         Category.objects.filter(slug__in=["to-ukraine", "parcels", "taxi-transfer", "moving"]).update(parent=old, group=None)
-        business = Business.objects.get(category=trips)
+        business = Business.objects.get(name="Демо: Перевезення Будапешт — Київ")
         business.category = old
         business.save()
         call_command("seed_hu", verbosity=0)
@@ -117,8 +117,44 @@ class CatalogGroupsTest(TestCase):
         self.assertEqual(club.category.group.slug, "events")
         self.assertEqual(
             set(Category.objects.filter(group=places).values_list("slug", flat=True)),
-            {"attractions", "museums", "castles", "baths", "parks", "viewpoints", "with-kids", "tours"},
+            {"attractions", "museums", "baths", "parks", "with-kids", "day-trips", "markets-food", "tours"},
         )
+
+    def test_new_tree_applied_once(self):
+        """База со старым деревом (до 26.11.2026): новая версия переписывает названия и место разделов один раз,
+        объявление прямо в «Заводе и складе» уходит в «Операторов», Danich Olha — в «Тритментологов»."""
+        from .models import BotState
+
+        places = CategoryGroup.objects.get(slug="places")
+        Category.objects.filter(slug="castles").update(parent=None, group=places, name_ru="Замки")
+        Category.objects.filter(slug="sport").update(parent=Category.objects.get(slug="leisure"), group=None)
+        Category.objects.filter(slug="food").update(name_ru="Еда")
+        budapest = City.objects.get(slug="budapest")
+        factory, hair = Category.objects.get(slug="jobs-factory"), Category.objects.get(slug="hairdressers")
+        job = Business.objects.create(name="Оператор станка", category=factory, city=budapest, status="approved")
+        olha = Business.objects.create(
+            name="Danich Olha — Hair Treatment Specialist", category=hair, city=budapest, status="approved"
+        )
+        BotState.set("catalog_revision", 1)
+        call_command("seed_hu", verbosity=0)
+        castles = Category.objects.get(slug="castles")
+        self.assertEqual((castles.parent.slug, castles.group_id, castles.name_ru), ("attractions", None, "Замки и дворцы"))
+        sport = Category.objects.get(slug="sport")
+        self.assertEqual((sport.parent_id, sport.group.slug), (None, "venues"))
+        self.assertEqual(Category.objects.get(slug="food").name_ru, "Продукты и еда на заказ")
+        job.refresh_from_db()
+        olha.refresh_from_db()
+        self.assertEqual((job.category.slug, olha.category.slug), ("job-operators", "hair-treatment"))
+        self.assertEqual(BotState.get("catalog_revision"), "2")
+        # второй запуск ничего не переносит: «Другое» в разделе остаётся «Другим»
+        other = Business.objects.create(name="Наладчик", category=factory, city=budapest, status="approved")
+        Category.objects.filter(slug="food").update(name_ru="Кухня")
+        call_command("seed_hu", verbosity=0)
+        other.refresh_from_db()
+        self.assertEqual(other.category_id, factory.id)
+        self.assertEqual(Category.objects.get(slug="food").name_ru, "Кухня")
+        self.assertEqual(Category.objects.filter(parent__isnull=True).count(), 60)
+        self.assertEqual(Category.objects.filter(parent__isnull=False).count(), 341)
 
     def test_admin_edits_survive_reseed(self):
         Category.objects.filter(slug="food").update(name_ru="Кухня")
@@ -141,9 +177,13 @@ class CatalogGroupsTest(TestCase):
         page = async_to_sync(db.list_by_category)(-venues.id, budapest.id, 0, "ru")
         self.assertIn("Заведения", page.title)
         self.assertGreaterEqual(page.total, 2)
+        # из подраздела — к его разделу, из раздела без подразделов — к надразделу
         concerts = Category.objects.get(slug="concerts")
-        page = async_to_sync(db.list_by_category)(concerts.id, budapest.id, 0, "ru")
-        self.assertEqual(page.back_to, -CategoryGroup.objects.get(slug="events").id)
+        live = Category.objects.get(slug="concerts-live")
+        self.assertEqual(async_to_sync(db.list_by_category)(live.id, budapest.id, 0, "ru").back_to, concerts.id)
+        other_jobs = Category.objects.get(slug="jobs-other")
+        page = async_to_sync(db.list_by_category)(other_jobs.id, budapest.id, 0, "ru")
+        self.assertEqual(page.back_to, -CategoryGroup.objects.get(slug="jobs").id)
 
 
 class ListingKindsTest(TestCase):
@@ -816,12 +856,17 @@ class CompanionTest(TestCase):
         self.assertEqual(found[0]["path"], f"/b/{found[0]['id']}/")
         self.assertTrue(found[0]["photo_path"].startswith("/media/"))
         self.assertEqual(companion.inline_search("перукарня дебрецен", "ru"), [])
-        jobs = companion.inline_search("повар", "ru")
-        self.assertEqual(jobs[0]["name"], "Демо: Повар в кафе")
-        self.assertIn("Ft", jobs[0]["fact"])  # у вакансии в подписи — зарплата
-        top = companion.inline_search("", "ru", limit=5)
-        self.assertEqual(len(top), 5)
-        self.assertTrue(top[0]["is_partner"])  # без запроса — партнёры первыми
-        hidden = Business.objects.get(name="Демо: Повар в кафе")
-        Business.objects.filter(pk=hidden.pk).update(status="hidden")
+        # только заведения и мастера: мест, событий, вакансий и жилья в подсказках нет
         self.assertEqual(companion.inline_search("повар в кафе", "ru"), [])
+        self.assertEqual(companion.inline_search("бастион", "ru"), [])
+        top = companion.inline_search("", "ru", limit=50)
+        groups = {
+            (b.category.group or b.category.parent.group).slug
+            for b in Business.objects.filter(id__in=[item["id"] for item in top]).select_related(
+                "category__group", "category__parent__group")
+        }
+        self.assertEqual(groups, {"venues", "masters"})
+        self.assertTrue(top[0]["is_partner"])  # без запроса — партнёры первыми
+        hidden = Business.objects.get(name="Демо: Перукарня «Оксана»")
+        Business.objects.filter(pk=hidden.pk).update(status="hidden")
+        self.assertEqual(companion.inline_search("перукарня будапешт", "ru"), [])

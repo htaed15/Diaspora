@@ -30,6 +30,7 @@ from catalog.models import (
 )
 
 from . import og
+from .tests import category_post
 
 MEDIA = tempfile.mkdtemp(prefix="diaspora-test-site-")
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36"
@@ -106,7 +107,7 @@ class PhotoAndPreviewTest(Base):
     def test_site_upload_and_old_photos(self):
         self.login(self.owner)
         data = {
-            "name": "Студия маникюра", "category": Category.objects.get(slug="nails").id,
+            "name": "Студия маникюра", **category_post("nails"),
             "city": City.objects.get(slug="budapest").id, "address": "Király utca 10", "latitude": "47.4990",
             "longitude": "19.0600", "location_ok": "on", "phone": "+36 30 111 2233", "telegram": "", "instagram": "",
             "website": "", "languages": ["ru"], "hours": "", "description": "Маникюр и педикюр на дому, говорю по-русски.",
@@ -198,11 +199,11 @@ class FormSendTest(Base):
     AJAX = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
 
     def data(self, **extra):
-        from catalog.models import Category, City
+        from catalog.models import City
 
         fields = {
             "name": "Магазин Тест",
-            "category": Category.objects.get(slug="barbers").id,
+            **category_post("barbers"),
             "city": City.objects.get(slug="budapest").id,
             "address": "Király utca 10",
             "latitude": "47.4990", "longitude": "19.0600", "location_ok": "on",
@@ -461,8 +462,6 @@ class SearchEnginesTest(Base):
         self.assertContains(response, 'chip chip--small is-active" href="/g/housing/"')
 
     def test_empty_section_text_fits_the_kind(self):
-        from catalog.models import Category
-
         used = set(Business.objects.values_list("category_id", flat=True))
         used |= set(Business.objects.values_list("category__parent_id", flat=True))
         empty_job = Category.objects.filter(group__kind="job", is_active=True).exclude(id__in=used).first()
@@ -710,3 +709,239 @@ class SecurityPolicyTest(Base):
         policy = self.client.get("/app/")["Content-Security-Policy"]
         self.assertIn("frame-ancestors https://web.telegram.org https://*.telegram.org", policy)
         self.assertIn("script-src 'self' 'nonce-", policy)
+
+
+@override_settings(**SETTINGS, PREMODERATION=False)
+class CategoryChoiceTest(Base):
+    """Категория в два шага: раздел и до трёх подразделов (решение 26.11.2026)."""
+
+    AJAX = FormSendTest.AJAX
+    data = FormSendTest.data
+
+    def cat(self, slug):
+        return Category.objects.get(slug=slug)
+
+    def post(self, **extra):
+        return self.client.post("/my/new/?kind=business", self.data(name="Студия Бровь", **extra), **self.AJAX).json()
+
+    def test_master_in_several_subsections(self):
+        self.login(self.user)
+        beauty, nails, brows = self.cat("beauty"), self.cat("nails"), self.cat("brows-lashes")
+        reply = self.post(section=beauty.id, subcats=[brows.id, nails.id])
+        self.assertTrue(reply["ok"], reply)
+        studio = Business.objects.get(name="Студия Бровь")
+        # основной — первый по порядку каталога, остальные — дополнительные
+        self.assertEqual(studio.category_id, nails.id)
+        self.assertEqual(list(studio.extra_categories.values_list("slug", flat=True)), ["brows-lashes"])
+        self.assertContains(self.client.get("/c/brows-lashes/"), "Студия Бровь")
+        self.assertContains(self.client.get("/c/nails/"), "Студия Бровь")
+        page = self.client.get(f"/b/{studio.id}/")
+        self.assertContains(page, "Маникюр и педикюр, Брови и ресницы")
+        # в меню каталога «Брови» появились, а раздел считает объявление один раз
+        sections = {
+            s["slug"]: s for g in self.client.get("/").context["catalog_menu"].groups for s in g["sections"]
+        }
+        subs = {c["slug"]: c["count"] for c in sections["beauty"]["subs"]}
+        self.assertEqual(subs["brows-lashes"], 1)
+        before = Business.objects.filter(status="approved").filter(
+            category__parent=beauty).count()
+        self.assertEqual(sections["beauty"]["count"], before)
+        # находится и по названию дополнительного подраздела
+        self.assertContains(self.client.get("/search/", {"q": "ресниц"}), "Студия Бровь")
+        # и попадает в карту сайта
+        self.assertContains(self.client.get("/sitemap.xml"), "/c/brows-lashes/")
+
+    def test_limits_other_and_wrong_section(self):
+        self.login(self.user)
+        beauty = self.cat("beauty")
+        four = [self.cat(s).id for s in ("nails", "brows-lashes", "makeup", "massage")]
+        reply = self.post(section=beauty.id, subcats=four)
+        self.assertIn("не больше 3 подразделов, сейчас 4", reply["errors"][0]["text"])
+        reply = self.post(section=beauty.id, subcats=[])
+        self.assertEqual(reply["errors"][0]["field"], "subcats")
+        # отметка в другом разделе (передумали) не считается
+        reply = self.post(section=beauty.id, subcats=[self.cat("plumbers").id])
+        self.assertEqual(reply["errors"][0]["field"], "subcats")
+        self.assertFalse(Business.objects.filter(name="Студия Бровь").exists())
+        # «Другое» — объявление стоит в самом разделе
+        reply = self.post(section=beauty.id, subcats=[beauty.id])
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual(Business.objects.get(name="Студия Бровь").category_id, beauty.id)
+
+    def test_section_without_subsections_and_job_kind(self):
+        self.login(self.user)
+        other_jobs = self.cat("jobs-other")
+        data = {**self.data(name="Помощник на склад", section=other_jobs.id), "employer": "Kft"}
+        data.pop("subcats")
+        for name in ("languages", "no_language_note"):
+            data.pop(name)
+        reply = self.client.post("/my/new/?kind=job", data, **self.AJAX).json()
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual(Business.objects.get(name="Помощник на склад").category_id, other_jobs.id)
+        # раздел заведений в анкете вакансии не принимается
+        data["section"] = self.cat("beauty").id
+        reply = self.client.post("/my/new/?kind=job", {**data, "name": "Ещё"}, **self.AJAX).json()
+        self.assertEqual(reply["errors"][0]["field"], "section")
+
+    def test_edit_keeps_main_and_shows_ticks(self):
+        self.login(self.user)
+        beauty, hair, coloring = self.cat("beauty"), self.cat("hairdressers"), self.cat("hair-coloring")
+        treatment = self.cat("hair-treatment")
+        self.assertTrue(self.post(section=beauty.id, subcats=[coloring.id, treatment.id])["ok"])
+        studio = Business.objects.get(name="Студия Бровь")
+        self.assertEqual(studio.category_id, coloring.id)
+        page = self.client.get(f"/my/{studio.id}/edit/")
+        self.assertContains(page, f'value="{coloring.id}" checked')
+        self.assertContains(page, f'value="{treatment.id}" checked')
+        # при правке основной подраздел остаётся основным, даже если выше по списку отметили ещё один
+        data = self.data(name="Студия Бровь", section=beauty.id, subcats=[hair.id, coloring.id, treatment.id])
+        data.pop("consent")
+        reply = self.client.post(f"/my/{studio.id}/edit/", data, **self.AJAX).json()
+        self.assertTrue(reply["ok"], reply)
+        studio.refresh_from_db()
+        self.assertEqual(studio.category_id, coloring.id)
+        self.assertEqual(set(studio.extra_categories.values_list("slug", flat=True)), {"hairdressers", "hair-treatment"})
+
+    def test_subscribers_of_extra_subsection(self):
+        from catalog import companion
+        from catalog.models import Subscription
+
+        brows = self.cat("brows-lashes")
+        fan = TelegramUser.objects.create(telegram_id=6201, first_name="Аня", language="ru")
+        Subscription.objects.create(user=fan, country=self.salon.country, category=brows)
+        self.login(self.user)
+        self.assertTrue(self.post(section=self.cat("beauty").id, subcats=[self.cat("nails").id, brows.id])["ok"])
+        studio = Business.objects.get(name="Студия Бровь")
+        self.assertIn(fan.id, [entry["user"].id for entry in companion._subscribers(studio)])
+
+
+@override_settings(**SETTINGS)
+class PlacesImportTest(TestCase):
+    """Туристические места из catalog/places_hu.py: команда import_places при деплое."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", verbosity=0)
+
+    def run_import(self, *args, fail=False):
+        from unittest import mock
+
+        from catalog.management.commands import import_places as command
+
+        calls = []
+
+        def fake_download(url):
+            calls.append(url)
+            if fail:
+                raise OSError("нет сети")
+            return jpeg(800, 500, gps=False)
+
+        with mock.patch.object(command, "download", fake_download), mock.patch.object(command, "PAUSE", 0):
+            call_command("import_places", *args, stdout=BytesIO_text(), stderr=BytesIO_text())
+        return calls
+
+    def places(self):
+        return Business.objects.filter(details__has_key="place_key")
+
+    def test_data_is_consistent(self):
+        from catalog.places_hu import NEW_CITIES, PLACES
+        from catalog.seed_data import CATALOG, CITIES_HU
+
+        keys = [p.key for p in PLACES]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(len(PLACES), 62)  # 65 «Оставить» без трёх закрытых купален
+        from catalog.places_hu import ALIASES
+
+        self.assertEqual(set(ALIASES), set(keys))
+        self.assertFalse({"gellert-bath", "kiraly", "rac"} & set(keys))
+        place_group = next(g for g in CATALOG if g[0] == "places")
+        sections = {child: section for section, _, _, children in place_group[-1] for child, _ in children}
+        cities = {c[0] for c in CITIES_HU} | set(NEW_CITIES)
+        for place in PLACES:
+            with self.subTest(place.key):
+                self.assertIn(place.category, sections)
+                for extra in place.extra:
+                    self.assertEqual(sections[extra], sections[place.category])
+                self.assertIn(place.city, cities)
+                self.assertTrue(45.7 < place.lat < 48.6 and 16.1 < place.lng < 22.9)
+                self.assertTrue(place.uk and place.ru and place.en and place.address)
+                self.assertLessEqual(len(place.name), 150)
+                name, author, license_name = place.photo
+                self.assertTrue(name and author and license_name)
+
+    def test_import_creates_quiet_listings_with_photos(self):
+        from catalog.places_hu import PLACES
+        from catalog.services import USER_CITY_ORDER
+
+        calls = self.run_import()
+        self.assertEqual(len(calls), len(PLACES))
+        self.assertTrue(all("commons.wikimedia.org/wiki/Special:FilePath/" in url and "width=1280" in url for url in calls))
+        places = self.places()
+        self.assertEqual(places.count(), len(PLACES))
+        # справочник: опубликован сразу, без постов в каналы, рассылки подписчикам и перевода
+        self.assertFalse(places.exclude(status=Business.Status.APPROVED).exists())
+        self.assertFalse(places.filter(announced=False).exists())
+        self.assertFalse(places.filter(subs_sent=False).exists())
+        self.assertFalse(places.exclude(translation_status=Business.TranslationStatus.DONE).exists())
+        self.assertFalse(places.filter(owner__isnull=False).exists())
+        self.assertTrue(all(b.kind == "place" for b in places))
+
+        bastion = places.get(details__place_key="fishermens")
+        self.assertEqual(bastion.category.slug, "viewpoints")
+        self.assertEqual(list(bastion.extra_categories.values_list("slug", flat=True)), ["architecture"])
+        self.assertIn("Рыбацкий бастион", bastion.details["aliases"])
+        from catalog import queries
+
+        self.assertIn(bastion, queries.text_search(Business.objects.all(), "рыбацкий бастион"))
+        self.assertIn(bastion, queries.text_search(Business.objects.all(), "Fisherman's Bastion"))
+        self.assertEqual((bastion.latitude, bastion.longitude), (47.50222, 19.03472))
+        photo = bastion.photos.get()
+        self.assertTrue(photo.optimized and photo.thumb)
+        self.assertEqual(photo.credit, "TUX / Wikimedia Commons, CC BY-SA 2.5 HU")
+        self.assertTrue(photo.source_url.startswith("https://commons.wikimedia.org/wiki/File:Hal"))
+
+        siofok = places.get(details__place_key="siofok")
+        self.assertEqual((siofok.city.slug, siofok.city.name_ru, siofok.city.order), ("siofok", "Шиофок", USER_CITY_ORDER))
+        self.assertTrue(siofok.details.get("is_free"))
+
+    def test_second_run_adds_nothing_and_deleted_place_stays_deleted(self):
+        self.run_import()
+        count = self.places().count()
+        self.places().get(details__place_key="budapest-eye").delete()
+        calls = self.run_import()
+        self.assertEqual(calls, [])
+        self.assertEqual(self.places().count(), count - 1)
+        self.assertFalse(self.places().filter(details__place_key="budapest-eye").exists())
+
+    def test_photo_retried_next_time(self):
+        self.run_import(fail=True)
+        self.assertEqual(self.places().count(), 62)
+        self.assertFalse(BusinessPhoto.objects.filter(business__in=self.places()).exists())
+        self.run_import()
+        self.assertEqual(BusinessPhoto.objects.filter(business__in=self.places()).count(), 62)
+
+    def test_no_photos_flag(self):
+        calls = self.run_import("--no-photos")
+        self.assertEqual(calls, [])
+        self.assertEqual(self.places().count(), 62)
+
+    def test_page_and_bot_card_show_photo_credit(self):
+        from bot import db
+        from bot.cards import build_card_text
+
+        self.run_import()
+        terror = self.places().get(details__place_key="terror")
+        page = self.client.get(f"/b/{terror.id}/?lang=ru").content.decode()
+        self.assertIn('class="gallery__credit"', page)
+        self.assertIn("Fred Romero / Wikimedia Commons, CC BY 2.0", page)
+        self.assertIn("https://commons.wikimedia.org/wiki/File:Budapest_-_Terror_H", page)
+        self.assertIn("Андраши, 60", page)
+        text = build_card_text(**db.card_fields(terror, "ru"))
+        self.assertIn("Фото: Fred Romero / Wikimedia Commons, CC BY 2.0", text)
+        self.assertIn("Вход: бесплатно", build_card_text(**db.card_fields(self.places().get(details__place_key="andrassy"), "ru")))
+
+
+def BytesIO_text():
+    from io import StringIO
+
+    return StringIO()

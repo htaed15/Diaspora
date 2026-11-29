@@ -308,7 +308,8 @@ def card_fields(business, lang, description=None):
     return {
         "lang": lang,
         "name": business.name,
-        "category": business.category.get_name(lang),
+        # основной подраздел и дополнительные: «Маникюр и педикюр, Брови и ресницы»
+        "category": ", ".join(c.get_name(lang) for c in business.all_categories()),
         "city": business.city.get_name(lang),
         "description": text,
         "address": business.address,
@@ -323,6 +324,7 @@ def card_fields(business, lang, description=None):
         "rating_avg": business.rating_avg,
         "rating_count": business.rating_count,
         "no_language_note": business.no_language_note,
+        "photo_credit": "; ".join(p.credit for p in business.photos.all() if p.credit),
     }
 
 

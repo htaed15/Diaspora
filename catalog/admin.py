@@ -116,7 +116,7 @@ class TelegramUserAdmin(admin.ModelAdmin):
 class BusinessPhotoInline(admin.TabularInline):
     model = BusinessPhoto
     extra = 0
-    fields = ("image", "file_id", "order")
+    fields = ("image", "file_id", "order", "credit", "source_url")
 
 
 class BusinessVideoInline(admin.TabularInline):
@@ -149,7 +149,8 @@ class BusinessAdmin(admin.ModelAdmin):
     )
     search_fields = ("name", "description_uk", "description_ru", "description_en", "phone", "address", "telegram")
     list_select_related = ("category", "category__parent", "city")
-    autocomplete_fields = ("owner",)
+    # подразделов почти 400 — выбор с поиском, а не длинный список
+    autocomplete_fields = ("owner", "category", "extra_categories")
     readonly_fields = (
         "created_at", "updated_at", "approved_at", "views_count", "announced", "owner_notified", "last_report_at",
         "priority", "rating_avg", "rating_count", "geocoded_address", "subs_sent",
@@ -157,7 +158,10 @@ class BusinessAdmin(admin.ModelAdmin):
     inlines = [BusinessPhotoInline, BusinessVideoInline, ReviewInline]
     actions = ["approve_selected", "reject_selected", "retranslate_selected", "hide_selected"]
     fieldsets = (
-        ("Основное", {"fields": ("name", "category", "country", "city", "owner", "status", "reject_reason")}),
+        (
+            "Основное",
+            {"fields": ("name", "category", "extra_categories", "country", "city", "owner", "status", "reject_reason")},
+        ),
         (
             "Партнёрство и знак «Проверено»",
             {

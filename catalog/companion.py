@@ -229,7 +229,9 @@ def subscription_cities(user_id, lang):
 def _subscribers(business):
     """Подписки, под которые подходит объявление и по которым оно ещё не отправлено. По одной записи на человека."""
     section = business.category.parent or business.category
-    target = Q(category_id__in=[business.category_id, section.id])
+    # подписчикам дополнительных подразделов («Брови» у мастера маникюра) — тоже
+    extra = list(business.extra_categories.values_list("id", flat=True))
+    target = Q(category_id__in=[business.category_id, section.id, *extra])
     if section.group_id:
         target |= Q(group_id=section.group_id)
     subs = (
@@ -712,10 +714,18 @@ def remember_login(user):
 
 # --- этап 3: поиск из любого чата ---------------------------------------------------------------
 
+# В подсказках «@бот …» — только заведения и мастера (решение от 27.11.2026): это витрина рекламных
+# предложений, а места, события, вакансии и жильё ищут на сайте.
+INLINE_GROUPS = ("venues", "masters")
+
+
 def inline_search(query, lang, limit=20):
     """Поиск для inline-режима. Каждое слово запроса должно найтись в названии, описании, разделе или городе:
-    «парикмахер Будапешт» находит парикмахеров Будапешта. Пустой запрос — партнёры и свежие объявления."""
-    qs = queries.published().filter(country__is_active=True)
+    «парикмахер Будапешт» находит парикмахеров Будапешта. Пустой запрос — партнёры и свежие объявления.
+    Ищет только в заведениях и мастерах (INLINE_GROUPS)."""
+    qs = queries.published().filter(country__is_active=True).filter(
+        Q(category__group__slug__in=INLINE_GROUPS) | Q(category__parent__group__slug__in=INLINE_GROUPS)
+    )
     words = [word for word in " ".join((query or "").split())[:64].split(" ") if len(word) >= 2][:5]
     for word in words:
         qs = queries.text_search(qs, word)

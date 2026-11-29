@@ -112,6 +112,7 @@ TEXTS = {
     "label_address": {"uk": "Адреса:", "ru": "Адрес:", "en": "Address:"},
     "label_phone": {"uk": "Телефон:", "ru": "Телефон:", "en": "Phone:"},
     "label_hours": {"uk": "Години роботи:", "ru": "Часы работы:", "en": "Hours:"},
+    "label_photo": {"uk": "Фото:", "ru": "Фото:", "en": "Photo:"},
     "label_no_language": {"uk": "Без знання мови:", "ru": "Без знания языка:", "en": "Without the language:"},
     "label_offer": {"uk": "Пропозиція:", "ru": "Предложение:", "en": "Offer:"},
     "label_place": {"uk": "Місце:", "ru": "Место:", "en": "Place:"},

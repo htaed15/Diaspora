@@ -68,14 +68,17 @@ class CatalogMenu:
         qs = queries.published().filter(country=place.country)
         if place.city:
             qs = qs.filter(city=place.city)
-        counts = dict(qs.values_list("category_id").annotate(n=Count("id")).order_by())
+        main = dict(qs.values_list("category_id").annotate(n=Count("id")).order_by())
+        counts = queries.category_counts(qs)  # с дополнительными подразделами объявлений
         categories = list(Category.objects.order_by("order", "name_uk"))
         in_children = defaultdict(int)
         children = defaultdict(list)
         for c in categories:
             if c.parent_id:
-                in_children[c.parent_id] += counts.get(c.id, 0)
-                if c.is_active:
+                # раздел считаем по основной категории: объявление в двух его подразделах — одно
+                in_children[c.parent_id] += main.get(c.id, 0)
+                # посетителям — только подразделы, где есть объявления (в анкете видны все)
+                if c.is_active and counts.get(c.id, 0):
                     children[c.parent_id].append(c)
         by_group = defaultdict(list)
         for s in categories:
@@ -83,7 +86,7 @@ class CatalogMenu:
                 by_group[s.group_id].append({
                     "slug": s.slug,
                     "label": s.get_name(self.lang),
-                    "count": counts.get(s.id, 0) + in_children[s.id],
+                    "count": main.get(s.id, 0) + in_children[s.id],
                     "subs": [
                         {"slug": c.slug, "label": c.get_name(self.lang), "count": counts.get(c.id, 0)}
                         for c in children[s.id]

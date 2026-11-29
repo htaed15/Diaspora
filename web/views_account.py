@@ -44,6 +44,7 @@ from .forms import (
     PHOTO_MAX_BYTES,
     VIDEO_MAX_BYTES,
     BusinessForm,
+    category_fields,
     check_photo,
     check_video,
     renamed,
@@ -438,7 +439,7 @@ def _initial(business):
         **(business.details or {}),
         "starts_at": timezone.localtime(business.starts_at) if business.starts_at else None,
         "name": business.name,
-        "category": business.category_id,
+        **category_fields(business),  # раздел и отмеченные подразделы
         "city": business.city_id,
         "address": business.address,
         "phone": business.phone,
@@ -561,6 +562,7 @@ def business_form(request, pk=None):
     options = {
         "lang": lang, "kind": kind, "require_consent": business is None,
         "keep_city": business.city_id if business else None,
+        "keep_category": business.category_id if business else None,
     }
 
     # Страница отправляет анкету сама (form.js) и ждёт короткий ответ: «готово, перейти туда-то» или список
@@ -741,6 +743,7 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
         # На проверку или сразу на сайт (настройка PREMODERATION); карточку админам в бот отправит воркер
         business.submit()
         business.save()
+        business.extra_categories.set(data.get("extra_categories", []))
 
         for photo in BusinessPhoto.objects.filter(business=business, pk__in=remove_photos):
             photo_tools.remove_files(photo)

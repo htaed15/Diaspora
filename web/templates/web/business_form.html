@@ -25,6 +25,22 @@
         <label class="check">{{ field }} <span>{{ field.label }} · <a href="/rules/" target="_blank" rel="noopener">{{ T.rules_title }}</a>{% if privacy_url %} · <a href="{{ privacy_url }}" target="_blank" rel="noopener">{{ T.footer_privacy }}</a>{% endif %}</span></label>
         {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
         {% endif %}
+      {% elif field.name == "subcats" %}
+        {# подразделы выбранного раздела; без JavaScript видны все, с ним — только выбранного раздела #}
+        <fieldset class="field subcats{% if field.errors %} field--error{% endif %}" data-subcats data-max="{{ form.max_categories }}">
+          <legend>{{ field.label }}</legend>
+          <p class="form__hint subcats__empty" data-subcats-empty hidden>{{ T.f_subcats_pick_section }}</p>
+          {% for s in form.subcat_groups %}
+          <div class="subcats__group" data-section="{{ s.id }}">
+            <p class="subcats__title">{{ s.label }}</p>
+            <div class="checks">
+              {% for c in s.subs %}<label class="check"><input type="checkbox" name="subcats" value="{{ c.id }}"{% if c.checked %} checked{% endif %}> {{ c.label }}</label>{% endfor %}
+              {% if s.other %}<label class="check"><input type="checkbox" name="subcats" value="{{ s.id }}" data-other{% if s.other_checked %} checked{% endif %}> {{ T.f_subcat_other }}</label>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+          {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        </fieldset>
       {% elif field.name == "latitude" or field.name == "longitude" %}
         {# скрытые поля точки выводятся в блоке карты ниже #}
       {% elif field.name == "city_name" %}

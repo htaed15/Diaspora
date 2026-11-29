@@ -31,6 +31,7 @@ TEXTS = {
     "sections_title": {"uk": "Розділи", "ru": "Разделы", "en": "Categories"},
     "catalog": {"uk": "Каталог", "ru": "Каталог", "en": "Categories"},
     "video": {"uk": "Відео", "ru": "Видео", "en": "Video"},
+    "photo_credit": {"uk": "Фото:", "ru": "Фото:", "en": "Photo:"},
     "cat_other": {"uk": "Інше", "ru": "Другое", "en": "Other"},
     "partners_title": {
         "uk": "Партнери зі спецпропозиціями",
@@ -238,6 +239,29 @@ TEXTS = {
         "en": "Too short or too long: {min} to {max} characters are needed.",
     },
     "f_category": {"uk": "Категорія", "ru": "Категория", "en": "Category"},
+    "f_section": {"uk": "Розділ", "ru": "Раздел", "en": "Section"},
+    "f_section_pick": {"uk": "— виберіть розділ —", "ru": "— выберите раздел —", "en": "— choose a section —"},
+    "f_subcats": {
+        "uk": "Підрозділ: можна до {max}",
+        "ru": "Подраздел: можно до {max}",
+        "en": "Subsection: up to {max}",
+    },
+    "f_subcats_pick_section": {
+        "uk": "Спочатку виберіть розділ — тут з'являться його підрозділи.",
+        "ru": "Сначала выберите раздел — здесь появятся его подразделы.",
+        "en": "Choose a section first — its subsections will appear here.",
+    },
+    "f_subcat_other": {"uk": "Інше (немає потрібного)", "ru": "Другое (нет подходящего)", "en": "Other (none fits)"},
+    "f_subcats_error": {
+        "uk": "Відмітьте підрозділ або «Інше»",
+        "ru": "Отметьте подраздел или «Другое»",
+        "en": "Tick a subsection or “Other”",
+    },
+    "f_subcats_max": {
+        "uk": "Можна відмітити не більше {max} підрозділів, зараз {count}",
+        "ru": "Можно отметить не больше {max} подразделов, сейчас {count}",
+        "en": "You can tick at most {max} subsections, now {count}",
+    },
     "f_city": {"uk": "Місто", "ru": "Город", "en": "City"},
     "f_address": {
         "uk": "Адреса: вулиця, будинок (необов'язково)",
@@ -538,8 +562,6 @@ TEXTS = {
     },
     # --- главная: ряды по типам ---
     "home_events": {"uk": "Найближчі події", "ru": "Ближайшие события", "en": "Upcoming events"},
-    "home_jobs": {"uk": "Свіжі вакансії", "ru": "Свежие вакансии", "en": "New jobs"},
-    "home_housing": {"uk": "Житло", "ru": "Жильё", "en": "Housing"},
     "new_title_rest": {"uk": "Нові заклади й послуги", "ru": "Новые заведения и услуги", "en": "New places and services"},
     "see_all": {"uk": "Усі", "ru": "Все", "en": "See all"},
     "offers_all": {"uk": "Усі пропозиції", "ru": "Все предложения", "en": "All offers"},

@@ -21,6 +21,16 @@ def tearDownModule():
     shutil.rmtree(MEDIA, ignore_errors=True)
 
 
+def category_post(*slugs):
+    """Поля анкеты для выбора категории: раздел и отмеченные подразделы (раздел без подразделов — только он)."""
+    cats = [Category.objects.select_related("parent").get(slug=slug) for slug in slugs]
+    section = cats[0].parent or cats[0]
+    data = {"section": section.id}
+    if section.children.exists():
+        data["subcats"] = [c.id for c in cats]
+    return data
+
+
 @override_settings(TELEGRAM_BOT_TOKEN="", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", BOT_MODE="auth")
 class SiteTest(TestCase):
     @classmethod
@@ -49,11 +59,12 @@ class SiteTest(TestCase):
         partners = [it["name"] for it in response.context["partners"]]
         self.assertEqual(len(partners), Business.objects.filter(priority=2).count())
         self.assertContains(response, "data-row")
-        # события, вакансии и жильё — своими рядами; остальное — по 20 на страницу, без повторов
+        # события — своим рядом; вакансий и жилья на главной нет; заведения — по 20 на страницу, без повторов
         rows = {row["title"]: [it["name"] for it in row["items"]] for row in response.context["rows"]}
-        self.assertEqual(list(rows), ["Ближайшие события", "Свежие вакансии", "Жильё"])
-        self.assertIn("Демо: Повар в кафе", rows["Свежие вакансии"])
-        self.assertContains(response, 'href="/g/jobs/"')  # «Все →» у ряда вакансий
+        self.assertEqual(list(rows), ["Ближайшие события"])
+        self.assertContains(response, 'href="/g/events/"')  # «Все →» у ряда событий
+        self.assertNotContains(response, "Демо: Повар в кафе")
+        self.assertNotContains(response, "Демо: Квартира, 2 комнаты, VII район")
         first = [it["name"] for it in response.context["newest"]]
         in_rows = {name for names in rows.values() for name in names}
         self.assertFalse(set(first) & (set(partners) | in_rows))
@@ -62,6 +73,22 @@ class SiteTest(TestCase):
         # события без точной даты в ряд не попадают и остаются только в своём разделе
         self.assertLessEqual(len(first) + len(in_rows), everyone)
         self.assertGreater(len(first), 10)
+
+    def test_home_lists_only_businesses_verified_first(self):
+        # туристические места на главной не показываются — ни в списке, ни в ряду партнёров
+        places = Business.objects.filter(category__parent__group__kind="place")
+        self.assertTrue(places.exists())
+        Business.objects.filter(pk=places.first().pk).update(is_partner=True, partner_offer="Скидка", priority=2)
+        Business.objects.filter(pk=self.cafe.pk).update(is_verified=True, priority=1)
+        response = self.client.get("/")
+        shown = {it["name"] for it in response.context["newest"]} | {it["name"] for it in response.context["partners"]}
+        self.assertFalse(shown & set(places.values_list("name", flat=True)))
+        self.assertNotContains(response, "Рыбацкий бастион")
+        # «Проверено» — перед обычными
+        priority = dict(Business.objects.values_list("name", "priority"))
+        order = [priority[it["name"]] for it in response.context["newest"]]
+        self.assertEqual(order, sorted(order, reverse=True))
+        self.assertEqual(order[0], 1)
 
     def test_language_switch_is_remembered(self):
         response = self.client.get("/?lang=en")
@@ -93,16 +120,20 @@ class SiteTest(TestCase):
 
         response = self.client.get("/")
         self.assertContains(response, "data-cat")
-        for href in ('href="/g/venues/"', 'href="/c/food/"', 'href="/c/restaurants/"', 'href="/g/housing/"'):
+        for href in ('href="/g/venues/"', 'href="/c/cafes/"', 'href="/c/restaurants/"', 'href="/g/housing/"'):
             self.assertContains(response, href)
         self.assertNotContains(response, "/g/market/")  # торговая площадка пока убрана
         groups = {g["slug"]: g for g in response.context["catalog_menu"].groups}
         self.assertEqual(list(groups), ["venues", "masters", "services", "transport", "places", "events", "jobs", "housing"])
-        food = Category.objects.get(slug="food")
+        cafes = Category.objects.get(slug="cafes")
         sections = {x["slug"]: x for x in groups["venues"]["sections"]}
-        expected = queries.in_category(queries.published().filter(country__code="HU"), food.id).count()
-        self.assertEqual(sections["food"]["count"], expected)
-        self.assertIn("restaurants", [c["slug"] for c in sections["food"]["subs"]])
+        expected = queries.in_category(queries.published().filter(country__code="HU"), cafes.id).count()
+        self.assertEqual(sections["cafes"]["count"], expected)
+        subs = [c["slug"] for c in sections["cafes"]["subs"]]
+        self.assertIn("restaurants", subs)
+        # пустые подразделы посетителям не показываем; пустые разделы видны (с нулём)
+        self.assertNotIn("coffee-shops", subs)
+        self.assertEqual(sections["sport"]["count"], 0)
         # на странице подкатегории её надраздел раскрыт, в крошках — надраздел и раздел
         response = self.client.get("/c/restaurants/")
         self.assertContains(response, "cat__group is-current is-open")
@@ -112,7 +143,7 @@ class SiteTest(TestCase):
         response = self.client.get("/g/venues/")
         self.assertContains(response, "Демо: Кафе «Варенична»")
         self.assertNotContains(response, "Автосервіс «Майстер»")
-        self.assertContains(response, 'href="/c/food/"')
+        self.assertContains(response, 'href="/c/cafes/"')
         self.assertEqual(self.client.get("/g/nope/").status_code, 404)
 
     def test_location_picker(self):
@@ -136,7 +167,7 @@ class SiteTest(TestCase):
         self.assertEqual(response.cookies["site_city"].value, "debrecen")
 
     def test_partner_is_first_in_section(self):
-        response = self.client.get("/c/food/")
+        response = self.client.get("/c/cafes/")
         items = response.context["items"]
         self.assertTrue(items[0]["is_partner"])
 
@@ -206,7 +237,7 @@ class AccountTest(TestCase):
     def form_data(self, **extra):
         data = {
             "name": "Барбершоп Тест",
-            "category": Category.objects.get(slug="barbers").id,
+            **category_post("barbers"),
             "city": City.objects.get(slug="budapest").id,
             "address": "Király utca 10",
             # точка найдена по адресу и подтверждена автором
@@ -394,12 +425,16 @@ class AccountTest(TestCase):
         # в анкете заведения — только разделы заведений и услуг, в анкете вакансии — только вакансии
         response = self.client.get("/my/new/?kind=business")
         self.assertNotContains(response, "{brand}")
-        groups = [label for label, _options in response.context["form"].fields["category"].choices]
-        self.assertIn("Заведения › Еда", groups)
-        self.assertNotIn("Вакансии", groups)
+        choices = response.context["form"].fields["section"].choices[1:]  # первым — «выберите раздел»
+        self.assertEqual([label for label, _options in choices], ["Заведения", "Мастера", "Услуги", "Перевозки"])
+        self.assertIn("Кафе и рестораны", {name for _group, options in choices for _id, name in options})
+        # подразделы — отметками (в анкете видны все, и пустые), «Другое» — сам раздел
+        self.assertContains(response, 'name="subcats"')
+        self.assertContains(response, "Тритментологи")
+        self.assertContains(response, "Другое (нет подходящего)")
         self.assertContains(response, 'name="languages"')
         response = self.client.get("/my/new/?kind=job")
-        self.assertEqual([label for label, _options in response.context["form"].fields["category"].choices], ["Вакансии"])
+        self.assertEqual([label for label, _options in response.context["form"].fields["section"].choices[1:]], ["Вакансии"])
         self.assertContains(response, 'name="salary_from"')
         self.assertNotContains(response, 'name="languages"')
         self.assertContains(response, "Должность")
@@ -408,7 +443,9 @@ class AccountTest(TestCase):
 
     def kind_data(self, slug, **extra):
         """Данные анкеты не-заведения: без языков обслуживания и заметки про язык."""
-        data = self.form_data(category=Category.objects.get(slug=slug).id, **extra)
+        data = self.form_data(**extra)
+        data.pop("subcats", None)
+        data.update(category_post(slug))
         for name in ("languages", "no_language_note"):
             data.pop(name)
         return data
@@ -427,7 +464,7 @@ class AccountTest(TestCase):
         )
         # зарплата «до» меньше «от» — ошибка; категория заведений в анкете вакансии не принимается
         self.assertContains(self.client.post("/my/new/?kind=job", {**data, "salary_to": "100"}), "меньше, чем «от»")
-        wrong = {**data, "category": Category.objects.get(slug="barbers").id}
+        wrong = {**data, **category_post("barbers")}
         self.assertEqual(self.client.post("/my/new/?kind=job", wrong).status_code, 200)
         self.assertRedirects(self.client.post("/my/new/?kind=job", data), "/my/")
         job = Business.objects.get(name="Официант в ресторан")
@@ -571,13 +608,13 @@ class FiltersMapPagesTest(TestCase):
         call_command("seed_hu", "--demo", verbosity=0)
 
     def test_language_filter(self):
-        response = self.client.get("/c/food/", {"speaks": "hu"})
+        response = self.client.get("/c/cafes/", {"speaks": "hu"})
         self.assertContains(response, "Варенична")
         self.assertNotContains(response, "Доставка суші Kyoto")
 
     def test_filters_fit_the_section(self):
         """У вакансий и жилья нет языков обслуживания и отзывов — эти фильтры там не показываются."""
-        self.assertContains(self.client.get("/c/food/"), 'name="speaks"')
+        self.assertContains(self.client.get("/c/cafes/"), 'name="speaks"')
         response = self.client.get("/g/jobs/")
         self.assertNotContains(response, 'name="speaks"')
         self.assertNotContains(response, 'name="rating"')
@@ -594,7 +631,7 @@ class FiltersMapPagesTest(TestCase):
             self.assertContains(page, text)
 
     def test_verified_and_rating_filters(self):
-        response = self.client.get("/c/food/", {"verified": "1"})
+        response = self.client.get("/c/cafes/", {"verified": "1"})
         self.assertContains(response, "Варенична")
         self.assertNotContains(response, "Доставка суші Kyoto")
         response = self.client.get("/c/health/", {"rating": "4"})
@@ -626,7 +663,7 @@ class FiltersMapPagesTest(TestCase):
         response = self.client.get(f"/b/{cafe.id}/")
         self.assertContains(response, "/media/demo/cafe-1.jpg")
         self.assertContains(response, "/media/demo/cafe.mp4")
-        self.assertContains(self.client.get("/c/food/"), "/media/demo/cafe-1.jpg")
+        self.assertContains(self.client.get("/c/cafes/"), "/media/demo/cafe-1.jpg")
 
     def test_user_text_cannot_inject_code(self):
         """Чужой код в названии, описании, отзыве и поиске показывается как текст, а не выполняется."""
@@ -637,9 +674,9 @@ class FiltersMapPagesTest(TestCase):
             hours=attack, partner_offer=attack, admin_review=attack, website="javascript:alert(3)",
         )
         Review.objects.filter(business=cafe).update(text=attack)
-        pages = [f"/b/{cafe.id}/", "/", "/c/food/", "/g/venues/", "/map/", "/sitemap.xml",
+        pages = [f"/b/{cafe.id}/", "/", "/c/cafes/", "/g/venues/", "/map/", "/sitemap.xml",
                  "/search/?" + urlencode({"q": attack}), "/?" + urlencode({"city": attack, "country": attack, "lang": attack}),
-                 "/c/food/?" + urlencode({"speaks": attack, "page": attack, "x": attack})]
+                 "/c/cafes/?" + urlencode({"speaks": attack, "page": attack, "x": attack})]
         for url in pages:
             html = self.client.get(url).content.decode()
             self.assertNotIn("<script>alert(1)", html, url)
@@ -654,7 +691,7 @@ class FiltersMapPagesTest(TestCase):
             self.assertEqual(len(response.context["items"]), 0)
         self.assertTrue(Business.objects.exists())
         # фильтры и номера страниц с мусором не роняют сайт
-        self.assertEqual(self.client.get("/c/food/?rating=x'&verified=1' OR '1&page=-1").status_code, 200)
+        self.assertEqual(self.client.get("/c/cafes/?rating=x'&verified=1' OR '1&page=-1").status_code, 200)
         self.assertEqual(self.client.get("/b/1 OR 1=1/").status_code, 404)
 
     def test_security_headers(self):
@@ -668,7 +705,7 @@ class FiltersMapPagesTest(TestCase):
         self.assertContains(self.client.get("/robots.txt"), "Disallow: /my/")
         response = self.client.get("/sitemap.xml")
         self.assertContains(response, "/g/venues/")
-        self.assertContains(response, "/c/food/")
+        self.assertContains(response, "/c/cafes/")
         cafe = Business.objects.get(name__contains="Варенична")
         self.assertContains(response, f"/b/{cafe.id}/")
 

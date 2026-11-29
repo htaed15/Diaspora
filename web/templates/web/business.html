@@ -17,7 +17,7 @@
         {% if item.is_verified %}<span class="badge badge--verified" title="{{ T.verified_hint }}">{{ T.badge_verified }}</span>{% endif %}
       </div>
       <h1>{{ b.name }}</h1>
-      <p class="card__meta">{{ item.category }} · {{ item.city }}</p>
+      <p class="card__meta">{{ categories_label|default:item.category }} · {{ item.city }}</p>
       {% if b.rating_count %}<p class="rating rating--big"><span class="rating__stars">{{ item.stars }}</span> {{ item.rating_avg }} <span class="muted">· {{ reviews_count }}</span></p>{% endif %}
     </header>
 
@@ -27,6 +27,7 @@
       {% for src in photos %}<a href="{{ src }}" data-lightbox><img src="{{ src }}" alt="{{ b.name }}" loading="lazy"></a>{% endfor %}
       {% for src in videos %}<a class="gallery__video" href="{{ src }}" data-lightbox data-video aria-label="{{ T.video }}"><video src="{{ src }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video><span class="gallery__play" aria-hidden="true"></span></a>{% endfor %}
     </div>
+    {% if photo_credits %}<p class="gallery__credit">{{ T.photo_credit }} {% for credit, url in photo_credits %}{% if url %}<a href="{{ url }}" target="_blank" rel="noopener nofollow">{{ credit }}</a>{% else %}{{ credit }}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}
     {% endif %}
 
     <div class="biz__layout">

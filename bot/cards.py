@@ -32,7 +32,7 @@ def stars(rating):
 
 def build_card_text(*, lang, name, category, city, description, address="", phone="", hours="", languages=None,
                     description_limit=None, brand="", is_partner=False, partner_offer="", is_verified=False,
-                    admin_review="", rating_avg=0, rating_count=0, no_language_note=""):
+                    admin_review="", rating_avg=0, rating_count=0, no_language_note="", photo_credit=""):
     lines = [f"<b>{escape(name)}</b>"]
     badges = []
     if is_partner:
@@ -67,6 +67,8 @@ def build_card_text(*, lang, name, category, city, description, address="", phon
     if is_verified and admin_review:
         review = truncate(admin_review, ADMIN_REVIEW_LIMIT)
         lines += ["", t(lang, "label_admin_review", brand=escape(brand)) + f" <i>{escape(review)}</i>"]
+    if photo_credit:  # автор и лицензия фото с Викисклада — этого требует лицензия
+        lines += ["", f"<i>{t(lang, 'label_photo')} {escape(photo_credit)}</i>"]
     return "\n".join(lines)
 
 

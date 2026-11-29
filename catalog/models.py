@@ -16,6 +16,11 @@ LANG_CHOICES = [("uk", "Українська"), ("ru", "Русский"), ("en",
 LISTING_DAYS = 30  # столько дней показываются вакансия и объявление о жилье; потом владелец продлевает
 
 
+# Подразделов у объявления: основной и ещё два (решение 26.11.2026).
+MAX_CATEGORIES = 3
+MAX_EXTRA_CATEGORIES = MAX_CATEGORIES - 1
+
+
 class TranslatedName(models.Model):
     """Название на трёх языках. Украинское обязательно, остальные — по возможности."""
 
@@ -176,6 +181,14 @@ class Business(models.Model):
     country = models.ForeignKey(Country, on_delete=models.PROTECT, verbose_name="Страна")
     city = models.ForeignKey(City, on_delete=models.PROTECT, verbose_name="Город")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="businesses", verbose_name="Категория")
+    # Мастер делает и маникюр, и брови: основной подраздел — category, ещё до двух из того же раздела — здесь.
+    extra_categories = models.ManyToManyField(
+        Category,
+        blank=True,
+        related_name="extra_businesses",
+        verbose_name="Ещё подразделы",
+        help_text=f"До {MAX_EXTRA_CATEGORIES} подразделов того же раздела, кроме основного",
+    )
 
     name = models.CharField("Название", max_length=150)
     description_uk = models.TextField("Описание (UA)", blank=True)
@@ -316,6 +329,11 @@ class Business(models.Model):
 
     # --- тип анкеты и срок показа ---
 
+    def all_categories(self):
+        """Основной подраздел и дополнительные (в порядке каталога), основной — первым."""
+        extra = sorted(self.extra_categories.all(), key=lambda c: (c.order, c.name_uk)) if self.pk else []
+        return [self.category, *(c for c in extra if c.id != self.category_id)]
+
     @property
     def kind(self):
         """Тип анкеты задаёт надраздел: у вакансий — «Вакансии», у событий — «События» и т. д."""
@@ -413,6 +431,9 @@ class BusinessPhoto(models.Model):
     thumb = models.FileField("Миниатюра", upload_to="photos/%Y/%m/", blank=True)
     optimized = models.BooleanField("Уменьшено", default=False, editable=False)
     order = models.PositiveSmallIntegerField("Порядок", default=0)
+    # чужое фото под свободной лицензией (Викисклад): автор и лицензия показываются под фото — так требует лицензия
+    credit = models.CharField("Автор и лицензия", max_length=255, blank=True, help_text="Например: Christo / Wikimedia Commons, CC BY-SA 4.0")
+    source_url = models.URLField("Источник фото", max_length=500, blank=True)
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
 
     class Meta:
