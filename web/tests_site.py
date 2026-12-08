@@ -156,7 +156,48 @@ class PhotoAndPreviewTest(Base):
         self.assertIn('<meta property="og:title" content="Демо: Оператор линии на завод', page)
         page = self.client.get(f"/b/{self.cafe.id}/").content.decode()
         self.assertRegex(page, r'<meta property="og:image" content="https://example\.test/media/[^"]+">')
-        self.assertIn('content="https://example.test/og.jpg?lang=ru"', self.client.get("/rules/?lang=ru").content.decode())
+        # у остальных страниц — визитка сайта; номер оформления в адресе заставляет соцсети скачать новую картинку
+        self.assertIn(
+            f'content="https://example.test/og.jpg?lang=ru&amp;v={og.SITE_VERSION}"',
+            self.client.get("/rules/?lang=ru").content.decode(),
+        )
+
+    def test_site_card_shows_live_catalog_numbers(self):
+        from PIL import Image
+
+        from .texts import counted
+
+        response = self.client.get("/og.jpg?lang=uk")
+        self.assertEqual((response.status_code, response["Content-Type"]), (200, "image/jpeg"))
+        with Image.open(BytesIO(b"".join(response.streaming_content))) as image:
+            self.assertEqual(image.size, (1200, 630))
+            # визитка на фирменном синем, а не на белом
+            red, green, blue = image.convert("RGB").getpixel((20, 20))
+            self.assertTrue(blue > 200 and red < 80, (red, green, blue))
+        folder = og.Path(MEDIA) / "og"
+        (first,) = folder.glob("site-uk-*.jpg")
+        self.client.get("/og.jpg?lang=uk")
+        self.assertEqual(list(folder.glob("site-uk-*.jpg")), [first])  # без перемен в каталоге не перерисовывается
+        # в каталоге стало больше страниц — цифра на визитке другая, картинка новая, старая удалена
+        Business.objects.filter(pk=self.job.pk).update(status="hidden")
+        self.client.get("/og.jpg?lang=uk")
+        (second,) = folder.glob("site-uk-*.jpg")
+        self.assertNotEqual(first, second)
+        # слова при числах — в нужной форме
+        self.assertEqual([counted("ru", n, "og_pages") for n in (1, 2, 5, 11, 21, 72, 112)], [
+            "1 страница", "2 страницы", "5 страниц", "11 страниц", "21 страница", "72 страницы", "112 страниц",
+        ])
+        self.assertEqual([counted("uk", n, "og_cities") for n in (1, 3, 15, 21)], ["1 місто", "3 міста", "15 міст", "21 місто"])
+        self.assertEqual([counted("en", n, "og_langs") for n in (1, 3)], ["1 language", "3 languages"])
+
+    def test_site_card_draws_with_any_texts(self):
+        # длинные и пустые значения не роняют рисование: без страны, без цифр, длинный заголовок без тире
+        card = {
+            "layout": "site", "brand": "Diasporain", "title": "Очень длинный заголовок без тире " * 4, "country": "",
+            "stats": [], "topics": ["Надраздел с длинным-предлинным названием"] * 12, "cta": "", "domain": "",
+        }
+        self.assertTrue(og.render(card).startswith(b"\xff\xd8"))
+        self.assertTrue(og.render({**card, "title": "Коротко", "topics": [], "country": "Венгрия · Словакия"}).startswith(b"\xff\xd8"))
 
 
 @override_settings(**SETTINGS)
@@ -532,7 +573,10 @@ class FiltersTest(Base):
         self.assertEqual(self.names("/g/housing/?sort=expensive")[0], "Демо: Квартира, 2 комнаты, VII район")
 
     def test_event_filters(self):
-        today = timezone.localtime().replace(hour=23, minute=0, second=0, microsecond=0)
+        # событие сегодня и ещё не началось — в какое бы время суток ни шли тесты (раньше стояло 23:00,
+        # и после 23:00 тест падал)
+        now = timezone.localtime()
+        today = min(now + timedelta(minutes=5), now.replace(hour=23, minute=59, second=59, microsecond=0))
         Business.objects.filter(pk=self.concert.pk).update(starts_at=today, expires_at=today + timedelta(days=1))
         self.assertEqual(self.names("/g/events/?when=today"), ["Демо: Вечер живой музыки"])
         self.assertEqual(self.names("/g/events/?free=1"), ["Демо: Разговорный клуб по четвергам"])

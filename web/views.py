@@ -19,6 +19,7 @@ from catalog.models import (
     Category,
     CategoryGroup,
     City,
+    Country,
     DailyStat,
     Review,
     SavedListing,
@@ -28,7 +29,7 @@ from catalog.models import (
 from . import listing_filters as lf
 from . import og, seo, telegram
 from .location import get_place
-from .texts import tr
+from .texts import counted, tr
 
 PAGE_SIZE = 20
 COMPLAIN_REASONS = ("spam", "wrong", "closed", "offensive", "other")  # порядок в форме жалобы
@@ -562,10 +563,19 @@ def og_listing(request, pk):
 
 
 def og_site(request):
+    """Визитка сайта — картинка-превью для ссылок на главную и на страницы без своей картинки.
+    В ней живые цифры каталога, поэтому она перерисовывается, когда меняется число страниц или городов."""
     lang = _og_lang(request)
+    listed = queries.published().filter(country__is_active=True)
+    pages, cities = listed.count(), listed.values("city_id").distinct().count()
+    countries = [country.get_name(lang) for country in Country.objects.filter(is_active=True)[:3]]
+    stats = [counted(lang, pages, "og_pages"), counted(lang, cities, "og_cities")] if pages else []
     card = {
-        "brand": settings.PROJECT_NAME, "title": tr(lang, "hero_title"), "subtitle": tr(lang, "og_site_sub"),
-        "fact": "", "badges": [], "rating": "", "domain": _domain(),
+        "layout": "site", "brand": settings.PROJECT_NAME, "title": tr(lang, "hero_title"),
+        "country": " · ".join(countries) if len(countries) <= 2 else "",
+        "stats": stats + [counted(lang, len(LANGS), "og_langs")],
+        "topics": [group.label(lang) for group in CategoryGroup.objects.filter(is_active=True)[:8]],
+        "cta": tr(lang, "og_site_cta"), "domain": _domain(),
     }
     path = og.cached(f"site-{lang}", card)
     if path is None:

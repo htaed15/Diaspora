@@ -47,7 +47,8 @@ def site(request):
         "assets_v": _assets_version(),  # два обращения к диску на страницу — недорого
         "catalog_menu": CatalogMenu(request, lang),
         # картинка-превью для ссылок на страницы без своей (у объявлений — фото или своя картинка)
-        "og_default": seo.site_base(request) + f"/og.jpg?lang={lang}" if og.available() else "",
+        # v — номер оформления визитки: с новым номером соцсети скачивают новую картинку, а не показывают старую
+        "og_default": seo.site_base(request) + f"/og.jpg?lang={lang}&v={og.SITE_VERSION}" if og.available() else "",
         **seo.page_links(request),
     }
 

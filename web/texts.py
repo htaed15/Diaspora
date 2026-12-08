@@ -569,11 +569,15 @@ TEXTS = {
         "ru": "За сутки можно добавить не больше {count} объявлений. Попробуйте завтра или напишите нам.",
         "en": "You can add up to {count} listings a day. Try again tomorrow or contact us.",
     },
-    "og_site_sub": {
-        "uk": "Перукарі, лікарі, майстри, вакансії, житло й події — з відгуками",
-        "ru": "Парикмахеры, врачи, мастера, вакансии, жильё и события — с отзывами",
-        "en": "Hairdressers, doctors, pros, jobs, housing and events — with reviews",
+    # визитка сайта (картинка-превью ссылки): приглашение бизнесу и слова для чисел — формы «1 | 2–4 | 5 и больше»
+    "og_site_cta": {
+        "uk": "Додати свій бізнес — безкоштовно",
+        "ru": "Добавить свой бизнес — бесплатно",
+        "en": "Add your business — it's free",
     },
+    "og_pages": {"uk": "сторінка|сторінки|сторінок", "ru": "страница|страницы|страниц", "en": "page|pages|pages"},
+    "og_cities": {"uk": "місто|міста|міст", "ru": "город|города|городов", "en": "city|cities|cities"},
+    "og_langs": {"uk": "мова|мови|мов", "ru": "язык|языка|языков", "en": "language|languages|languages"},
     "list_description": {
         "uk": "{title} · {place} — оголошень: {count}. Контакти, адреси, ціни й відгуки українською, російською та англійською.",
         "ru": "{title} · {place} — объявлений: {count}. Контакты, адреса, цены и отзывы на русском, украинском и английском.",
@@ -714,6 +718,22 @@ def tr(lang, key, **kwargs):
     variants = TEXTS[key]
     text = variants.get(lang) or variants["ru"]
     return text.format(**kwargs) if kwargs else text
+
+
+def counted(lang, number, key):
+    """Число со словом в нужной форме: «72 страницы», «15 городов», «1 page». В тексте key три формы через «|»:
+    для 1, для 2–4 и для 5 и больше."""
+    one, few, many = tr(lang, key).split("|")
+    tail, tens = number % 10, number % 100
+    if lang == "en":
+        word = one if number == 1 else many
+    elif tail == 1 and tens != 11:
+        word = one
+    elif 2 <= tail <= 4 and not 12 <= tens <= 14:
+        word = few
+    else:
+        word = many
+    return f"{number} {word}"
 
 
 def all_texts(lang, brand):

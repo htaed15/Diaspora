@@ -166,7 +166,9 @@ LOGGING = {
 PROJECT_NAME = env("PROJECT_NAME", "Diasporain")  # рабочее название: в приветствии бота и шапке админки
 SITE_URL = env("SITE_URL")  # адрес сайта, например https://diasporain.com — для ссылок из бота
 ADMIN_PATH = env("ADMIN_PATH", "admin/").strip("/") + "/"  # на сервере лучше неочевидный путь
-SITE_DEFAULT_LANG = env("SITE_DEFAULT_LANG", "ru")  # язык сайта, если браузер не подсказал свой
+# Язык сайта, если браузер не подсказал свой. На нём же соцсети и мессенджеры показывают превью ссылки
+# без ?lang= (их роботы язык не сообщают), а поисковики видят страницы без ?lang=.
+SITE_DEFAULT_LANG = env("SITE_DEFAULT_LANG", "uk")
 
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME").lstrip("@")  # для кнопок сайта; пусто — узнаем по токену
