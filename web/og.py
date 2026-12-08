@@ -1,7 +1,7 @@
 """Картинки-превью для ссылок (og:image): что показывают Telegram, Viber, Threads и Facebook, когда ссылку
 на сайт отправляют в чат или пост. У объявления с фото превью — само фото; у объявления без фото — картинка
 1200×630 с названием, разделом, городом и главным (зарплата, дата, цена). У остальных страниц — «визитка»
-сайта (render_site): что это, для какой страны, разделы каталога, сколько в нём страниц и приглашение бизнесу.
+сайта (render_site): что это, для какой страны, на каких языках, разделы каталога и приглашение бизнесу.
 
 Готовые картинки лежат в MEDIA_ROOT/og/ и рисуются заново, только когда меняется их текст.
 Нужна библиотека Pillow; без неё превью нет (страницы работают как раньше)."""
@@ -35,7 +35,7 @@ DEEP = (16, 44, 150)  # тёмный край фона, текст на белы
 ACCENT = (255, 205, 86)  # выделенная строка заголовка
 SOFT = (214, 226, 255)  # второстепенный текст
 SCALE = 2  # визитка рисуется вдвое крупнее и уменьшается: края кругов и плашек получаются гладкими
-SITE_VERSION = "2"  # номер оформления визитки; стоит в адресе картинки, чтобы соцсети скачали новую, а не показали старую
+SITE_VERSION = "3"  # номер оформления визитки; стоит в адресе картинки, чтобы соцсети скачали новую, а не показали старую
 NBSP = "\u00a0"
 
 
@@ -114,7 +114,7 @@ def _site_wrap(draw, text, font, width):
 
 def render_site(card):
     """Визитка сайта, JPEG-байты. card: brand, title («… — …»: часть после тире выделяется цветом), country,
-    stats [строки], topics [названия надразделов, до 8], cta, domain."""
+    stats [строки под заголовком], topics [названия надразделов, до 8], cta, domain."""
     s = SCALE
     full = (WIDTH * s, HEIGHT * s)
     # фон: фирменный синий, темнеющий к правому нижнему углу
@@ -187,10 +187,14 @@ def render_site(card):
     for line, color in [(line, (255, 255, 255)) for line in head_lines[:3]] + [(line, ACCENT) for line in tail_lines[:2]]:
         draw.text((left, y), line, font=title_font, fill=color)
         y += int(size * 1.16 * s)
-    stats_font = _site_font("Regular", 30)
+    # строка под заголовком — целиком в одну строку: шрифт уменьшается, пока она не поместится
+    note, note_size = "  ·  ".join(card.get("stats", [])), 30
+    while note_size > 22 and draw.textlength(note, font=_site_font("Regular", note_size)) > column:
+        note_size -= 1
+    note_font = _site_font("Regular", note_size)
     y += 20 * s
-    for line in _site_wrap(draw, "  ·  ".join(card.get("stats", [])), stats_font, column)[:1]:
-        draw.text((left, y), line, font=stats_font, fill=SOFT)
+    for line in _site_wrap(draw, note, note_font, column)[:1]:
+        draw.text((left, y), line, font=note_font, fill=SOFT)
 
     button_top = (HEIGHT - 150) * s
     if card.get("cta"):
