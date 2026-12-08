@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from catalog import companion
 from catalog.models import (
+    BotState,
     Business,
     Category,
     CategoryGroup,
@@ -628,3 +629,74 @@ class CompanionBotTest(TestCase):
         run(subs.on_subscription, reader_chat.press(reply_markup=markup), kb.SubCb(a="bye", t=subscription.id), reader)
         self.assertFalse(Subscription.objects.filter(user_id=reader.id).exists())
         self.assertEqual(labels(reader_chat.last[2]), ["Открыть объявление"])
+
+
+class FakeTranslator:
+    """Переводчик без сети: отдаёт «[язык] текст» или ошибку."""
+
+    enabled = True
+
+    def __init__(self, error=""):
+        self.error, self.last_error, self.calls = error, "", 0
+
+    async def translate(self, text, source, target):
+        self.calls += 1
+        self.last_error = self.error
+        return None if self.error else f"[{target}] {text}"
+
+
+class TranslationRetryTest(TestCase):
+    """Описания, которые не перевелись (ключ API добавили позже, сбой), воркер переводит сам."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", verbosity=0)
+        cls.budapest = City.objects.get(slug="budapest")
+
+    def listing(self, name="Салон"):
+        business = Business(city=self.budapest, category=Category.objects.get(slug="hairdressers"), name=name)
+        business.set_description("Стрижки и окрашивание", "ru")
+        business.approve()
+        business.save()
+        return business
+
+    def test_listing_published_without_key_is_translated_once_key_appears(self):
+        business = self.listing()
+        run(worker._skip_translations)  # ключа нет: оригинал остаётся, перевод помечен «не удалось»
+        business.refresh_from_db()
+        self.assertEqual(business.translation_status, "failed")
+
+        # ключ добавили и перезапустили воркер
+        self.assertEqual(run(worker._requeue_failed_translations, force=True), 1)
+        translator = FakeTranslator()
+        run(worker.process_translations, translator)
+        business.refresh_from_db()
+        self.assertEqual(business.translation_status, "done")
+        self.assertEqual(business.description_uk, "[uk] Стрижки и окрашивание")
+        self.assertEqual(business.description_en, "[en] Стрижки и окрашивание")
+        self.assertEqual(business.description_ru, "Стрижки и окрашивание")  # оригинал не тронут
+        self.assertEqual(BotState.get(worker.TRANSLATE_ERROR_KEY), "")
+
+    def test_failure_is_noted_for_admin_and_retried_once_a_day(self):
+        business = self.listing()
+        translator = FakeTranslator(error="HTTP 401: invalid x-api-key")
+        run(worker.process_translations, translator)
+        business.refresh_from_db()
+        self.assertEqual(business.translation_status, "failed")
+        self.assertEqual(business.description_uk, "")
+        self.assertIn("HTTP 401: invalid x-api-key", BotState.get(worker.TRANSLATE_ERROR_KEY))
+
+        self.assertEqual(run(worker._requeue_failed_translations), 1)  # первая попытка за сегодня
+        Business.objects.filter(pk=business.pk).update(translation_status="failed")
+        self.assertEqual(run(worker._requeue_failed_translations), 0)  # сегодня уже пробовали
+        BotState.set(worker.TRANSLATE_RETRY_KEY, "2000-01-01")
+        self.assertEqual(run(worker._requeue_failed_translations), 1)  # новый день — пробуем снова
+
+    def test_only_listings_that_miss_a_language_are_requeued(self):
+        done = self.listing("Готовый")
+        Business.objects.filter(pk=done.pk).update(
+            description_uk="Стрижки", description_en="Haircuts", translation_status="failed"
+        )
+        hidden = self.listing("Скрытый")
+        Business.objects.filter(pk=hidden.pk).update(status="hidden", translation_status="failed")
+        self.assertEqual(run(worker._requeue_failed_translations, force=True), 0)

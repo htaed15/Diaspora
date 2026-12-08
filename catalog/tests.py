@@ -3,12 +3,16 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.test import TestCase
+from django.contrib import admin as django_admin
+from django.contrib.auth import get_user_model
+from django.contrib.messages.storage.fallback import FallbackStorage
+from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from . import kinds, queries, services
 from .models import (
     Ad,
+    BotState,
     Business,
     BusinessPhoto,
     BusinessVideo,
@@ -19,6 +23,7 @@ from .models import (
     Review,
     SiteLogin,
     TelegramUser,
+    international_phone,
 )
 from .seed_data import DEMO_BUSINESSES, DEMO_VIDEOS
 
@@ -870,3 +875,77 @@ class CompanionTest(TestCase):
         hidden = Business.objects.get(name="Демо: Перукарня «Оксана»")
         Business.objects.filter(pk=hidden.pk).update(status="hidden")
         self.assertEqual(companion.inline_search("перукарня будапешт", "ru"), [])
+
+
+class MessengerLinksTest(TestCase):
+    def test_international_phone(self):
+        self.assertEqual(international_phone("+36 30 123-45-67"), "36301234567")
+        self.assertEqual(international_phone("+380 (67) 123 45 67"), "380671234567")
+        self.assertEqual(international_phone("0036 30 123 4567"), "36301234567")
+        self.assertEqual(international_phone("06 30/123-4567", "HU"), "36301234567")
+        # без кода страны номер не угадываем
+        self.assertEqual(international_phone("06 30/123-4567"), "")
+        self.assertEqual(international_phone("30 123 4567", "HU"), "")
+        self.assertEqual(international_phone("+36 1"), "")
+        self.assertEqual(international_phone(""), "")
+
+    def test_links_only_for_marked_messengers(self):
+        call_command("seed_hu", verbosity=0)
+        business = Business(
+            city=City.objects.get(slug="budapest"), category=Category.objects.get(slug="hairdressers"), name="Салон",
+            phone="+36 30 123 4567",
+        )
+        business.save()
+        self.assertEqual(business.messenger_links(), [])
+        business.messengers = ["viber", "whatsapp", "signal"]
+        self.assertEqual(
+            [(m["label"], m["url"]) for m in business.messenger_links()],
+            [("WhatsApp", "https://wa.me/36301234567"), ("Viber", "viber://chat?number=%2B36301234567")],
+        )
+        business.phone = "30 123 4567"
+        self.assertEqual(business.messenger_links(), [])
+
+
+class TranslationNoticeTest(TestCase):
+    """Админка подсказывает над списком объявлений, почему описания не переведены."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", verbosity=0)
+        cls.admin_user = get_user_model().objects.create_superuser("root", "root@example.test", "pass")
+        business = Business(
+            city=City.objects.get(slug="budapest"), category=Category.objects.get(slug="hairdressers"), name="Салон"
+        )
+        business.set_description("Стрижки", "ru")
+        business.approve()
+        business.translation_status = Business.TranslationStatus.FAILED
+        business.save()
+
+    def notices(self, query=""):
+        """Сообщения, которые список объявлений показывает админу (страница не рисуется — только собирается)."""
+        request = RequestFactory().get("/" + query)
+        request.user = self.admin_user
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        django_admin.site._registry[Business].changelist_view(request)
+        return [str(message) for message in request._messages]
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_missing_key_is_named(self):
+        (notice,) = self.notices()
+        self.assertIn("Автоперевод выключен", notice)
+        self.assertIn("ANTHROPIC_API_KEY", notice)
+        self.assertIn("Объявлений без перевода: 1", notice)
+        self.assertEqual(self.notices("?_popup=1"), [])  # окно выбора объявления — без подсказки
+
+    @override_settings(ANTHROPIC_API_KEY="key")
+    def test_last_error_is_shown(self):
+        BotState.set("translate_error", "07.12 15:00 — HTTP 401: invalid x-api-key")
+        (notice,) = self.notices()
+        self.assertIn("Не переведено объявлений: 1", notice)
+        self.assertIn("HTTP 401: invalid x-api-key", notice)
+
+    @override_settings(ANTHROPIC_API_KEY="key")
+    def test_no_notice_when_everything_is_translated(self):
+        Business.objects.update(translation_status=Business.TranslationStatus.DONE)
+        self.assertEqual(self.notices(), [])

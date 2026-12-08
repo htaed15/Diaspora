@@ -52,6 +52,15 @@ TEXTS = {
         "ru": "Здесь пока никого нет. Знаете хорошего мастера? Расскажите ему о {brand}!",
         "en": "Nobody here yet. Know someone good? Tell them about {brand}!",
     },
+    # пустой раздел каталога (не поиск): приглашаем добавить страницу первым
+    "nothing_first": {
+        "uk": "Тут поки нікого немає. Працюєте в цій сфері? Додайте свою сторінку першим — це безкоштовно. "
+              "А якщо знаєте хорошого майстра, розкажіть йому про {brand}.",
+        "ru": "Здесь пока никого нет. Работаете в этой сфере? Добавьте свою страницу первым — это бесплатно. "
+              "А если знаете хорошего мастера, расскажите ему о {brand}.",
+        "en": "Nobody here yet. Is this your line of work? Be the first to add your page — it's free. "
+              "And if you know someone good, tell them about {brand}.",
+    },
     "nothing_job": {
         "uk": "Вакансій тут поки немає. Шукаєте працівника? Додайте вакансію — це безкоштовно.",
         "ru": "Вакансий здесь пока нет. Ищете сотрудника? Добавьте вакансию — это бесплатно.",
@@ -334,6 +343,16 @@ TEXTS = {
         "en": "Contacts: optional. Fill them in if the place has a phone or a website.",
     },
     "f_phone": {"uk": "Телефон", "ru": "Телефон", "en": "Phone"},
+    "f_messengers": {
+        "uk": "На цьому номері є (на сторінці з'являться кнопки)",
+        "ru": "На этом номере есть (на странице появятся кнопки)",
+        "en": "This number is on (buttons will appear on the page)",
+    },
+    "f_phone_code": {
+        "uk": "Щоб кнопки WhatsApp і Viber працювали, напишіть номер з кодом країни. Приклад: +36 30 123 4567.",
+        "ru": "Чтобы кнопки WhatsApp и Viber работали, напишите номер с кодом страны. Пример: +36 30 123 4567.",
+        "en": "For the WhatsApp and Viber buttons to work, write the number with the country code. Example: +36 30 123 4567.",
+    },
     "f_telegram": {"uk": "Telegram (@username)", "ru": "Telegram (@username)", "en": "Telegram (@username)"},
     "f_instagram": {"uk": "Instagram", "ru": "Instagram", "en": "Instagram"},
     "f_website": {"uk": "Сайт", "ru": "Сайт", "en": "Website"},
@@ -588,6 +607,8 @@ TEXTS = {
     "sort_cheap": {"uk": "Спочатку дешевші", "ru": "Сначала дешевле", "en": "Cheapest first"},
     "sort_expensive": {"uk": "Спочатку дорожчі", "ru": "Сначала дороже", "en": "Most expensive first"},
     # --- сохранённые ---
+    "share_btn": {"uk": "Поділитися", "ru": "Поделиться", "en": "Share"},
+    "share_copied": {"uk": "Посилання скопійовано", "ru": "Ссылка скопирована", "en": "Link copied"},
     "save_btn": {"uk": "Зберегти", "ru": "Сохранить", "en": "Save"},
     "saved_btn": {"uk": "Збережено", "ru": "Сохранено", "en": "Saved"},
     "saved_ok": {"uk": "Збережено. Список — у кабінеті.", "ru": "Сохранено. Список — в кабинете.", "en": "Saved. Find it in your account."},

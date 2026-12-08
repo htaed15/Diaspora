@@ -44,6 +44,7 @@ h2 { font-size: 1.3rem; }
   background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--brand-dark); text-decoration: none; }
 .btn--small { padding: 7px 12px; font-size: .9rem; }
+.btn[hidden] { display: none; }  /* «Поделиться» появляется только с JavaScript */
 .btn--ghost { background: var(--surface); color: var(--brand); border: 1px solid var(--line); }
 .btn--ghost:hover { background: var(--bg); }
 .btn--light { background: #fff; color: var(--brand); }
@@ -202,6 +203,9 @@ h2 { font-size: 1.3rem; }
 .form-errors[data-send-errors] { scroll-margin-top: 170px; }  /* шапка сайта не уезжает при прокрутке */
 .form .btn[disabled] { opacity: .65; cursor: progress; }
 .form .send-status:empty { display: none; }
+/* отметки «на этом номере есть WhatsApp / Viber» — вплотную под телефоном, подпись обычным шрифтом */
+.form .field--sub { margin-top: -8px; }
+.form .field--sub legend { font-weight: 400; color: var(--muted); font-size: .9rem; }
 .checks { display: flex; flex-wrap: wrap; gap: 14px; }
 .check { display: inline-flex !important; align-items: center; gap: 8px; font-weight: 400 !important; }
 /* подразделы в анкете: столбиком на телефоне, в две колонки на компьютере */
@@ -311,6 +315,8 @@ h2 { font-size: 1.3rem; }
 .cat__group-link:hover, .cat__group.is-open > .cat__group-link { background: var(--bg); text-decoration: none; }
 .cat__group.is-current > .cat__group-link { color: var(--brand); }
 .cat__count { color: var(--muted); font-size: .85rem; font-weight: 400; }
+/* раздел без объявлений: без числа и приглушён */
+.cat__group-link.is-empty, .cat__subs a.is-empty { color: var(--muted); font-weight: 400; }
 .cat__subs { display: none; padding: 4px 0 10px 12px; }
 .cat__group.is-open > .cat__subs { display: block; }
 .cat__subs a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: 8px; color: var(--text); }

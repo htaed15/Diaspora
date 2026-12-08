@@ -443,6 +443,7 @@ def _initial(business):
         "city": business.city_id,
         "address": business.address,
         "phone": business.phone,
+        "messengers": business.messengers,
         "telegram": business.telegram,
         "instagram": business.instagram,
         "website": business.website,
@@ -735,6 +736,7 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
         for field in ("address", "phone", "telegram", "instagram", "website", "hours", "no_language_note"):
             setattr(business, field, data.get(field, ""))  # у части типов нет часов и заметки про язык
         business.languages = data.get("languages", [])
+        business.messengers = data.get("messengers", [])
         # поля типа анкеты: зарплата, цена, комнаты…; дата события; срок показа считается при публикации
         business.details = form.details()
         business.starts_at = data.get("starts_at")

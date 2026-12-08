@@ -85,6 +85,12 @@
           {% endfor %}
         </div>
         {% endif %}
+      {% elif field.name == "messengers" %}
+        {# отметки под телефоном: на странице появятся кнопки «WhatsApp» и «Viber» #}
+        <fieldset class="field field--sub">
+          <legend>{{ field.label }}</legend>
+          <div class="checks">{% for box in field %}<label class="check">{{ box.tag }} {{ box.choice_label }}</label>{% endfor %}</div>
+        </fieldset>
       {% elif field.name == "languages" %}
         <fieldset class="field">
           <legend>{{ field.label }}</legend>

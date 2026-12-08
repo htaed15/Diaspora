@@ -20,6 +20,7 @@
   </div>
   {% endif %}
 
+  {% if not quiet_empty %}
   <form class="filters" method="get">
     {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
     {% if filters.show_speaks %}
@@ -74,6 +75,7 @@
   </form>
 
   <p class="muted found">{{ found }}{% if city_name %} · {{ city_name }}{% endif %}</p>
+  {% endif %}
   {% include "web/_ad.html" %}
 
   {% if items %}
@@ -82,7 +84,7 @@
   <div class="empty">
     <p>{{ empty_text }}</p>
     {% if empty_all_url %}<a class="btn" href="{{ empty_all_url }}">{{ T.show_all_cities }}</a>
-    {% else %}<a class="btn" href="{{ add_url }}">{{ T.cta_btn }}</a>{% endif %}
+    {% else %}<a class="btn" href="{{ empty_add_url|default:add_url }}">{{ T.cta_btn }}</a>{% endif %}
   </div>
   {% endif %}
 

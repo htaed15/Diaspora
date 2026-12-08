@@ -102,7 +102,8 @@ class Place:
     @cached_property
     def cities(self):
         """Города для выбора места: сначала те, где больше заведений. «Другого города» здесь нет —
-        города, вписанные авторами анкет, появляются сами, когда в них есть опубликованное заведение."""
+        города, вписанные авторами анкет, появляются сами, когда в них есть опубликованное заведение.
+        Города из начального списка, где пока пусто, помечены empty: в списке их не видно, поиск их находит."""
         if self.country is None:
             return []
         cities = [
@@ -118,6 +119,8 @@ class Place:
                 "search": " ".join(filter(None, {c.name_uk, c.name_ru, c.name_en, c.slug})).lower(),
                 "count": self._counts.get(c.id, 0),
                 "active": self.city is not None and c.id == self.city.id,
+                # город без объявлений в списке не показываем (кроме выбранного) — его находит только поиск
+                "empty": not self._counts.get(c.id, 0) and not (self.city is not None and c.id == self.city.id),
             }
             for c in cities
         ]

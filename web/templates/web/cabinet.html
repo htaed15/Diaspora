@@ -41,7 +41,9 @@
           <button class="btn btn--small{% if not it.expired %} btn--ghost{% endif %}" type="submit">{{ T.cabinet_renew }}</button>
         </form>
         {% endif %}
-        {% if it.b.status == "approved" and not it.expired %}<a class="btn btn--ghost btn--small" href="/b/{{ it.b.id }}/">{{ T.cabinet_open }}</a>{% endif %}
+        {% if it.b.status == "approved" and not it.expired %}<a class="btn btn--ghost btn--small" href="/b/{{ it.b.id }}/">{{ T.cabinet_open }}</a>
+        {# владелец отправляет ссылку на свою страницу клиентам #}
+        <button class="btn btn--ghost btn--small" type="button" data-share data-share-url="/b/{{ it.b.id }}/" data-share-text="{{ it.b.name }}" data-share-done="{{ T.share_copied }}" hidden>↗ {{ T.share_btn }}</button>{% endif %}
         <a class="btn btn--ghost btn--small" href="/my/{{ it.b.id }}/edit/">{{ T.cabinet_edit }}</a>
         {% if it.can_close %}
         <form action="/my/{{ it.b.id }}/close/" method="post">{% csrf_token %}

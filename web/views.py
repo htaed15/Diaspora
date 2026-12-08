@@ -241,8 +241,12 @@ def _list_page(request, ctx, qs, ad_category_id=None, kind=kinds.BUSINESS, **ext
     total = page.paginator.count
     place_name = ctx["city_name"] or ctx["country_name"]
     if total == 0:
-        key = EMPTY_TEXTS.get(kind, "nothing") if "query" not in extra else "nothing"
+        key = EMPTY_TEXTS.get(kind, "nothing_first") if "query" not in extra else "nothing"
         ctx["empty_text"] = tr(lang, key).replace("{brand}", settings.PROJECT_NAME)
+        if "query" not in extra:
+            ctx["empty_add_url"] = f"/my/new/?kind={kind}"  # «Добавить бесплатно» открывает анкету нужного типа
+            # в разделе пусто и фильтры не трогали: строка фильтров и «Найдено: 0» только мешают приглашению
+            ctx["quiet_empty"] = not lf.any_filter_param(request.GET)
         city_chips = extra.get("city_chips") or []
         # в выбранном городе пусто, а в стране объявления есть — не оставляем посетителя в тупике
         if ctx["city"] and city_chips and city_chips[0]["count"] and not lf.any_filter_param(request.GET):
@@ -416,6 +420,10 @@ def business(request, pk):
         "telegram_url": f"https://t.me/{obj.telegram}" if obj.telegram else "",
         "instagram_url": f"https://instagram.com/{obj.instagram}" if obj.instagram else "",
         "phone_href": "tel:" + "".join(ch for ch in obj.phone if ch.isdigit() or ch == "+") if obj.phone else "",
+        # «WhatsApp» и «Viber» — если владелец отметил их у своего номера
+        "messenger_links": obj.messenger_links(),
+        # что уйдёт в «Поделиться» вместе со ссылкой: «Название — раздел, город»
+        "share_text": f"{obj.name} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
         "reviews": reviews,
         # в боте карточку можно открыть, только когда он работает полностью (BOT_MODE=full)
         "open_in_bot_url": telegram.bot_link(f"biz_{obj.id}") if settings.BOT_MODE == "full" else "",

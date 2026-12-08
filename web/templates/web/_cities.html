@@ -25,7 +25,8 @@
       <ul class="loc__list loc__list--cities" data-loc-list>
         <li><a class="{% if not place.city %}is-active{% endif %}" href="{% if place.base %}{{ place.base }}?city=all{{ place.keep }}{% elif loc_here %}?city=all{{ place.keep }}{% else %}/?city=all{% endif %}">{{ T.city_all }} <span class="loc__count">{{ place.total }}</span></a></li>
         {% for c in place.cities %}
-        <li data-search="{{ c.search }}"><a class="{% if c.active %}is-active{% endif %}" href="{% if place.base %}{{ place.base }}{{ c.slug }}/{{ place.keep_query }}{% elif loc_here %}?city={{ c.slug }}{{ place.keep }}{% else %}/?city={{ c.slug }}{% endif %}">{{ c.name }} <span class="loc__count">{{ c.count }}</span></a></li>
+        {# город без объявлений: в списке его нет, но поиск по названию находит (data-empty, см. site.js) #}
+        <li data-search="{{ c.search }}"{% if c.empty %} data-empty hidden{% endif %}><a class="{% if c.active %}is-active{% endif %}" href="{% if place.base %}{{ place.base }}{{ c.slug }}/{{ place.keep_query }}{% elif loc_here %}?city={{ c.slug }}{{ place.keep }}{% else %}/?city={{ c.slug }}{% endif %}">{{ c.name }}{% if c.count %} <span class="loc__count">{{ c.count }}</span>{% endif %}</a></li>
         {% endfor %}
       </ul>
       <p class="loc__empty" data-loc-empty hidden>{{ T.loc_nothing }}</p>

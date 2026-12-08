@@ -1,6 +1,7 @@
 """Анкета объявления в кабинете (заведение, вакансия, событие, жильё, туристическое место)
 и проверка загружаемых фото и видео."""
 import os
+import re
 import uuid
 from datetime import timedelta
 
@@ -23,7 +24,7 @@ from bot.utils import (
 )
 from catalog import kinds, services
 from catalog.i18n import SERVED_LANG_LABELS, SERVED_LANGS
-from catalog.models import MAX_CATEGORIES, Category, City
+from catalog.models import MAX_CATEGORIES, MESSENGERS, Category, City, international_phone
 
 from .texts import tr
 
@@ -32,6 +33,8 @@ PHOTO_MAX_BYTES = 10 * 1024 * 1024
 VIDEO_MAX_BYTES = 20 * 1024 * 1024
 PHOTO_TYPES = {".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".png": b"\x89PNG"}
 VIDEO_TYPES = {".mp4", ".mov"}
+# пометка рядом с номером («+36 30 123 4567 (Viber)») — то же, что отметка мессенджера
+PHONE_HINTS = {"whatsapp": re.compile(r"whats\s?app", re.I), "viber": re.compile(r"viber", re.I)}
 
 
 def section_kind(section):
@@ -101,6 +104,10 @@ class BusinessForm(forms.Form):
     longitude = forms.FloatField(required=False, min_value=-180, max_value=180, widget=forms.HiddenInput)
     location_ok = forms.BooleanField(required=False)
     phone = forms.CharField(max_length=50, required=False)
+    # на этом номере есть WhatsApp / Viber — на странице появятся кнопки
+    messengers = forms.MultipleChoiceField(
+        choices=list(MESSENGERS.items()), required=False, widget=forms.CheckboxSelectMultiple
+    )
     telegram = forms.CharField(max_length=100, required=False)
     instagram = forms.CharField(max_length=200, required=False)
     website = forms.CharField(max_length=200, required=False)
@@ -115,7 +122,8 @@ class BusinessForm(forms.Form):
     # порядок полей на странице; дополнительные поля типа встают на место "*"
     ORDER = [
         "name", "section", "subcats", "starts_at", "*", "city", "city_name", "address", "latitude", "longitude", "location_ok",
-        "hours", "phone", "telegram", "instagram", "website", "languages", "description", "no_language_note", "consent",
+        "hours", "phone", "messengers", "telegram", "instagram", "website", "languages", "description", "no_language_note",
+        "consent",
     ]
 
     def __init__(
@@ -154,6 +162,7 @@ class BusinessForm(forms.Form):
         self.fields["subcats"].label = tr(lang, "f_subcats", max=MAX_CATEGORIES)
         labels = {
             "name": "f_name", "section": "f_section", "city": "f_city", "address": "f_address", "phone": "f_phone",
+            "messengers": "f_messengers",
             "telegram": "f_telegram", "instagram": "f_instagram", "website": "f_website", "languages": "f_languages",
             "hours": "f_hours", "description": "f_description", "no_language_note": "f_no_language",
         }
@@ -249,6 +258,20 @@ class BusinessForm(forms.Form):
         data["category"] = main
         data["extra_categories"] = [i for i in chosen if i != main]
 
+    def _clean_messengers(self, data):
+        """Отметки «на этом номере есть WhatsApp / Viber». Кнопкам нужен номер с кодом страны —
+        без него просим дописать код, а не показываем кнопку, которая никуда не ведёт."""
+        chosen = set(data.get("messengers") or [])
+        chosen |= {code for code, hint in PHONE_HINTS.items() if hint.search(self.data.get("phone", ""))}
+        phone = data.get("phone")
+        if not phone:
+            chosen = set()  # телефона нет (или в нём ошибка) — отмечать нечего
+        elif chosen:
+            country = self.city_countries.get(str(data.get("city")), "").upper()
+            if not international_phone(phone, country):
+                self.add_error("phone", self._t("f_phone_code"))
+        data["messengers"] = [code for code in MESSENGERS if code in chosen]
+
     def extra_bound(self):
         """Дополнительные поля типа — для шаблона: выводятся одной сеткой в две колонки."""
         return [
@@ -342,6 +365,7 @@ class BusinessForm(forms.Form):
                 self.add_error("location_ok", self._t("f_location_error"))
         else:
             data["latitude"] = data["longitude"] = None
+        self._clean_messengers(data)
         kind, lang = self.kind, self.lang
         if kind in kinds.ADDRESS_REQUIRED and not data.get("address"):
             self.add_error("address", kinds.tx(lang, "err.place_address"))

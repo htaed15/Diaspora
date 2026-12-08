@@ -469,6 +469,31 @@ class SearchEnginesTest(Base):
         self.assertContains(response, "Вакансий здесь пока нет.")
         self.assertNotContains(response, "Знаете хорошего мастера")
         self.assertNotContains(response, "Показать все города")
+        # кнопка ведёт в анкету вакансии; пустому разделу фильтры и «Найдено: 0» не нужны
+        self.assertContains(response, 'href="/my/new/?kind=job">Добавить бесплатно</a>')
+        self.assertNotContains(response, 'class="filters"')
+        self.assertNotContains(response, "Найдено: 0")
+        # фильтр ничего не нашёл — строка фильтров остаётся, иначе его не сбросить
+        response = self.client.get(f"/c/{empty_job.slug}/?lang=ru&nolang=1")
+        self.assertContains(response, 'class="filters"')
+        self.assertContains(response, "Найдено: 0")
+
+    def test_empty_business_section_invites_to_be_first(self):
+        used = set(Business.objects.values_list("category_id", flat=True))
+        used |= set(Business.objects.values_list("category__parent_id", flat=True))
+        empty = Category.objects.filter(
+            group__kind="business", is_active=True, parent__isnull=True
+        ).exclude(id__in=used).first()
+        response = self.client.get(f"/c/{empty.slug}/?lang=ru")
+        self.assertContains(response, "Добавьте свою страницу первым — это бесплатно.")
+        self.assertContains(response, 'href="/my/new/?kind=business">Добавить бесплатно</a>')
+        self.assertNotContains(response, "Найдено: 0")
+        # поиск без результатов — прежний текст, счётчик и общая кнопка
+        response = self.client.get("/search/?q=zzzzzz&lang=ru")
+        self.assertContains(response, "Знаете хорошего мастера? Расскажите ему")
+        self.assertNotContains(response, "Добавьте свою страницу первым")
+        self.assertContains(response, "Найдено: 0")
+        self.assertContains(response, 'href="/my/new/">Добавить бесплатно</a>')
 
     def test_listing_description_is_one_line(self):
         Business.objects.filter(pk=self.salon.pk).update(description_uk="Перший рядок.\n\nДругий рядок опису салону.")

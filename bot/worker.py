@@ -20,7 +20,7 @@ from django.utils import timezone
 from catalog import kinds
 from catalog import photos as photo_tools
 from catalog.geo import geocode
-from catalog.models import LISTING_DAYS, Business, BusinessPhoto, ChannelPost, Country, Review, SiteLogin
+from catalog.models import LISTING_DAYS, BotState, Business, BusinessPhoto, ChannelPost, Country, Review, SiteLogin
 
 from . import keyboards as kb
 from . import notices, store
@@ -58,6 +58,32 @@ def _save_translations(business_id, translations, complete):
         setattr(business, f"description_{lang}", text)
     business.translation_status = TranslationStatus.DONE if complete else TranslationStatus.FAILED
     business.save()
+
+
+# отметки в BotState: причина последней неудачи перевода (её показывает админка) и день последней повторной попытки
+TRANSLATE_ERROR_KEY = "translate_error"
+TRANSLATE_RETRY_KEY = "translate_retry_day"
+
+
+@sync_to_async
+def _requeue_failed_translations(force=False):
+    """Описания, которые не удалось перевести (ключ API добавили позже, сбой сети, кончился баланс),
+    снова ставим в очередь: при запуске воркера и раз в сутки. Возвращает число объявлений."""
+    today = timezone.localdate().isoformat()
+    if not force and BotState.get(TRANSLATE_RETRY_KEY) == today:
+        return 0
+    BotState.set(TRANSLATE_RETRY_KEY, today)
+    failed = Business.objects.filter(status=Status.APPROVED, translation_status=TranslationStatus.FAILED)
+    ids = [b.id for b in failed if b.source_description() and b.missing_languages()]
+    return Business.objects.filter(id__in=ids).update(translation_status=TranslationStatus.PENDING)
+
+
+@sync_to_async
+def _note_translation_result(error):
+    """Причина неудачи с датой — для подсказки в админке; после удачного перевода отметка стирается."""
+    value = f"{timezone.localtime():%d.%m %H:%M} — {error}"[:255] if error else ""
+    if BotState.get(TRANSLATE_ERROR_KEY) != value:
+        BotState.set(TRANSLATE_ERROR_KEY, value)
 
 
 @sync_to_async
@@ -212,6 +238,7 @@ async def process_translations(translator):
                 translations[target] = result
         complete = all(lang in translations for lang in missing if lang != source)
         await _save_translations(business_id, translations, complete)
+        await _note_translation_result("" if complete else translator.last_error or "перевод не получен")
         logger.info("Перевод заведения #%s: %s", business_id, "готов" if complete else "не полностью")
 
 
@@ -629,6 +656,7 @@ async def tick(bot, translator, bot_link):
     await notify_admins_about_site_listings(bot)
     await notify_owners_about_reviews(bot)
     if translator.enabled:
+        await _requeue_failed_translations()
         await process_translations(translator)
     else:
         await _skip_translations()
@@ -693,7 +721,8 @@ async def send_owner_reports(bot):
 
 @sync_to_async
 def _skip_translations():
-    """Без ключа API: оставляем оригинал, помечаем «не удалось» — перевод можно вписать в админке."""
+    """Без ключа API: оставляем оригинал, помечаем «не удалось» — перевод можно вписать в админке.
+    Когда ключ появится, воркер сам переведёт такие объявления (см. _requeue_failed_translations)."""
     Business.objects.filter(status=Status.APPROVED, translation_status=TranslationStatus.PENDING).update(
         translation_status=TranslationStatus.FAILED
     )
@@ -705,6 +734,11 @@ async def run(bot, translator, interval):
     if settings.BOT_MODE != "full" and site_url():
         bot_link = site_url()  # каталог живёт на сайте: посты в каналах ведут туда
     logger.info("Воркер запущен (@%s), интервал %s с, перевод: %s", me.username, interval, translator.enabled)
+    if translator.enabled:
+        # ключ могли добавить уже после публикации объявлений — переводим то, что осталось без перевода
+        requeued = await _requeue_failed_translations(force=True)
+        if requeued:
+            logger.info("Повторный перевод: в очереди объявлений — %s", requeued)
     while True:
         try:
             await tick(bot, translator, bot_link)

@@ -40,7 +40,8 @@
       var q = search.value.trim().toLowerCase();
       var shown = 0;
       items.forEach(function (li) {
-        var ok = !q || li.getAttribute("data-search").indexOf(q) !== -1;
+        // без запроса — только города с объявлениями; пустые (data-empty) находит поиск
+        var ok = q ? li.getAttribute("data-search").indexOf(q) !== -1 : !li.hasAttribute("data-empty");
         li.hidden = !ok;
         if (ok) { shown += 1; }
       });
@@ -197,3 +198,33 @@
   });
 })();
 
+// «Поделиться» на странице объявления и в кабинете: на телефоне — системное меню (Telegram, WhatsApp, Viber…),
+// на компьютере ссылка копируется в буфер обмена. Кнопка в разметке скрыта и появляется только здесь.
+(function () {
+  document.querySelectorAll("[data-share]").forEach(function (button) {
+    var label = button.textContent;
+    var timer = null;
+    var url = new URL(button.getAttribute("data-share-url") || window.location.pathname, window.location.href).href;
+    var text = button.getAttribute("data-share-text") || document.title;
+    button.hidden = false;
+    function copied() {
+      button.textContent = button.getAttribute("data-share-done") || label;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { button.textContent = label; }, 2500);
+    }
+    function copy() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied, function () { window.prompt(label, url); });
+      } else {
+        window.prompt(label, url);
+      }
+    }
+    button.addEventListener("click", function () {
+      if (!navigator.share) { copy(); return; }
+      // отказ посетителя (закрыл меню) — не ошибка; если меню не открылось вовсе, копируем ссылку
+      navigator.share({ title: text, text: text, url: url }).catch(function (error) {
+        if (!error || error.name !== "AbortError") { copy(); }
+      });
+    });
+  });
+})();

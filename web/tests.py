@@ -115,6 +115,23 @@ class SiteTest(TestCase):
         self.assertContains(response, "Автосервіс «Майстер»")
         self.assertEqual(self.client.get("/c/auto/nowhere/").status_code, 404)
 
+    def test_city_picker_hides_cities_without_listings(self):
+        from catalog import queries
+
+        with_listings = set(queries.published().values_list("city__slug", flat=True))
+        cities = {c["slug"]: c for c in self.client.get("/").context["place"].cities}
+        self.assertIn("budapest", with_listings)
+        empty = next(slug for slug in cities if slug not in with_listings)
+        self.assertFalse(cities["budapest"]["empty"])
+        self.assertTrue(cities[empty]["empty"])
+        response = self.client.get("/")
+        # город без объявлений: в списке скрыт и без нуля, но поиск по названию его находит (site.js)
+        self.assertRegex(response.content.decode(), rf'data-empty hidden><a class="" href="\?city={empty}">[^<]+</a>')
+        self.assertNotContains(response, '<span class="loc__count">0</span>')
+        # выбранный город виден всегда, даже пустой
+        chosen = {c["slug"]: c for c in self.client.get(f"/?city={empty}").context["place"].cities}
+        self.assertFalse(chosen[empty]["empty"])
+
     def test_catalog_menu(self):
         from catalog import queries
 
@@ -131,9 +148,15 @@ class SiteTest(TestCase):
         self.assertEqual(sections["cafes"]["count"], expected)
         subs = [c["slug"] for c in sections["cafes"]["subs"]]
         self.assertIn("restaurants", subs)
-        # пустые подразделы посетителям не показываем; пустые разделы видны (с нулём)
+        # пустые подразделы посетителям не показываем; пустые разделы видны — без нуля и приглушены
         self.assertNotIn("coffee-shops", subs)
         self.assertEqual(sections["sport"]["count"], 0)
+        self.assertNotContains(response, '<span class="cat__count">0</span>')
+        self.assertContains(response, 'class="cat__section is-empty" href="/c/sport/"')
+        self.assertContains(response, f'<span class="cat__count">{expected}</span>')
+        Business.objects.filter(category__group__slug="housing").delete()
+        Business.objects.filter(category__parent__group__slug="housing").delete()
+        self.assertContains(self.client.get("/"), 'class="cat__group-link is-empty" data-cat-link href="/g/housing/"')
         # на странице подкатегории её надраздел раскрыт, в крошках — надраздел и раздел
         response = self.client.get("/c/restaurants/")
         self.assertContains(response, "cat__group is-current is-open")
@@ -361,6 +384,51 @@ class AccountTest(TestCase):
         # без адреса точка не нужна и не сохраняется
         self.client.post("/my/new/", self.form_data(name="Мастер без адреса", address=""))
         self.assertIsNone(Business.objects.get(name="Мастер без адреса").latitude)
+
+    def test_messenger_marks_make_whatsapp_and_viber_buttons(self):
+        self.login(self.user)
+        # в анкете под телефоном — отметки мессенджеров
+        self.assertContains(self.client.get("/my/new/?kind=business"), 'name="messengers" value="whatsapp"')
+        self.client.post("/my/new/", self.form_data(messengers=["whatsapp", "viber"]))
+        business = Business.objects.get(name="Барбершоп Тест")
+        self.assertEqual(business.messengers, ["whatsapp", "viber"])
+        business.approve()
+        business.save()
+        page = self.client.get(f"/b/{business.id}/").content.decode()
+        self.assertIn('href="https://wa.me/36301112233" target="_blank" rel="noopener">WhatsApp</a>', page)
+        self.assertIn('href="viber://chat?number=%2B36301112233">Viber</a>', page)
+        # при правке отметки на месте; снятые — убирают кнопки
+        self.assertContains(self.client.get(f"/my/{business.id}/edit/"), 'value="viber" id="id_messengers_1" checked')
+        self.client.post(f"/my/{business.id}/edit/", self.form_data(messengers=["viber"]))
+        business.refresh_from_db()
+        self.assertEqual(business.messengers, ["viber"])
+
+    def test_messenger_marks_need_a_number_with_country_code(self):
+        self.login(self.user)
+        # пометка рядом с номером — то же, что отметка; венгерскую запись «06…» понимаем
+        self.client.post("/my/new/", self.form_data(phone="06 30/111-2233 (Viber)"))
+        self.assertEqual(Business.objects.get(name="Барбершоп Тест").messengers, ["viber"])
+        self.assertEqual(
+            Business.objects.get(name="Барбершоп Тест").messenger_links()[0]["url"], "viber://chat?number=%2B36301112233"
+        )
+        # номер без кода страны: кнопка никуда бы не вела — просим дописать код
+        response = self.client.post("/my/new/", self.form_data(name="Второй", phone="30 111 2233", messengers=["whatsapp"]))
+        self.assertContains(response, "напишите номер с кодом страны")
+        self.assertFalse(Business.objects.filter(name="Второй").exists())
+        # без отметок такой номер по-прежнему принимается
+        self.client.post("/my/new/", self.form_data(name="Третий", phone="30 111 2233"))
+        self.assertEqual(Business.objects.get(name="Третий").messengers, [])
+        # телефона нет — отметки не сохраняются
+        self.client.post("/my/new/", self.form_data(name="Четвёртый", phone="", messengers=["whatsapp"]))
+        self.assertEqual(Business.objects.get(name="Четвёртый").messengers, [])
+
+    def test_share_button_on_listing_and_in_cabinet(self):
+        page = self.client.get(f"/b/{self.salon.id}/").content.decode()
+        self.assertIn(f'data-share data-share-url="/b/{self.salon.id}/"', page)
+        self.assertIn("Поделиться</button>", page)
+        self.assertIn('data-share-done="Ссылка скопирована" hidden>', page)  # без JavaScript кнопки нет
+        self.login(self.owner)
+        self.assertContains(self.client.get("/my/"), f'data-share data-share-url="/b/{self.salon.id}/"')
 
     def test_geocode_endpoint(self):
         from unittest import mock

@@ -18,6 +18,27 @@ LISTING_DAYS = 30  # столько дней показываются вакан
 
 # Подразделов у объявления: основной и ещё два (решение 26.11.2026).
 MAX_CATEGORIES = 3
+# мессенджеры, которые владелец отмечает у своего номера: на странице появляются кнопки «WhatsApp» и «Viber»
+MESSENGERS = {"whatsapp": "WhatsApp", "viber": "Viber"}
+# как в стране пишут номер без кода: (начало номера, код страны) — «06 30 123 4567» → 36 30 123 4567
+NATIONAL_PREFIX = {"HU": ("06", "36")}
+
+
+def international_phone(phone, country_code=""):
+    """Цифры номера с кодом страны — для ссылок wa.me и viber://; пусто, если код страны неизвестен.
+    «+36 30 123-45-67» и «0036 30…» → «36301234567»; венгерское «06 30/123-4567» → «36301234567»."""
+    value = (phone or "").strip()
+    digits = "".join(ch for ch in value if ch.isdigit())
+    if value.startswith("+"):
+        pass
+    elif digits.startswith("00"):
+        digits = digits[2:]
+    elif country_code in NATIONAL_PREFIX and digits.startswith(NATIONAL_PREFIX[country_code][0]):
+        prefix, code = NATIONAL_PREFIX[country_code]
+        digits = code + digits[len(prefix):]
+    else:
+        return ""
+    return digits if 8 <= len(digits) <= 15 else ""
 MAX_EXTRA_CATEGORIES = MAX_CATEGORIES - 1
 
 
@@ -198,6 +219,9 @@ class Business(models.Model):
 
     address = models.CharField("Адрес", max_length=255, blank=True)
     phone = models.CharField("Телефон", max_length=50, blank=True)
+    messengers = models.JSONField(
+        "Мессенджеры на этом номере", default=list, blank=True, help_text='Например: ["whatsapp", "viber"]'
+    )
     telegram = models.CharField("Telegram (username)", max_length=100, blank=True)
     instagram = models.CharField("Instagram (username)", max_length=100, blank=True)
     website = models.URLField("Сайт", blank=True)
@@ -411,6 +435,17 @@ class Business(models.Model):
             return ""
         city_name = (self.city.name_en or self.city.name_uk) if self.city_id else ""
         return f"{self.address}, {city_name}" if city_name else self.address
+
+    def messenger_links(self):
+        """Кнопки «WhatsApp» и «Viber» для страницы: только отмеченные владельцем и только если в номере
+        есть код страны (иначе ссылка открыла бы чужой номер или ничего)."""
+        chosen = [code for code in MESSENGERS if code in (self.messengers or [])]
+        digits = international_phone(self.phone, self.country.code if self.country_id else "") if chosen else ""
+        if not digits:
+            return []
+        # wa.me — обычная страница (откроет приложение или WhatsApp Web); viber:// открывает само приложение
+        urls = {"whatsapp": f"https://wa.me/{digits}", "viber": f"viber://chat?number=%2B{digits}"}
+        return [{"code": code, "label": MESSENGERS[code], "url": urls[code], "web": code == "whatsapp"} for code in chosen]
 
     def maps_url(self):
         if self.latitude is not None and self.longitude is not None:

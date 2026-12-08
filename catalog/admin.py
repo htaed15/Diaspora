@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db.models import Q
 from django.utils import timezone
@@ -7,6 +8,7 @@ from django.utils import timezone
 from .i18n import LANGS
 from .models import (
     Ad,
+    BotState,
     Business,
     BusinessPhoto,
     BusinessVideo,
@@ -177,7 +179,7 @@ class BusinessAdmin(admin.ModelAdmin):
             "Описание",
             {"fields": ("source_language", "description_uk", "description_ru", "description_en", "translation_status")},
         ),
-        ("Контакты", {"fields": ("address", "phone", "telegram", "instagram", "website", "languages", "hours")}),
+        ("Контакты", {"fields": ("address", "phone", "messengers", "telegram", "instagram", "website", "languages", "hours")}),
         (
             "Вакансия, событие, жильё, туристическое место",
             {
@@ -262,6 +264,35 @@ class BusinessAdmin(admin.ModelAdmin):
             business.save()
             count += 1
         self.message_user(request, f"Отклонено: {count}. Причину можно указать в карточке.", messages.WARNING)
+
+    def changelist_view(self, request, extra_context=None):
+        if request.method == "GET" and "_popup" not in request.GET:
+            self._translation_notice(request)
+        return super().changelist_view(request, extra_context)
+
+    def _translation_notice(self, request):
+        """Подсказка над списком, если описания не переводятся: нет ключа API или перевод падает с ошибкой."""
+        failed = Business.objects.filter(
+            status=Business.Status.APPROVED, translation_status=Business.TranslationStatus.FAILED
+        ).count()
+        if not settings.ANTHROPIC_API_KEY:
+            self.message_user(
+                request,
+                "Автоперевод выключен: в .env на сервере не задан ANTHROPIC_API_KEY, описания показываются "
+                f"на языке автора. Объявлений без перевода: {failed}. После добавления ключа и перезапуска "
+                "воркер переведёт их сам.",
+                messages.WARNING,
+            )
+        elif failed:
+            error = BotState.get("translate_error")
+            self.message_user(
+                request,
+                f"Не переведено объявлений: {failed}."
+                + (f" Последняя ошибка: {error}." if error else "")
+                + " Воркер повторит попытку сам — раз в сутки и после перезапуска; фильтр «Перевод: Не удалось» "
+                "покажет эти объявления.",
+                messages.WARNING,
+            )
 
     @admin.action(description="Перевести описание заново")
     def retranslate_selected(self, request, queryset):
