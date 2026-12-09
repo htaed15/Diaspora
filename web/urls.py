@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_account
+from . import views, views_account, views_login
 
 app_name = "web"
 
@@ -26,6 +26,11 @@ urlpatterns = [
     path("app/login/", views_account.app_login, name="app_login"),
     path("login/", views_account.login_view, name="login"),
     path("login/check/", views_account.login_check, name="login_check"),
+    path("login/email/", views_login.email_start, name="login_email"),
+    path("login/email/code/", views_login.email_code, name="login_email_code"),
+    path("login/google/", views_login.google_start, name="login_google"),
+    path("login/google/callback/", views_login.google_callback, name="login_google_callback"),
+    path("my/link/telegram/", views_login.link_telegram, name="link_telegram"),
     path("logout/", views_account.logout_view, name="logout"),
     path("my/", views_account.cabinet, name="cabinet"),
     path("my/new/", views_account.business_form, name="business_new"),

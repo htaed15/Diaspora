@@ -150,7 +150,8 @@ TEXTS = {
     "nav_login": {"uk": "Увійти", "ru": "Войти", "en": "Sign in"},
     "nav_logout": {"uk": "Вийти", "ru": "Выйти", "en": "Sign out"},
     "nav_cabinet": {"uk": "Мій кабінет", "ru": "Мой кабинет", "en": "My account"},
-    "login_title": {"uk": "Вхід через Telegram", "ru": "Вход через Telegram", "en": "Sign in with Telegram"},
+    "login_title": {"uk": "Вхід", "ru": "Вход", "en": "Sign in"},
+    "login_tg_title": {"uk": "Через Telegram", "ru": "Через Telegram", "en": "With Telegram"},
     "login_text": {
         "uk": "Натисніть кнопку — відкриється наш бот у Telegram. Натисніть у ньому «Start», і ця сторінка сама вас впустить. Пароль не потрібен.",
         "ru": "Нажмите кнопку — откроется наш бот в Telegram. Нажмите в нём «Start», и эта страница сама вас впустит. Пароль не нужен.",
@@ -164,9 +165,131 @@ TEXTS = {
         "en": "The sign-in link expired. Refresh the page and try again.",
     },
     "login_unavailable": {
-        "uk": "Вхід тимчасово недоступний: бот ще не підключено.",
-        "ru": "Вход временно недоступен: бот ещё не подключён.",
-        "en": "Sign-in is temporarily unavailable: the bot is not connected yet.",
+        "uk": "Вхід тимчасово недоступний. Спробуйте пізніше.",
+        "ru": "Вход временно недоступен. Попробуйте позже.",
+        "en": "Sign-in is temporarily unavailable. Please try again later.",
+    },
+    # --- вход через Google и по коду из письма ---
+    "login_or": {"uk": "або", "ru": "или", "en": "or"},
+    "login_google": {"uk": "Увійти через Google", "ru": "Войти через Google", "en": "Sign in with Google"},
+    "login_google_inapp": {
+        "uk": "Вхід через Google не працює у вбудованому браузері застосунку (Instagram, Threads, Facebook). "
+              "Відкрийте сторінку в Chrome чи Safari або увійдіть іншим способом.",
+        "ru": "Вход через Google не работает во встроенном браузере приложения (Instagram, Threads, Facebook). "
+              "Откройте страницу в Chrome или Safari или войдите другим способом.",
+        "en": "Google sign-in does not work in an app's built-in browser (Instagram, Threads, Facebook). "
+              "Open this page in Chrome or Safari, or sign in another way.",
+    },
+    "login_google_failed": {
+        "uk": "Не вдалося увійти через Google. Спробуйте ще раз або оберіть інший спосіб.",
+        "ru": "Не удалось войти через Google. Попробуйте ещё раз или выберите другой способ.",
+        "en": "Google sign-in did not work. Try again or choose another way.",
+    },
+    "login_email_title": {"uk": "Через пошту", "ru": "По почте", "en": "By email"},
+    "login_email_text": {
+        "uk": "Надішлемо на пошту код із шести цифр. Пароль не потрібен.",
+        "ru": "Пришлём на почту код из шести цифр. Пароль не нужен.",
+        "en": "We will email you a six-digit code. No password needed.",
+    },
+    "login_email_label": {"uk": "Ваша пошта", "ru": "Ваша почта", "en": "Your email"},
+    "login_email_button": {"uk": "Отримати код", "ru": "Получить код", "en": "Send me a code"},
+    "login_email_bad": {
+        "uk": "Перевірте адресу пошти.", "ru": "Проверьте адрес почты.", "en": "Please check the email address.",
+    },
+    "login_email_wait": {
+        "uk": "Код уже надіслано. Новий можна запросити за хвилину.",
+        "ru": "Код уже отправлен. Новый можно запросить через минуту.",
+        "en": "A code has just been sent. You can ask for a new one in a minute.",
+    },
+    "login_email_many": {
+        "uk": "Забагато запитів коду. Спробуйте за годину або увійдіть іншим способом.",
+        "ru": "Слишком много запросов кода. Попробуйте через час или войдите другим способом.",
+        "en": "Too many code requests. Try again in an hour or sign in another way.",
+    },
+    "login_email_off": {
+        "uk": "Вхід через пошту зараз недоступний. Увійдіть іншим способом.",
+        "ru": "Вход по почте сейчас недоступен. Войдите другим способом.",
+        "en": "Email sign-in is unavailable right now. Please sign in another way.",
+    },
+    "login_email_failed": {
+        "uk": "Не вдалося надіслати лист. Спробуйте ще раз або увійдіть іншим способом.",
+        "ru": "Не удалось отправить письмо. Попробуйте ещё раз или войдите другим способом.",
+        "en": "We could not send the email. Try again or sign in another way.",
+    },
+    "login_code_title": {"uk": "Код із листа", "ru": "Код из письма", "en": "Code from the email"},
+    "login_code_text": {
+        "uk": "Ми надіслали код на {email}. Він діє 15 хвилин. Якщо листа немає, перевірте папку «Спам».",
+        "ru": "Мы отправили код на {email}. Он действует 15 минут. Если письма нет, проверьте папку «Спам».",
+        "en": "We sent a code to {email}. It is valid for 15 minutes. If there is no email, check your spam folder.",
+    },
+    "login_code_label": {"uk": "Шість цифр", "ru": "Шесть цифр", "en": "Six digits"},
+    "login_code_button": {"uk": "Увійти", "ru": "Войти", "en": "Sign in"},
+    "login_code_wrong": {
+        "uk": "Код не підходить. Залишилось спроб: {left}.",
+        "ru": "Код не подходит. Осталось попыток: {left}.",
+        "en": "That code is not right. Attempts left: {left}.",
+    },
+    "login_code_expired": {
+        "uk": "Код більше не діє. Запросіть новий.",
+        "ru": "Код больше не действует. Запросите новый.",
+        "en": "That code is no longer valid. Please ask for a new one.",
+    },
+    "login_code_again": {"uk": "Запросити код ще раз", "ru": "Запросить код ещё раз", "en": "Ask for a new code"},
+    "login_blocked": {
+        "uk": "Цей акаунт заблоковано.", "ru": "Этот аккаунт заблокирован.", "en": "This account is blocked.",
+    },
+    "mail_code_subject": {
+        "uk": "{code} — код для входу на {brand}",
+        "ru": "{code} — код для входа на {brand}",
+        "en": "{code} is your {brand} sign-in code",
+    },
+    "mail_code_text": {
+        "uk": "Ваш код для входу на {brand}: {code}\n\nКод діє 15 хвилин. Якщо ви його не запитували, просто не зважайте на цей лист.",
+        "ru": "Ваш код для входа на {brand}: {code}\n\nКод действует 15 минут. Если вы его не запрашивали, просто не обращайте внимания на это письмо.",
+        "en": "Your {brand} sign-in code: {code}\n\nThe code is valid for 15 minutes. If you did not ask for it, just ignore this email.",
+    },
+    # --- кабинет: способы входа ---
+    "methods_title": {"uk": "Способи входу", "ru": "Способы входа", "en": "Sign-in methods"},
+    "methods_note": {
+        "uk": "Сповіщення про ваші оголошення надходять у Telegram, а якщо його не прив'язано — на пошту.",
+        "ru": "Уведомления о ваших объявлениях приходят в Telegram, а если он не привязан — на почту.",
+        "en": "Notifications about your listings go to Telegram or, if it is not linked, to your email.",
+    },
+    "methods_add": {"uk": "Додати", "ru": "Добавить", "en": "Add"},
+    "methods_email_button": {"uk": "Додати пошту", "ru": "Добавить почту", "en": "Add email"},
+    "methods_on": {"uk": "прив'язано", "ru": "привязан", "en": "linked"},
+    "link_tg_title": {"uk": "Прив'язати Telegram", "ru": "Привязать Telegram", "en": "Link Telegram"},
+    "link_tg_text": {
+        "uk": "Натисніть кнопку й підтвердьте в боті. Telegram буде прив'язано до цього акаунта: сповіщення надходитимуть туди, "
+              "а оголошення, додані через Telegram, з'являться в цьому кабінеті.",
+        "ru": "Нажмите кнопку и подтвердите в боте. Telegram будет привязан к этому аккаунту: уведомления будут приходить туда, "
+              "а объявления, добавленные через Telegram, появятся в этом кабинете.",
+        "en": "Press the button and confirm in the bot. Telegram will be linked to this account: notifications will go there, "
+              "and listings you added through Telegram will appear in this account.",
+    },
+    "link_ok": {"uk": "Спосіб входу додано.", "ru": "Способ входа добавлен.", "en": "Sign-in method added."},
+    "link_merged": {
+        "uk": "Готово: тепер усе в одному акаунті, увійти можна будь-яким із прив'язаних способів.",
+        "ru": "Готово: теперь всё в одном аккаунте, войти можно любым из привязанных способов.",
+        "en": "Done: everything is in one account now, and you can sign in with any linked method.",
+    },
+    "link_taken": {
+        "uk": "Цей спосіб входу вже належить іншому акаунту з оголошеннями. Напишіть нам — об'єднаємо вручну.",
+        "ru": "Этот способ входа уже принадлежит другому аккаунту с объявлениями. Напишите нам — объединим вручную.",
+        "en": "This sign-in method already belongs to another account with listings. Write to us and we will merge them by hand.",
+    },
+    "link_has": {
+        "uk": "До цього акаунта вже прив'язано інший такий спосіб входу.",
+        "ru": "К этому аккаунту уже привязан другой такой способ входа.",
+        "en": "Another sign-in method of this kind is already linked to this account.",
+    },
+    "cabinet_other_account": {
+        "uk": "Не бачите своїх оголошень? Імовірно, ви додавали їх, увійшовши через Telegram. "
+              "Прив'яжіть Telegram нижче — і вони з'являться тут.",
+        "ru": "Не видите своих объявлений? Вероятно, вы добавляли их, войдя через Telegram. "
+              "Привяжите Telegram ниже — и они появятся здесь.",
+        "en": "Can't see your listings? You probably added them while signed in with Telegram. "
+              "Link Telegram below and they will appear here.",
     },
     "logged_in_as": {"uk": "Ви увійшли як {name}", "ru": "Вы вошли как {name}", "en": "Signed in as {name}"},
     # --- отзывы на сайте ---

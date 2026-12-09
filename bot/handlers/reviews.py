@@ -9,6 +9,7 @@ from aiogram.types import CallbackQuery, Message
 from .. import db
 from .. import keyboards as kb
 from ..cards import stars
+from ..sender import Postman
 from ..states import ReviewForm
 from ..texts import t
 from ..utils import REVIEW_MAX, clean_text, escape, truncate
@@ -69,7 +70,7 @@ async def _finish(message: Message, user: db.UserCtx, state: FSMContext, bot: Bo
         quote = f"\n«{escape(truncate(text, 500))}»" if text else ""
         note = t(lang, "notify_review", name=escape(result["name"]), stars=stars(rating), text=quote)
         try:
-            await bot.send_message(result["owner_chat"], note)
+            await Postman(bot).send_message(result["owner_chat"], note)
         except TelegramAPIError as error:  # владелец мог остановить бота
             logger.info("Владельцу заведения #%s не доставлено уведомление об отзыве: %s", business_id, error)
 

@@ -71,6 +71,33 @@
   </div>
   {% endif %}
 
+  {% if other_account_hint %}<p class="muted">{{ T.cabinet_other_account }}</p>{% endif %}
+
+  {# способы входа: что привязано к аккаунту и что можно добавить #}
+  <section class="block methods" id="methods">
+    <div class="row-head"><h2>{{ T.methods_title }}</h2></div>
+    <ul class="methods__list">
+      <li><span class="methods__name">Telegram</span>
+        {% if account.telegram_id %}<span class="methods__on">✓ {% if account.username %}@{{ account.username }}{% else %}{{ T.methods_on }}{% endif %}</span>
+        {% elif can_add_telegram %}<a class="btn btn--ghost btn--small" href="/my/link/telegram/">{{ T.link_tg_title }}</a>
+        {% else %}<span class="muted">—</span>{% endif %}</li>
+      <li><span class="methods__name">Google</span>
+        {% if account.google_sub %}<span class="methods__on">✓ {{ T.methods_on }}</span>
+        {% elif can_add_google %}<a class="btn btn--ghost btn--small" href="/login/google/" rel="nofollow">{{ T.methods_add }}</a>
+        {% else %}<span class="muted">—</span>{% endif %}</li>
+      <li><span class="methods__name">{{ T.login_email_label }}</span>
+        {% if account.email %}<span class="methods__on">✓ {{ account.email }}</span>
+        {% elif can_add_email %}
+        <form class="methods__form" action="/login/email/" method="post">
+          {% csrf_token %}
+          <input type="email" name="email" placeholder="name@example.com" aria-label="{{ T.login_email_label }}" autocomplete="email" maxlength="254" required>
+          <button class="btn btn--ghost btn--small" type="submit">{{ T.methods_email_button }}</button>
+        </form>
+        {% else %}<span class="muted">—</span>{% endif %}</li>
+    </ul>
+    <p class="muted">{{ T.methods_note }}</p>
+  </section>
+
   {% if saved %}
   <section class="block">
     <div class="row-head"><h2>{{ T.saved_title }}</h2>{% if saved_more %}<a class="row-head__all" href="/saved/">{{ T.see_all }} →</a>{% endif %}</div>

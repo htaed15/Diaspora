@@ -36,7 +36,7 @@ def submit_review(business_id, author_id, rating, text, lang, notify_owner_later
     owner = business.owner
     if not owner or owner.is_blocked:
         return {"owner_chat": None, "name": business.name}
-    return {"owner_chat": owner.telegram_id, "owner_lang": owner.language or "uk", "name": business.name}
+    return {"owner_chat": owner.chat, "owner_lang": owner.language or "uk", "name": business.name}
 
 
 # --- города, добавленные пользователями ---------------------------------------------------

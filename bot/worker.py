@@ -20,13 +20,23 @@ from django.utils import timezone
 from catalog import kinds
 from catalog import photos as photo_tools
 from catalog.geo import geocode
-from catalog.models import LISTING_DAYS, BotState, Business, BusinessPhoto, ChannelPost, Country, Review, SiteLogin
+from catalog.models import (
+    LISTING_DAYS,
+    BotState,
+    Business,
+    BusinessPhoto,
+    ChannelPost,
+    Country,
+    EmailLogin,
+    Review,
+    SiteLogin,
+)
 
 from . import keyboards as kb
 from . import notices, store
 from .cards import CAPTION_LIMIT, MESSAGE_LIMIT, fit_card_text, stars
 from .db import card_fields, site_url
-from .sender import notify_admins
+from .sender import Postman, notify_admins
 from .texts import t
 from .utils import escape
 
@@ -93,7 +103,7 @@ def _pending_owner_notifications(limit=20):
         .select_related("owner")
         .order_by("updated_at")[:limit]
     )
-    return [(b.id, b.owner.telegram_id, b.owner.language or "uk", b.name, b.status, b.reject_reason) for b in qs]
+    return [(b.id, b.owner.chat, b.owner.language or "uk", b.name, b.status, b.reject_reason) for b in qs]
 
 
 @sync_to_async
@@ -332,7 +342,7 @@ def _pending_review_notifications(limit=20):
         .order_by("updated_at")[:limit]
     )
     return [
-        (r.id, r.business.owner.telegram_id, r.business.owner.language or "uk", r.business.name, r.rating, r.text,
+        (r.id, r.business.owner.chat, r.business.owner.language or "uk", r.business.name, r.rating, r.text,
          r.business.owner.is_blocked)
         for r in qs
     ]
@@ -379,7 +389,7 @@ def _expiring_listings(limit=20):
         .order_by("expires_at")[:limit]
     )
     return [
-        (b.id, b.owner.telegram_id, b.owner.language or "uk", b.name, b.expires_at, b.owner.is_blocked) for b in qs
+        (b.id, b.owner.chat, b.owner.language or "uk", b.name, b.expires_at, b.owner.is_blocked) for b in qs
     ]
 
 
@@ -393,7 +403,7 @@ async def notify_owners_about_expiry(bot):
     for business_id, chat_id, lang, name, expires_at, blocked in await _expiring_listings():
         if not blocked:
             date = kinds.day_text(expires_at, lang)
-            if settings.BOT_MODE == "full":
+            if settings.BOT_MODE == "full" or isinstance(chat_id, str):  # в письме кнопки «Продлить» нет — даём ссылку
                 markup = None
                 text = t(
                     lang, "notify_expiring", name=escape(name), date=date, days=LISTING_DAYS,
@@ -470,6 +480,7 @@ def _optimize_old_photos():
 def _cleanup_logins():
     """Одноразовые коды входа живут 10 минут; записи храним 8 дней — по ним считаются входы в недельной сводке."""
     SiteLogin.objects.filter(created_at__lt=timezone.now() - timedelta(days=8)).delete()
+    EmailLogin.objects.filter(created_at__lt=timezone.now() - timedelta(days=8)).delete()  # вместе с адресами в сети
 
 
 # --- бот-помощник: подписки, напоминания, оценки, жалобы, заявки, сводка -----------------------------
@@ -650,6 +661,7 @@ async def companion_tick(bot):
 
 
 async def tick(bot, translator, bot_link):
+    bot = Postman(bot)  # владельцам без Telegram уведомления уходят письмом
     await sync_to_async(close_old_connections)()
     await _expire_partners()
     await _cleanup_logins()

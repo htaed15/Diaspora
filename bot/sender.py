@@ -3,13 +3,44 @@ import os
 
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter
 from aiogram.types import FSInputFile, InputMediaPhoto, InputMediaVideo
+from asgiref.sync import sync_to_async
 from django.conf import settings
+
+from catalog import mail
 
 from . import db
 from . import keyboards as kb
 from .cards import CAPTION_LIMIT
 
 logger = logging.getLogger(__name__)
+
+
+class Postman:
+    """Бот для уведомлений людям, у которых может не быть Telegram. Адрес — это TelegramUser.chat:
+    число — чат Telegram, сообщение уходит как обычно; «mail:адрес» — то же сообщение письмом
+    (кнопки-ссылки становятся строками в конце, кнопки-действия в письме не работают и пропускаются);
+    None — у человека нет ни Telegram, ни почты, отправлять некуда.
+    Письмо не поднимает ошибок: сбой почты не должен останавливать очередь уведомлений."""
+
+    def __init__(self, bot):
+        self._bot = bot
+
+    def __getattr__(self, name):
+        return getattr(self._bot, name)
+
+    async def send_message(self, chat_id, text, reply_markup=None, **kwargs):
+        if chat_id is None:
+            return None
+        if isinstance(chat_id, str) and chat_id.startswith("mail:"):
+            links = [
+                (button.text, button.url)
+                for row in (getattr(reply_markup, "inline_keyboard", None) or [])
+                for button in row
+                if getattr(button, "url", None)
+            ]
+            await sync_to_async(mail.send_chat_text)(chat_id[5:], text, links)
+            return None
+        return await self._bot.send_message(chat_id, text, reply_markup=reply_markup, **kwargs)
 
 
 def _media_input(ref):

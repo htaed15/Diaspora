@@ -1,4 +1,5 @@
-"""Вход через Telegram, отзывы на сайте и кабинет предпринимателя."""
+"""Вход через Telegram, отзывы на сайте и кабинет предпринимателя.
+Вход по почте и через Google — в views_login."""
 import logging
 import re
 import time
@@ -17,7 +18,7 @@ from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.http import require_POST
 
-from catalog import companion, kinds, queries, services
+from catalog import accounts, companion, kinds, mail, queries, services
 from catalog import photos as photo_tools
 from catalog.geo import geocode
 from catalog.i18n import LANGS
@@ -36,7 +37,7 @@ from catalog.models import (
     TelegramUser,
 )
 
-from . import telegram
+from . import google, telegram
 from .auth import log_in, log_out, login_required, safe_next
 from .forms import (
     MAX_PHOTOS,
@@ -58,9 +59,30 @@ logger = logging.getLogger(__name__)
 
 LOGIN_SESSION = "login_token"
 NEXT_SESSION = "login_next"
+LINK_SESSION = "link_token"  # код входа через бота, которым человек привязывает Telegram к своему аккаунту
+
+# Встроенные браузеры приложений: Google в них вход не разрешает, кнопку заменяем подсказкой.
+# Barcelona — так представляется Threads; «; wv)» — признак встроенного окна Android.
+IN_APP_BROWSER = re.compile(r"Instagram|FBAN|FBAV|FB_IAB|Barcelona|musical_ly|TikTok|Line/|MicroMessenger|; wv\)", re.I)
 
 
 # --- вход ----------------------------------------------------------------------------
+
+def login_context(request):
+    """Что показать на странице входа: кнопка бота (с новым одноразовым кодом), Google, почта."""
+    context = {
+        "google_enabled": google.enabled(),
+        "mail_enabled": mail.enabled(),
+        "in_app": bool(IN_APP_BROWSER.search(request.META.get("HTTP_USER_AGENT", ""))),
+        "noindex": True,
+    }
+    if telegram.bot_username():
+        login = SiteLogin.start()
+        request.session[LOGIN_SESSION] = login.token
+        context["bot_url"] = telegram.bot_link(f"login_{login.token}")
+    context["unavailable"] = not (context.get("bot_url") or context["google_enabled"] or context["mail_enabled"])
+    return context
+
 
 def login_view(request):
     next_url = safe_next(request, request.GET.get("next"))
@@ -68,12 +90,19 @@ def login_view(request):
         next_url = "/"
     if request.tg_user:
         return redirect(next_url)
-    if not telegram.bot_username():
-        return render(request, "web/login.html", {"unavailable": True})
-    login = SiteLogin.start()
-    request.session[LOGIN_SESSION] = login.token
     request.session[NEXT_SESSION] = next_url
-    return render(request, "web/login.html", {"bot_url": telegram.bot_link(f"login_{login.token}")})
+    request.session.pop(LINK_SESSION, None)
+    return render(request, "web/login.html", login_context(request))
+
+
+def link_note(request, status):
+    """Сообщение в кабинете после привязки способа входа (итог — из accounts.link)."""
+    lang = request.site_lang
+    if status in ("ok", "merged"):
+        messages.success(request, tr(lang, f"link_{status}"))
+    else:
+        contact = f" {settings.SUPPORT_CONTACT}" if status == "taken" and settings.SUPPORT_CONTACT else ""
+        messages.error(request, tr(lang, f"link_{status}") + contact)
 
 
 def login_check(request):
@@ -86,6 +115,15 @@ def login_check(request):
         next_url = request.session.get(NEXT_SESSION, "/")
         login.used_at = login.confirmed_at
         login.save(update_fields=["used_at"])
+        current = request.tg_user
+        if current is not None and request.session.pop(LINK_SESSION, None) == token:
+            # человек вошёл по почте или через Google и привязывает Telegram: аккаунты становятся одним
+            if current.id != login.user_id:
+                status, user = accounts.link(current, telegram_id=login.user.telegram_id)
+                link_note(request, status)
+                if user.id != current.id:
+                    log_in(request, user)
+            return JsonResponse({"status": "ok", "next": "/my/"})
         log_in(request, login.user)
         _remember_language(request, login.user)
         return JsonResponse({"status": "ok", "next": next_url})
@@ -261,12 +299,18 @@ def cabinet(request):
             **_promo_info(business, asked.get(business.id, set())),
         })
     user = request.tg_user
-    name = user.first_name or (f"@{user.username}" if user.username else str(user.telegram_id))
     _add_month_stats(items)
     saved = saved_items(user, lang)
+    bot_enabled = bool(telegram.bot_username())
     return render(request, "web/cabinet.html", {
         "items": items,
-        "logged_in_as": tr(lang, "logged_in_as", name=name),
+        "logged_in_as": tr(lang, "logged_in_as", name=user.display_name()),
+        # способы входа: что уже привязано и что можно добавить
+        "account": user,
+        "can_add_telegram": bot_enabled and not user.telegram_id,
+        "can_add_google": google.enabled() and not user.google_sub,
+        "can_add_email": mail.enabled() and not user.email,
+        "other_account_hint": not items and bot_enabled and not user.telegram_id,
         "saved": saved[:SAVED_IN_CABINET],
         "saved_more": len(saved) > SAVED_IN_CABINET,
         "noindex": True,

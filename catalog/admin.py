@@ -115,12 +115,22 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(TelegramUser)
 class TelegramUserAdmin(admin.ModelAdmin):
     list_display = (
-        "telegram_id", "username", "first_name", "language", "country", "city", "is_blocked", "created_at", "last_seen_at"
+        "__str__", "telegram_id", "email", "with_google", "first_name", "language", "country", "city", "is_blocked",
+        "created_at", "last_seen_at",
     )
     list_filter = ("language", "is_blocked", "country", "city")
-    search_fields = ("username", "first_name")
+    search_fields = ("username", "first_name", "email")
     list_editable = ("is_blocked",)
-    readonly_fields = ("telegram_id", "created_at", "last_seen_at")
+    # способы входа меняет сам человек в кабинете; вручную — только почту (например, исправить опечатку)
+    readonly_fields = ("telegram_id", "google_sub", "created_at", "last_seen_at")
+
+    @admin.display(description="Google", boolean=True)
+    def with_google(self, obj):
+        return bool(obj.google_sub)
+
+    def save_model(self, request, obj, form, change):
+        obj.email = (obj.email or "").strip().lower() or None  # пустая почта хранится как NULL: иначе не даст уникальность
+        super().save_model(request, obj, form, change)
 
 
 class BusinessPhotoInline(admin.TabularInline):

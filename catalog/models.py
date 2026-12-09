@@ -9,6 +9,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import IntegrityError, models, transaction
 from django.db.models import Avg, Count, Q
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 from .i18n import LANGS, localized
 
@@ -188,7 +189,13 @@ class Category(TranslatedName):
 
 
 class TelegramUser(models.Model):
-    telegram_id = models.BigIntegerField("Telegram ID", unique=True)
+    """Пользователь сайта и бота. Название класса историческое: войти можно через Telegram, Google или по коду
+    из письма, и у человека может быть любой набор этих способов. Пустые способы хранятся как NULL —
+    так уникальность не мешает людям без Telegram или без почты."""
+
+    telegram_id = models.BigIntegerField("Telegram ID", unique=True, null=True, blank=True)
+    email = models.EmailField("Почта", unique=True, null=True, blank=True, help_text="Подтверждена кодом из письма или входом Google.")
+    google_sub = models.CharField("Google ID", max_length=64, unique=True, null=True, blank=True)
     username = models.CharField("Username", max_length=64, blank=True)
     first_name = models.CharField("Имя", max_length=128, blank=True)
     language = models.CharField("Язык", max_length=2, choices=LANG_CHOICES, blank=True, default="")
@@ -199,13 +206,31 @@ class TelegramUser(models.Model):
     last_seen_at = models.DateTimeField("Был в боте", auto_now=True)
 
     class Meta:
-        verbose_name = "Пользователь бота"
-        verbose_name_plural = "Пользователи бота"
+        verbose_name = "Пользователь"
+        verbose_name_plural = "Пользователи"
         ordering = ["-created_at"]
 
     def __str__(self):
         handle = f"@{self.username}" if self.username else self.first_name or "—"
-        return f"{handle} ({self.telegram_id})"
+        return f"{handle} ({self.telegram_id or self.email or self.pk})"
+
+    @property
+    def chat(self):
+        """Куда слать уведомления: чат Telegram, если он есть, иначе почта («mail:адрес»), иначе None.
+        Отправку по такому адресу делает bot.sender.Postman."""
+        if self.telegram_id:
+            return self.telegram_id
+        return f"mail:{self.email}" if self.email else None
+
+    def display_name(self):
+        if self.first_name:
+            return self.first_name
+        if self.username:
+            return f"@{self.username}"
+        return self.email or str(self.telegram_id or self.pk)
+
+    def login_methods(self):
+        return {"telegram": bool(self.telegram_id), "google": bool(self.google_sub), "email": bool(self.email)}
 
 
 class Business(models.Model):
@@ -713,6 +738,54 @@ class SiteLogin(models.Model):
         login.user_id = user_id
         login.confirmed_at = timezone.now()
         login.save(update_fields=["user", "confirmed_at"])
+        return "ok"
+
+
+class EmailLogin(models.Model):
+    """Вход по коду из письма: шесть цифр, живут 15 минут, пять попыток. Сам код не хранится — только его отпечаток."""
+
+    TTL = timedelta(minutes=15)
+    MAX_ATTEMPTS = 5
+
+    email = models.EmailField("Почта", db_index=True)
+    code_hash = models.CharField("Отпечаток кода", max_length=64)
+    ip = models.GenericIPAddressField("Адрес", null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField("Попыток", default=0)
+    created_at = models.DateTimeField("Создан", auto_now_add=True, db_index=True)
+    used_at = models.DateTimeField("Использован", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Код входа по почте"
+        verbose_name_plural = "Коды входа по почте"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Код #{self.pk} для {self.email}"
+
+    @staticmethod
+    def fingerprint(email, code):
+        return salted_hmac("email-login", f"{email}:{code}", algorithm="sha256").hexdigest()
+
+    @classmethod
+    def issue(cls, email, ip=None):
+        """Новый код для адреса: (запись, код). Прежние неиспользованные коды этого адреса гасятся."""
+        code = f"{secrets.randbelow(10 ** 6):06d}"
+        cls.objects.filter(email=email, used_at__isnull=True).update(used_at=timezone.now())
+        return cls.objects.create(email=email, code_hash=cls.fingerprint(email, code), ip=ip), code
+
+    def is_expired(self):
+        return timezone.now() - self.created_at > self.TTL
+
+    def check_code(self, code):
+        """'ok' | 'wrong' | 'expired' (вышло время, код уже использован или кончились попытки)."""
+        if self.used_at or self.is_expired() or self.attempts >= self.MAX_ATTEMPTS:
+            return "expired"
+        if not constant_time_compare(self.code_hash, self.fingerprint(self.email, "".join(str(code).split()))):
+            self.attempts += 1
+            self.save(update_fields=["attempts"])
+            return "expired" if self.attempts >= self.MAX_ATTEMPTS else "wrong"
+        self.used_at = timezone.now()
+        self.save(update_fields=["used_at"])
         return "ok"
 
 

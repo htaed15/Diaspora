@@ -1,0 +1,18 @@
+{% extends "web/base.html" %}
+{% block title %}{{ T.login_code_title }} — {{ brand }}{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+  <div class="panel center login">
+    <h1>{{ T.login_code_title }}</h1>
+    <p>{{ code_text }}</p>
+    <form class="login__form" action="/login/email/code/" method="post">
+      {% csrf_token %}
+      <input class="login__code" type="text" name="code" aria-label="{{ T.login_code_label }}" placeholder="000000"
+             inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" autofocus required>
+      <button class="btn" type="submit">{{ T.login_code_button }}</button>
+    </form>
+    {% if error %}<p class="error-text" role="alert">{{ error }}</p>{% endif %}
+    <p class="muted"><a href="{{ back }}">{{ T.login_code_again }}</a></p>
+  </div>
+</div>
+{% endblock %}

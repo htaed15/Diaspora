@@ -228,6 +228,36 @@ GEOCODING_ENABLED = env_bool("GEOCODING_ENABLED", True)
 TESTING = sys.argv[1:2] == ["test"]
 PIN_COUNTRY_LOOKUP = env_bool("PIN_COUNTRY_LOOKUP", GEOCODING_ENABLED and not TESTING)
 
+# --- Вход на сайт без Telegram: Google и код из письма ----------------------------
+# Вход через Google включается, когда заданы оба значения (их выдаёт Google Cloud Console).
+# Адрес возврата, который там нужно указать: <SITE_URL>/login/google/callback/
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID").strip()
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET").strip()
+GOOGLE_LOGIN = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
+# Письма: код входа и уведомления тем, у кого нет Telegram. Почтовые порты у хостинга закрыты,
+# поэтому письма уходят через почтовый сервис Resend по HTTPS (EMAIL_API_KEY) — или через SMTP
+# любого сервиса на незакрытом порту (EMAIL_HOST, EMAIL_PORT=2525, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD).
+EMAIL_API_KEY = env("EMAIL_API_KEY").strip()
+EMAIL_TIMEOUT = 10
+if env("EMAIL_FROM").strip():
+    DEFAULT_FROM_EMAIL = env("EMAIL_FROM").strip()  # например: Diasporain <login@diasporain.com>
+if EMAIL_API_KEY:
+    EMAIL_BACKEND = "catalog.mail.ResendBackend"
+elif env("EMAIL_HOST").strip():
+    EMAIL_HOST = env("EMAIL_HOST").strip()
+    EMAIL_PORT = env_int("EMAIL_PORT", 2525)
+    EMAIL_HOST_USER = env("EMAIL_HOST_USER")
+    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+# Вход по почте и письма-уведомления работают, только когда есть и отправитель, и способ отправки
+MAIL_ENABLED = bool(env("EMAIL_FROM").strip() and (EMAIL_API_KEY or env("EMAIL_HOST").strip()))
+# Защита от злоупотреблений: не больше стольких писем с кодом в сутки на весь сайт
+# (у бесплатного тарифа почтового сервиса есть суточный предел)
+EMAIL_CODES_PER_DAY = env_int("EMAIL_CODES_PER_DAY", 80)
+
 SENTRY_DSN = env("SENTRY_DSN")
 if SENTRY_DSN:  # pragma: no cover
     try:

@@ -1,15 +1,19 @@
 {% extends "web/base.html" %}
-{% block title %}{{ T.login_title }} — {{ brand }}{% endblock %}
+{% block title %}{% if link %}{{ T.link_tg_title }}{% else %}{{ T.login_title }}{% endif %} — {{ brand }}{% endblock %}
 {% block content %}
 <div class="wrap narrow">
-  <div class="panel center">
-    <h1>{{ T.login_title }}</h1>
+  <div class="panel center login">
+    <h1>{% if link %}{{ T.link_tg_title }}{% else %}{{ T.login_title }}{% endif %}</h1>
     {% if unavailable %}
       <p class="muted">{{ T.login_unavailable }}</p>
     {% else %}
-      <p>{{ T.login_text }}</p>
-      <a class="btn btn--big" href="{{ bot_url }}" target="_blank" rel="noopener">{{ T.login_button }}</a>
-      <p class="muted" id="login-status">{{ T.login_waiting }}</p>
+      {% if bot_url %}
+      <section class="login__way">
+        {% if not link %}<h2>{{ T.login_tg_title }}</h2>{% endif %}
+        <p>{% if link %}{{ T.link_tg_text }}{% else %}{{ T.login_text }}{% endif %}</p>
+        <a class="btn btn--big" href="{{ bot_url }}" target="_blank" rel="noopener">{{ T.login_button }}</a>
+        <p class="muted" id="login-status">{{ T.login_waiting }}</p>
+      </section>
       <script nonce="{{ csp_nonce }}">
         (function () {
           var status = document.getElementById("login-status");
@@ -27,6 +31,33 @@
           setTimeout(check, 2000);
         })();
       </script>
+      {% endif %}
+      {% if google_enabled %}
+      {% if bot_url %}<p class="login__or"><span>{{ T.login_or }}</span></p>{% endif %}
+      <section class="login__way">
+        {% if in_app %}
+          {# во встроенном браузере Instagram, Threads, Facebook Google вход не разрешает — не отправляем человека на страницу с ошибкой #}
+          <p class="btn btn--ghost btn--big is-off">{{ T.login_google }}</p>
+          <p class="muted">{{ T.login_google_inapp }}</p>
+        {% else %}
+          <a class="btn btn--ghost btn--big" href="/login/google/" rel="nofollow">{{ T.login_google }}</a>
+        {% endif %}
+      </section>
+      {% endif %}
+      {% if mail_enabled %}
+      {% if bot_url or google_enabled %}<p class="login__or"><span>{{ T.login_or }}</span></p>{% endif %}
+      <section class="login__way" id="email">
+        <h2>{{ T.login_email_title }}</h2>
+        <p>{{ T.login_email_text }}</p>
+        <form class="login__form" action="/login/email/" method="post">
+          {% csrf_token %}
+          <input type="email" name="email" value="{{ email_value }}" placeholder="name@example.com" aria-label="{{ T.login_email_label }}"
+                 autocomplete="email" inputmode="email" maxlength="254" required>
+          <button class="btn" type="submit">{{ T.login_email_button }}</button>
+        </form>
+        {% if email_error %}<p class="error-text" role="alert">{{ email_error }}</p>{% endif %}
+      </section>
+      {% endif %}
     {% endif %}
   </div>
 </div>

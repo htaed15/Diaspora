@@ -582,7 +582,7 @@ def partners_ending(limit=20):
             "id": business.id,
             "name": business.name,
             "until": business.partner_until,
-            "owner_chat": business.owner.telegram_id if business.owner and not business.owner.is_blocked else None,
+            "owner_chat": business.owner.chat if business.owner and not business.owner.is_blocked else None,
             "owner_lang": _lang(business.owner),
             "owner": _person(business.owner),
         }
@@ -613,7 +613,7 @@ def verified_ending(limit=20):
             "name": business.name,
             "verified_at": business.verified_at,
             "until": business.verified_at + timedelta(days=VERIFIED_DAYS),
-            "owner_chat": business.owner.telegram_id if business.owner and not business.owner.is_blocked else None,
+            "owner_chat": business.owner.chat if business.owner and not business.owner.is_blocked else None,
             "owner_lang": _lang(business.owner),
             "owner": _person(business.owner),
         }
@@ -637,7 +637,7 @@ def pending_reply_notifications(limit=20):
     return [
         {
             "id": review.id,
-            "chat_id": review.author.telegram_id,
+            "chat_id": review.author.chat,
             "lang": _lang(review.author),
             "blocked": review.author.is_blocked,
             "name": review.business.name,
