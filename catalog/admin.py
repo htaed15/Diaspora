@@ -38,6 +38,14 @@ class CountryAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("code", "name_uk", "name_ru", "name_en", "currency", "order")}),
         (
+            "Рамка на карте",
+            {
+                "fields": (("south", "west"), ("north", "east")),
+                "description": "Основная территория в градусах. По ней карта анкеты показывает страну, "
+                "а метка далеко за рамкой не принимается, когда сервис карт не отвечает.",
+            },
+        ),
+        (
             "Запуск",
             {
                 "fields": ("is_active",),

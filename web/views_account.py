@@ -49,6 +49,8 @@ from .forms import (
     check_video,
     renamed,
 )
+from .location import get_place
+from .pins import pin_in_country
 from .texts import tr
 from .views import is_bot_agent, photo_url, thumb_url, video_url
 
@@ -560,10 +562,13 @@ def business_form(request, pk=None):
                 })
     existing_photos = list(business.photos.all()) if business else []
     existing_videos = list(business.videos.all()) if business else []
+    catalog_country = get_place(request).country
     options = {
         "lang": lang, "kind": kind, "require_consent": business is None,
         "keep_city": business.city_id if business else None,
         "keep_category": business.category_id if business else None,
+        # новая анкета открывается со страной, которую человек смотрит в каталоге
+        "default_country": catalog_country.code if catalog_country else "",
     }
 
     # Страница отправляет анкету сама (form.js) и ждёт короткий ответ: «готово, перейти туда-то» или список
@@ -625,8 +630,6 @@ def business_form(request, pk=None):
 
 
 # центр карты, пока адрес не найден: страна целиком
-COUNTRY_CENTERS = {"HU": (47.16, 19.5, 7)}
-DEFAULT_CENTER = (48.5, 19.0, 5)
 
 
 def address_variants(address):
@@ -655,7 +658,7 @@ def geocode_view(request):
     else:
         city_name = city.name_en or city.name_uk
     country_name = city.country.name_en or city.country.name_uk
-    lat, lng, zoom = COUNTRY_CENTERS.get(city.country.code, DEFAULT_CENTER)
+    lat, lng, zoom = city.country.map_view()  # ничего не нашлось — карта страны
     found = ""
     if settings.GEOCODING_ENABLED:
         # сервис карт разрешает не больше запроса в секунду
@@ -685,6 +688,26 @@ def geocode_view(request):
                 if kind:
                     break  # нашли дом или улицу
     return JsonResponse({"found": found, "lat": lat, "lng": lng, "zoom": zoom})
+
+
+@login_required
+def pin_view(request):
+    """Проверяет для анкеты, стоит ли метка в стране выбранного города. Ответ: {ok, country}; country —
+    название страны объявления. Страну точки называет сервис карт, поэтому не чаще запроса в секунду."""
+    city = City.objects.select_related("country").filter(pk=request.GET.get("city") or 0, is_active=True).first()
+    try:
+        lat, lng = float(request.GET.get("lat", "")), float(request.GET.get("lng", ""))
+    except ValueError:
+        return JsonResponse({"error": "bad request"}, status=400)
+    if city is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return JsonResponse({"error": "bad request"}, status=400)
+    if settings.PIN_COUNTRY_LOOKUP:
+        last = request.session.get("pin_at", 0)
+        if time.time() - last < 1:
+            return JsonResponse({"error": "too fast"}, status=429)
+        request.session["pin_at"] = time.time()
+    ok, _code = pin_in_country(city.country, lat, lng)
+    return JsonResponse({"ok": ok, "country": city.country.get_name(request.site_lang)})
 
 
 class GeocoderUnavailable(Exception):

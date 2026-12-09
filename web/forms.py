@@ -26,6 +26,7 @@ from catalog import kinds, services
 from catalog.i18n import SERVED_LANG_LABELS, SERVED_LANGS
 from catalog.models import MAX_CATEGORIES, MESSENGERS, Category, City, international_phone
 
+from .pins import pin_in_country
 from .texts import tr
 
 MAX_PHOTOS, MAX_VIDEOS = 5, 2
@@ -78,16 +79,22 @@ def category_fields(business):
     return {"section": section_id, "subcats": checked}
 
 
-def city_choices(lang, keep_id=None):
-    """Города для анкеты; города от пользователей — только с опубликованными заведениями (и keep_id)."""
+def form_countries(lang, keep_id=None):
+    """Открытые страны с городами для анкеты, по алфавиту названий: [{"country", "cities": [(id, название)]}].
+    Города от пользователей — только с опубликованными заведениями (и keep_id); «Другой город» — последним."""
     cities = services.listed_cities(City.objects.filter(country__is_active=True).select_related("country"), keep_id)
-    cities.sort(key=lambda c: (c.country.order, c.country.code))  # сортировка устойчивая: порядок городов сохраняется
-    countries = {}
+    by_country = {}
     for city in cities:
-        countries.setdefault(city.country.get_name(lang), []).append((city.id, city.get_name(lang)))
+        entry = by_country.setdefault(city.country_id, {"country": city.country, "cities": []})
+        entry["cities"].append((city.id, city.get_name(lang)))
+    return sorted(by_country.values(), key=lambda entry: entry["country"].get_name(lang).casefold())
+
+
+def city_choices(countries, lang):
+    """Варианты поля «Город»: при одной стране — просто города, иначе — города по странам."""
     if len(countries) == 1:
-        return next(iter(countries.values()))
-    return list(countries.items())
+        return countries[0]["cities"]
+    return [(entry["country"].get_name(lang), entry["cities"]) for entry in countries]
 
 
 class BusinessForm(forms.Form):
@@ -127,7 +134,8 @@ class BusinessForm(forms.Form):
     ]
 
     def __init__(
-        self, *args, lang="ru", require_consent=True, keep_city=None, kind=kinds.BUSINESS, keep_category=None, **kwargs
+        self, *args, lang="ru", require_consent=True, keep_city=None, kind=kinds.BUSINESS, keep_category=None,
+        default_country="", **kwargs
     ):
         super().__init__(*args, **kwargs)
         self.lang = lang
@@ -146,7 +154,34 @@ class BusinessForm(forms.Form):
             for value, label in [*s["subs"], *([(s["id"], tr(lang, "f_subcat_other"))] if s["other"] else [])]
         ]
         self.max_categories = MAX_CATEGORIES
-        self.fields["city"].choices = city_choices(lang, keep_city)
+        countries = form_countries(lang, keep_city)
+        self.fields["city"].choices = city_choices(countries, lang)
+        self.city_country = {city_id: entry["country"] for entry in countries for city_id, _name in entry["cities"]}
+        # Страна, с которой открывается анкета: страна уже выбранного города, иначе та, что человек смотрит в каталоге
+        # (не через self["city"]: такое обращение запоминает поле с ещё не переведённой подписью)
+        try:
+            chosen_city = int((self.data if self.is_bound else self.initial).get("city") or 0)
+        except (TypeError, ValueError):
+            chosen_city = 0
+        start = self.city_country.get(chosen_city)
+        if start is None:
+            start = next((e["country"] for e in countries if e["country"].code == default_country), None)
+        if start is None and countries:
+            start = min((e["country"] for e in countries), key=lambda c: (c.order, c.code))
+        self.start_country = start.code.lower() if start else ""
+        # Список для страницы: по стране она показывает её города, ставит карту и валюту
+        self.country_list = [
+            {
+                "code": e["country"].code.lower(), "name": e["country"].get_name(lang),
+                "view": list(e["country"].map_view()), "currency": e["country"].currency,
+                "cities": [[city_id, name] for city_id, name in e["cities"]],
+            }
+            for e in countries
+        ]
+        if start is not None and not self.is_bound:
+            for name in ("salary_currency", "price_currency"):  # в новой анкете — валюта страны
+                if name in self.fields and name not in self.initial and start.currency in dict(self.fields[name].choices):
+                    self.fields[name].initial = start.currency
         # «Другой город» есть в каждой стране; по этим id страница показывает поле для названия
         self.other_city_ids = list(
             City.objects.filter(slug=services.OTHER_CITY_SLUG, is_active=True).values_list("id", flat=True)
@@ -202,8 +237,10 @@ class BusinessForm(forms.Form):
                     required=False, label=label, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
                 )
             elif field_type == "choice":
-                names = {"HUF": "Ft (HUF)", "EUR": "€ (EUR)"}
-                choices = [(o, names.get(o) or kinds.tx(lang, f"{name}.{o}")) for o in options]
+                if name.endswith("_currency"):  # «Ft (HUF)», «€ (EUR)»; у валют без своего знака — просто код
+                    choices = [(o, f"{kinds.CURRENCY[o]} ({o})" if o in kinds.CURRENCY else o) for o in options]
+                else:
+                    choices = [(o, kinds.tx(lang, f"{name}.{o}")) for o in options]
                 field = forms.ChoiceField(required=False, choices=choices, label=label)
             else:
                 field = forms.CharField(required=False, max_length=SHORT_FIELD_MAX, label=label)
@@ -359,10 +396,14 @@ class BusinessForm(forms.Form):
         if data.get("address"):
             has_point = data.get("latitude") is not None and data.get("longitude") is not None
             map_failed = self.data.get("location_auto") == "1" and not has_point  # карта на странице не загрузилась
+            country = self.city_country.get(data.get("city"))
             if map_failed:
                 data["latitude"] = data["longitude"] = None  # точку по адресу найдёт воркер
             elif not has_point or not data.get("location_ok"):
                 self.add_error("location_ok", self._t("f_location_error"))
+            elif country is not None and not pin_in_country(country, data["latitude"], data["longitude"])[0]:
+                # метку можно поставить только внутри страны объявления
+                self.add_error("location_ok", self._t("f_location_country", country=country.get_name(self.lang)))
         else:
             data["latitude"] = data["longitude"] = None
         self._clean_messengers(data)

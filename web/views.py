@@ -565,7 +565,9 @@ def og_listing(request, pk):
 def og_site(request):
     """Визитка сайта — картинка-превью для ссылок на главную и на страницы без своей картинки."""
     lang = _og_lang(request)
-    countries = [country.get_name(lang) for country in Country.objects.filter(is_active=True)[:3]]
+    # на визитке — страны, где уже есть объявления (одна-две; если больше, плашки со страной нет)
+    listed = queries.published().values_list("country_id", flat=True).distinct()
+    countries = [country.get_name(lang) for country in Country.objects.filter(is_active=True, id__in=listed)[:3]]
     card = {
         "layout": "site", "brand": settings.PROJECT_NAME, "title": tr(lang, "hero_title"),
         "country": " · ".join(countries) if len(countries) <= 2 else "",

@@ -30,6 +30,7 @@ urlpatterns = [
     path("my/", views_account.cabinet, name="cabinet"),
     path("my/new/", views_account.business_form, name="business_new"),
     path("my/geocode/", views_account.geocode_view, name="geocode"),
+    path("my/geocode/pin/", views_account.pin_view, name="pin"),
     path("my/<int:pk>/edit/", views_account.business_form, name="business_edit"),
     path("my/<int:pk>/renew/", views_account.business_renew, name="business_renew"),
     path("my/<int:pk>/visibility/", views_account.business_visibility, name="business_visibility"),

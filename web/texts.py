@@ -24,9 +24,9 @@ TEXTS = {
     "loc_search": {"uk": "Знайти місто", "ru": "Найти город", "en": "Find a city"},
     "loc_nothing": {"uk": "Місто не знайдено", "ru": "Город не найден", "en": "No city found"},
     "loc_soon": {
-        "uk": "Інші країни — незабаром",
-        "ru": "Другие страны — скоро",
-        "en": "More countries coming soon",
+        "uk": "Інші країни з'являться тут, щойно в них додадуть перше оголошення",
+        "ru": "Другие страны появятся здесь, когда в них добавят первое объявление",
+        "en": "Other countries appear here once they get their first listing",
     },
     "sections_title": {"uk": "Розділи", "ru": "Разделы", "en": "Categories"},
     "catalog": {"uk": "Каталог", "ru": "Каталог", "en": "Categories"},
@@ -272,6 +272,8 @@ TEXTS = {
         "en": "You can tick at most {max} subsections, now {count}",
     },
     "f_city": {"uk": "Місто", "ru": "Город", "en": "City"},
+    "f_country": {"uk": "Країна", "ru": "Страна", "en": "Country"},
+    "f_city_pick": {"uk": "Виберіть місто", "ru": "Выберите город", "en": "Choose a city"},
     "f_address": {
         "uk": "Адреса: вулиця, будинок (необов'язково)",
         "ru": "Адрес: улица, дом (необязательно)",
@@ -293,6 +295,16 @@ TEXTS = {
         "uk": "Так, мітка стоїть у правильному місці",
         "ru": "Да, метка стоит в правильном месте",
         "en": "Yes, the pin is in the right place",
+    },
+    "f_location_country": {
+        "uk": "Мітка на карті стоїть за межами країни «{country}». Поставте її всередині країни або виберіть іншу країну.",
+        "ru": "Метка на карте стоит за пределами страны «{country}». Поставьте её внутри страны или выберите другую страну.",
+        "en": "The pin on the map is outside {country}. Place it inside the country or choose another country.",
+    },
+    "loc_outside": {
+        "uk": "Мітку можна поставити лише всередині країни «{country}». Поставте її ще раз.",
+        "ru": "Метку можно поставить только внутри страны «{country}». Поставьте её ещё раз.",
+        "en": "The pin can only be placed inside {country}. Please place it again.",
     },
     "f_location_error": {
         "uk": "Знайдіть адресу на карті та підтвердіть, що мітка стоїть правильно.",

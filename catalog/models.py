@@ -60,13 +60,19 @@ class TranslatedName(models.Model):
 
 
 class Country(TranslatedName):
-    """Сервис общий для всех стран. Флаг «Открыта» решает, видят ли страну пользователи бота:
-    новую страну можно готовить (города, заведения, каналы) и открыть, когда она готова."""
+    """Сервис общий для всех стран. Флаг «Открыта» решает, можно ли в стране размещать объявления.
+    В каталоге (выбор страны на сайте) видны только страны, где уже есть опубликованные объявления."""
 
     code = models.CharField("Код страны", max_length=2, unique=True, help_text="HU, DE, PL…")
     currency = models.CharField("Валюта", max_length=3, default="EUR")
     is_active = models.BooleanField("Открыта", default=False, help_text="Видна пользователям бота")
     order = models.PositiveSmallIntegerField("Порядок", default=0)
+    # рамка основной территории в градусах: карта анкеты показывает страну, метка вне рамки не принимается,
+    # когда сервис карт не может назвать страну точки
+    south = models.FloatField("Юг, широта", null=True, blank=True)
+    west = models.FloatField("Запад, долгота", null=True, blank=True)
+    north = models.FloatField("Север, широта", null=True, blank=True)
+    east = models.FloatField("Восток, долгота", null=True, blank=True)
     channel_uk = models.CharField("Канал UA", max_length=100, blank=True, help_text="@username канала или числовой id")
     channel_ru = models.CharField("Канал RU", max_length=100, blank=True)
     channel_en = models.CharField("Канал EN", max_length=100, blank=True)
@@ -75,6 +81,31 @@ class Country(TranslatedName):
         verbose_name = "Страна"
         verbose_name_plural = "Страны"
         ordering = ["order", "code"]
+
+    def bounds(self):
+        """Рамка страны (юг, запад, север, восток) или None, если она не задана."""
+        frame = (self.south, self.west, self.north, self.east)
+        return None if None in frame else frame
+
+    def contains(self, lat, lng):
+        """Грубая проверка «точка в стране» по рамке с запасом на неточность (не меньше 0,2° и 10% размера).
+        Страна без рамки принимает любую точку."""
+        frame = self.bounds()
+        if frame is None:
+            return True
+        south, west, north, east = frame
+        pad_lat, pad_lng = max(0.2, (north - south) * 0.1), max(0.2, (east - west) * 0.1)
+        return south - pad_lat <= lat <= north + pad_lat and west - pad_lng <= lng <= east + pad_lng
+
+    def map_view(self):
+        """(широта, долгота, масштаб), чтобы карта показала страну целиком; без рамки — середину Европы."""
+        frame = self.bounds()
+        if frame is None:
+            return 48.5, 19.0, 5
+        south, west, north, east = frame
+        span = max(north - south, (east - west) * 0.65)  # градус долготы в Европе короче градуса широты
+        zoom = next((z for limit, z in ((0.15, 12), (0.4, 10), (0.9, 9), (1.8, 8), (4.5, 7), (8.5, 6), (16, 5)) if span <= limit), 4)
+        return round((south + north) / 2, 3), round((west + east) / 2, 3), zoom
 
     def channels(self):
         """Новостные каналы страны: {язык: канал}, только заполненные. Бот должен быть их админом."""

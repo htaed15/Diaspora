@@ -6,6 +6,8 @@ from datetime import date
 from django.utils import timezone, translation
 from django.utils.formats import date_format
 
+from .europe import CURRENCIES
+
 BUSINESS, JOB, EVENT, HOUSING, PLACE = "business", "job", "event", "housing", "place"
 KINDS = [BUSINESS, JOB, EVENT, HOUSING, PLACE]
 
@@ -16,7 +18,7 @@ FIELDS = {
         ("employer", "text", None),
         ("salary_from", "int", None),
         ("salary_to", "int", None),
-        ("salary_currency", "choice", ["HUF", "EUR"]),
+        ("salary_currency", "choice", CURRENCIES),
         ("salary_period", "choice", ["month", "hour"]),
         ("employment", "choice", ["", "full", "part", "shift", "temp"]),
         ("housing_provided", "bool", None),
@@ -28,7 +30,7 @@ FIELDS = {
     ],
     HOUSING: [
         ("price", "int", None),
-        ("price_currency", "choice", ["HUF", "EUR"]),
+        ("price_currency", "choice", CURRENCIES),
         ("price_period", "choice", ["month", "day", "total"]),
         ("deposit", "text", None),
         ("rooms", "int", None),
@@ -60,7 +62,8 @@ WITH_SPEAKS_FILTER = {BUSINESS}      # фильтр «Говорят» в спи
 WIDE_FIELDS = {"employment"}
 NARROW_FIELDS = {"deposit", "floor"}
 
-CURRENCY = {"HUF": "Ft", "EUR": "€"}
+# как валюта пишется после суммы; у остальных — трёхбуквенный код
+CURRENCY = {"HUF": "Ft", "EUR": "€", "GBP": "£", "PLN": "zł", "CZK": "Kč", "UAH": "грн", "RON": "lei"}
 NBSP = "\u00a0"  # неразрывный пробел: «350 000 Ft» не переносится посреди суммы
 
 TEXTS = {

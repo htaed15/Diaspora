@@ -45,8 +45,9 @@ services:
       DB_ENGINE: postgres
       POSTGRES_HOST: db
     # --check падает, если забыли закоммитить миграции (makemigrations — локально, см. README)
+    # seed_europe — страны Европы и их города: заводит недостающие, исправленное в админке не трогает
     # import_places — туристические места с фото с Викисклада: добавляет недостающие, сам не падает
-    command: sh -c "python manage.py makemigrations --check --dry-run && python manage.py migrate --noinput && python manage.py seed_hu && python manage.py import_places"
+    command: sh -c "python manage.py makemigrations --check --dry-run && python manage.py migrate --noinput && python manage.py seed_hu && python manage.py seed_europe && python manage.py import_places"
     # фото мест сохраняются в общую папку media
     volumes:
       - media:/app/media

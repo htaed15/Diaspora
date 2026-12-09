@@ -1,5 +1,6 @@
 """Настройки проекта. Все секреты и параметры берутся из переменных окружения (.env)."""
 import os
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -222,6 +223,10 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # Координаты заведений по адресу для карты (OpenStreetMap Nominatim, бесплатно, 1 запрос в секунду)
 GEOCODING_ENABLED = env_bool("GEOCODING_ENABLED", True)
+# Метка на карте должна стоять в стране объявления. Точный ответ даёт сервис карт (страна в точке);
+# в тестах к нему не ходим — там работает только грубая проверка по рамке страны.
+TESTING = sys.argv[1:2] == ["test"]
+PIN_COUNTRY_LOOKUP = env_bool("PIN_COUNTRY_LOOKUP", GEOCODING_ENABLED and not TESTING)
 
 SENTRY_DSN = env("SENTRY_DSN")
 if SENTRY_DSN:  # pragma: no cover

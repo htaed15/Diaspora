@@ -1,4 +1,4 @@
-// Анкета заведения: название города для «Другого города» и подтверждение места на карте.
+// Анкета заведения: страна и её города, название для «Другого города», подтверждение места на карте.
 (function () {
   var form = document.querySelector("[data-biz-form]");
   if (!form) { return; }
@@ -10,6 +10,65 @@
   var others = (form.getAttribute("data-other-cities") || "").split(",");
 
   function isOther() { return others.indexOf(city.value) !== -1; }
+
+  // --- страна: список городов зависит от неё ---
+  var countryBox = form.querySelector("[data-country-box]");
+  var country = form.querySelector("[data-country]");
+  var countryList = [];
+  try { countryList = JSON.parse(document.getElementById("form-countries").textContent); } catch (e) { countryList = []; }
+
+  function countryEntry(code) {
+    for (var i = 0; i < countryList.length; i++) { if (countryList[i].code === code) { return countryList[i]; } }
+    return null;
+  }
+  function countryOfCity(id) {
+    for (var i = 0; i < countryList.length; i++) {
+      for (var j = 0; j < countryList[i].cities.length; j++) {
+        if (String(countryList[i].cities[j][0]) === String(id)) { return countryList[i]; }
+      }
+    }
+    return null;
+  }
+  // страна выбранного города; пока город не выбран — страна из списка стран
+  function currentCountry() { return countryOfCity(city.value) || (country ? countryEntry(country.value) : null); }
+
+  // В списке городов остаются города одной страны. keep — город, который должен остаться выбранным;
+  // без него первой строкой стоит «Выберите город».
+  function fillCities(entry, keep) {
+    while (city.firstChild) { city.removeChild(city.firstChild); }
+    var kept = false;
+    entry.cities.forEach(function (row) { if (String(row[0]) === String(keep)) { kept = true; } });
+    if (!kept) {
+      var pick = document.createElement("option");
+      pick.value = "";
+      pick.textContent = country.getAttribute("data-pick") || "";
+      city.appendChild(pick);
+    }
+    entry.cities.forEach(function (row) {
+      var option = document.createElement("option");
+      option.value = String(row[0]);
+      option.textContent = row[1];
+      city.appendChild(option);
+    });
+    city.value = kept ? String(keep) : "";
+  }
+
+  if (country && countryBox && countryList.length > 1) {
+    var start = countryEntry(country.getAttribute("data-start")) || countryOfCity(city.value) || countryList[0];
+    var selectedCountry = countryOfCity(city.value);
+    country.value = start.code;
+    fillCities(start, selectedCountry && selectedCountry.code === start.code ? city.value : "");
+    countryBox.hidden = false;
+    country.addEventListener("change", function () {
+      var entry = countryEntry(country.value);
+      if (!entry) { return; }
+      fillCities(entry, "");
+      // в новой стране — её валюта (вакансия, жильё)
+      var currency = form.querySelector("[name=salary_currency], [name=price_currency]");
+      if (currency && entry.currency) { currency.value = entry.currency; }
+      city.dispatchEvent(new Event("change"));
+    });
+  }
 
   // --- название города ---
   function toggleCityName() {
@@ -59,7 +118,7 @@
   function placeMarker(point) {
     if (!marker) {
       marker = L.marker(point, { draggable: true }).addTo(map);
-      marker.on("dragend", function () { setPoint(marker.getLatLng()); ok.checked = false; });
+      marker.on("dragend", function () { setPoint(marker.getLatLng()); ok.checked = false; checkPin(); });
     } else {
       marker.setLatLng(point);
     }
@@ -75,12 +134,35 @@
         // сервер карт отдаёт плитки только с заголовком Referer (адресом страницы)
         maxZoom: 19, attribution: "&copy; OpenStreetMap", referrerPolicy: "strict-origin-when-cross-origin",
       }).addTo(map);
-      map.on("click", function (e) { placeMarker(e.latlng); ok.checked = false; });
+      map.on("click", function (e) { placeMarker(e.latlng); ok.checked = false; checkPin(); });
     } else {
       map.setView(center, zoom);
     }
     map.invalidateSize();
     return true;
+  }
+
+  // Метку можно поставить только внутри страны объявления. Страну точки называет сервер (он спрашивает
+  // сервис карт); метка за границей убирается, карта остаётся — автор ставит её заново. Когда автор сохраняет
+  // анкету, сервер проверяет метку ещё раз. Точку, найденную поиском по адресу, не проверяем: поиск и так
+  // идёт только по выбранной стране.
+  var pinCheck = 0;
+  function checkPin() {
+    if (!lat.value || !city.value) { return; }
+    var mine = ++pinCheck;
+    var query = "?city=" + encodeURIComponent(city.value) + "&lat=" + lat.value + "&lng=" + lng.value;
+    fetch("/my/geocode/pin/" + query, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (response.status === 429) {  // сервис карт отвечает не чаще раза в секунду — спросим чуть позже
+          return wait(1200).then(function () { if (mine === pinCheck) { checkPin(); } return null; });
+        }
+        return response.ok ? response.json() : null;
+      })
+      .then(function (data) {
+        if (!data || mine !== pinCheck || data.ok !== false) { return; }
+        reset(message("outside").split("{country}").join(data.country || ""));
+      })
+      .catch(function () { /* нет связи — метку проверит сервер при сохранении */ });
   }
 
   function reset(text) {
@@ -173,8 +255,10 @@
         findButton.disabled = false;
         // ничего не нашлось — показываем карту страны, точку автор ставит сам
         var known = data && data.lat !== null && data.lat !== undefined;
-        var point = known ? [data.lat, data.lng] : [47.16, 19.5];
-        if (!showMap(point, known ? data.zoom : 7)) { noMap(); return; }
+        var entry = currentCountry();
+        var view = entry && entry.view ? entry.view : [48.5, 19.0, 5];
+        var point = known ? [data.lat, data.lng] : [view[0], view[1]];
+        if (!showMap(point, known ? data.zoom : view[2])) { noMap(); return; }
         if (known && data.found) {
           // дом, улица или хотя бы центр города: метка стоит, автор её поправляет и подтверждает
           placeMarker(point);

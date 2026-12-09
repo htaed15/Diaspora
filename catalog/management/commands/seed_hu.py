@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from catalog.europe import FRAMES
 from catalog.models import (
     Ad,
     Business,
@@ -75,6 +76,10 @@ class Command(BaseCommand):
             {"currency": COUNTRY_HU["currency"], "name_uk": uk, "name_ru": ru, "name_en": en, "is_active": True},
             update,
         )
+
+        if country.bounds() is None:  # рамка страны на карте: по ней анкета показывает страну и проверяет метку
+            country.south, country.west, country.north, country.east = FRAMES[country.code]
+            country.save(update_fields=["south", "west", "north", "east"])
 
         for order, (slug, uk, ru, en) in enumerate(CITIES_HU):
             upsert(

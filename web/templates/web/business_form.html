@@ -43,6 +43,19 @@
         </fieldset>
       {% elif field.name == "latitude" or field.name == "longitude" %}
         {# скрытые поля точки выводятся в блоке карты ниже #}
+      {% elif field.name == "city" %}
+        {# страна: от неё зависит список городов. Без JavaScript поля нет — города в списке сгруппированы по странам #}
+        <div class="field" data-country-box hidden>
+          <label for="id_country">{{ T.f_country }}</label>
+          <select id="id_country" data-country data-start="{{ form.start_country }}" data-pick="{{ T.f_city_pick }}">
+            {% for c in form.country_list %}<option value="{{ c.code }}">{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field{% if field.errors %} field--error{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="error-text">{{ field.errors.0 }}</p>{% endif %}
+        </div>
       {% elif field.name == "city_name" %}
         {# показывается, когда выбран «Другой город» (без JavaScript — всегда) #}
         <div class="field{% if field.errors %} field--error{% endif %}" data-city-name>
@@ -55,7 +68,7 @@
         {# место на карте: появляется, когда вписан адрес #}
         <div class="field locate{% if field.errors %} field--error{% endif %}" data-locate hidden
              data-msg-found="{{ T.loc_found }}" data-msg-street="{{ T.loc_street }}" data-msg-city="{{ T.loc_city_only }}" data-msg-manual="{{ T.loc_manual }}" data-msg-search="{{ T.loc_searching }}"
-             data-msg-changed="{{ T.loc_changed }}" data-msg-need-city="{{ T.f_city_name_error }}" data-msg-no-map="{{ T.loc_no_map }}">
+             data-msg-changed="{{ T.loc_changed }}" data-msg-need-city="{{ T.f_city_name_error }}" data-msg-no-map="{{ T.loc_no_map }}" data-msg-outside="{{ T.loc_outside }}">
           {{ form.latitude }}{{ form.longitude }}
           {# карта не загрузилась (нет связи с сервисом карт): адрес принимаем без метки, точку найдёт воркер #}
           <input type="hidden" name="location_auto" value="">
@@ -132,6 +145,7 @@
   </form>
 </div>
 {{ form.city_countries|json_script:"city-countries" }}
+{{ form.country_list|json_script:"form-countries" }}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="{% static 'web/form.js' %}?v={{ assets_v }}"></script>
 {% endblock %}

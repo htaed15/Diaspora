@@ -11,6 +11,7 @@ echo === Database changes ===
 python manage.py makemigrations catalog --noinput || goto :fail
 python manage.py migrate || goto :fail
 python manage.py seed_hu --demo || goto :fail
+python manage.py seed_europe || goto :fail
 
 echo === Tests ===
 python manage.py test catalog bot web || goto :fail
