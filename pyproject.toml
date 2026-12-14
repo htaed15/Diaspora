@@ -17,3 +17,13 @@ known-first-party = ["bot", "catalog", "core", "web"]
 "bot/texts.py" = ["E501"]
 "catalog/seed_data.py" = ["E501"]
 "catalog/places_hu.py" = ["E501"]
+
+[tool.coverage.run]
+source = ["bot", "catalog", "core", "web"]
+branch = true
+# Считаем код приложения: тесты, миграции и точки входа серверов в процент не входят.
+omit = ["*/migrations/*", "*/tests*.py", "core/asgi.py", "core/wsgi.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -9,3 +9,6 @@ staticfiles
 backups
 media
 server_logs.txt
+.coverage
+coverage.xml
+htmlcov

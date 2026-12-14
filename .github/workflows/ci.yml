@@ -80,4 +80,18 @@ jobs:
       - name: Migrations are committed
         run: python manage.py makemigrations --check --dry-run
       - name: Tests
-        run: python manage.py test
+        run: coverage run manage.py test
+      # The table is shown on the run page; --fail-under=0 keeps it there when coverage is low.
+      - name: Coverage table on the run page
+        if: matrix.name == 'production'
+        run: coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY"
+      - name: Coverage XML
+        if: matrix.name == 'production'
+        run: coverage xml --fail-under=0
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'production'
+        with:
+          name: coverage-xml
+          path: coverage.xml
+      - name: Coverage
+        run: coverage report
