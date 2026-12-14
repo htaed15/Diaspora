@@ -1,5 +1,6 @@
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import quote
 
 from django.conf import settings
 from django.db.models import Count
@@ -10,6 +11,7 @@ from catalog.i18n import LANG_NAMES, LANGS
 from catalog.models import Category, CategoryGroup
 
 from . import og, seo, telegram
+from .auth import safe_next
 from .location import get_place
 from .texts import all_texts, tr
 
@@ -22,6 +24,22 @@ def _assets_version():
         return str(int(max((folder / name).stat().st_mtime for name in ("site.css", "site.js", "form.js"))))
     except OSError:
         return "1"
+
+
+def nav_login_url(request):
+    """Ссылка «Войти» в шапке: после входа человек возвращается на страницу, с которой ушёл.
+
+    На страницах входа берём адрес возврата, с которым человек туда пришёл. Иначе ссылка вела бы
+    на страницу входа с возвратом на страницу входа — и с каждым переходом на уровень глубже:
+    по такой цепочке без конца ходили роботы, и каждый их запрос заводил одноразовый код входа.
+    """
+    if request.path.startswith("/login/"):
+        target = safe_next(request, request.GET.get("next"), default="")
+        if target.startswith("/login"):
+            target = ""
+    else:
+        target = request.get_full_path()
+    return "/login/?next=" + quote(target, safe="/") if target else "/login/"
 
 
 def site(request):
@@ -43,6 +61,7 @@ def site(request):
         # бот-помощник (BOT_MODE=auth): общей ссылки на бота нет — только вход, «Подписаться» и «Напомнить»
         "bot_url": telegram.bot_link() if settings.BOT_MODE == "full" else "",
         "add_url": "/my/new/",
+        "nav_login_url": nav_login_url(request),  # не login_url: так зовётся ссылка в отзывах
         "privacy_url": "/privacy/",
         "support_contact": settings.SUPPORT_CONTACT,
         # какие способы входа включены ключами в .env: от этого зависят кабинет и политика конфиденциальности

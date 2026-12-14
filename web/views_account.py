@@ -90,7 +90,11 @@ def login_context(request):
 def login_view(request):
     next_url = safe_next(request, request.GET.get("next"))
     if next_url.startswith("/login"):
-        next_url = "/"
+        # Возврат на саму страницу входа смысла не имеет. Такие адреса набирают роботы; отвечаем
+        # переходом на обычный адрес входа: ни страницы, ни одноразового кода для них не создаём.
+        params = request.GET.copy()
+        del params["next"]
+        return redirect("/login/" + ("?" + params.urlencode() if params else ""))
     if request.tg_user:
         return redirect(next_url)
     request.session[NEXT_SESSION] = next_url

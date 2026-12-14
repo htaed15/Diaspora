@@ -120,6 +120,47 @@ class LoginPageTest(LoginBase):
             self.assertNotContains(response, "Вход временно недоступен")
             self.assertNotContains(response, "login-status")
 
+    def header_link(self, url):
+        """Адрес кнопки «Войти» в шапке страницы."""
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response.context["nav_login_url"]
+
+    def test_header_link_returns_the_visitor_to_the_page_they_left(self):
+        self.assertEqual(self.header_link("/about/"), "/login/?next=/about/")
+        self.assertEqual(self.header_link("/about/?lang=uk"), "/login/?next=/about/%3Flang%3Duk")
+        self.assertContains(self.client.get("/about/"), 'href="/login/?next=/about/"')
+
+    def test_header_link_on_the_login_page_does_not_point_at_itself(self):
+        # человек пришёл со страницы «О проекте» и нажал «Войти» ещё раз: адрес возврата тот же
+        self.assertEqual(self.header_link("/login/?next=/about/%3Flang%3Duk"), "/login/?next=/about/%3Flang%3Duk")
+        self.assertEqual(self.header_link("/login/"), "/login/")
+        self.assertEqual(self.header_link("/login/?lang=uk"), "/login/")
+        # чужой сайт адресом возврата не становится
+        self.assertEqual(self.header_link("/login/?next=https://evil.example/"), "/login/")
+        self.assertEqual(self.header_link("/login/?next=//evil.example/"), "/login/")
+
+    def test_return_address_that_is_the_login_page_itself_is_dropped(self):
+        # Раньше шапка страницы входа ссылалась на вход «на уровень глубже», и роботы шли по цепочке без конца.
+        chain = "/login/?next=/login/%3Fnext%3D/login/%253Fnext%253D/about/"
+        self.assertRedirects(self.client.get(chain), "/login/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(chain + "&lang=uk"), "/login/?lang=uk", fetch_redirect_response=False)
+        self.assertEqual(SiteLogin.objects.count(), 0)  # одноразовый код для такого запроса не заводится
+        response = self.client.get(chain, follow=True)
+        self.assertEqual(response.context["nav_login_url"], "/login/")
+        self.assertNotContains(response, "next=/login")
+        self.assertNotContains(response, "next=%2Flogin")
+
+    def test_signed_in_visitor_is_still_sent_on(self):
+        user = TelegramUser.objects.create(telegram_id=901, first_name="Олена")
+        session = self.client.session
+        session["tg_user_id"] = user.id
+        session.save()
+        self.assertRedirects(self.client.get("/login/?next=/about/"), "/about/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/login/"), "/", fetch_redirect_response=False)
+        chain = self.client.get("/login/?next=/login/", follow=True).redirect_chain
+        self.assertEqual(chain, [("/login/", 302), ("/", 302)])
+
     def test_app_browsers_get_a_hint_instead_of_google_button(self):
         for agent in (INSTAGRAM, THREADS):
             response = self.client.get("/login/?lang=ru", HTTP_USER_AGENT=agent)
