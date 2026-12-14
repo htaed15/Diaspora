@@ -1,7 +1,8 @@
 @echo off
 rem Show what is running on the server: containers, memory and disk, the last messages of the bot and
 rem the worker, form submissions and errors of the site, errors of the web server (Caddy).
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 
 rem ssh: Windows has it built in; if not, Git for Windows brings its own.
 where ssh >nul 2>&1 && goto :tools_ok

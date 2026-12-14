@@ -1,6 +1,7 @@
 @echo off
 rem First run: virtual environment, dependencies, database, demo data, tests.
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 set PYTHONUTF8=1
 
 set "PY=python"

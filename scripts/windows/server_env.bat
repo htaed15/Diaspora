@@ -2,7 +2,8 @@
 rem Open the server settings file (/root/diaspora/.env) in an editor on the server.
 rem You type or paste the secret values yourself; nothing from this file is saved on this computer
 rem and Claude never sees it.
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 
 rem ssh: Windows has it built in; if not, Git for Windows brings its own.
 where ssh >nul 2>&1 && goto :tools_ok

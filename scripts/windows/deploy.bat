@@ -2,7 +2,8 @@
 rem Upload the project to the server and (re)start it there.
 rem First run asks for the server IP address (saved to deploy.cfg) and, on the server,
 rem for the domain, bot token and admin login. Later runs just update the site.
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 
 rem ssh, scp and tar: Windows has them built in; if not, Git for Windows brings its own.
 where ssh >nul 2>&1 && goto :tools_ok

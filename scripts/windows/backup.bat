@@ -2,7 +2,8 @@
 rem Copy the database and the uploaded photos from the server to this computer (folder backups\DATE).
 rem The server keeps its own nightly copies too, but they live on the same server: if the server dies, so do they.
 rem Run it once a week. How to restore a copy: see the file about the server (ZAPUSK_NA_SERVERE).
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 
 where ssh >nul 2>&1 && goto :tools_ok
 if exist "%ProgramFiles%\Git\usr\bin\ssh.exe" set "PATH=%PATH%;%ProgramFiles%\Git\usr\bin"

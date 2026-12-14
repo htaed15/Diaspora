@@ -1,7 +1,8 @@
 @echo off
 rem Send the current code to GitHub: stage everything new, commit, push.
 rem Secrets (.env), the local database and deploy.cfg are in .gitignore and never leave this computer.
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 where git >nul 2>&1 || (echo [!] git not found. Install Git for Windows: https://git-scm.com/download/win & pause & exit /b 1)
 if not exist .git (echo [!] This folder is not a git repository. Send this text to Claude. & pause & exit /b 1)
 
