@@ -14,7 +14,7 @@ A directory of services, jobs, housing and events for Ukrainian- and Russian-spe
 - **Listings by owners:** business owners add and edit listings on the site or in Telegram, upload photos and videos, see weekly views and contact clicks, and get reminders before a listing expires.
 - **Reviews and trust:** 1–5 star reviews with owner replies, a "Verified" badge, partner listings and ad banners with impression and click counters.
 - **Moderation:** optional pre-moderation, admin approve/reject buttons in Telegram, complaints, and a list of searches that returned nothing.
-- **Sign-in without passwords:** Telegram login confirmed by one tap in the bot, Google sign-in, or a 6-digit email code (rate-limited, only a hash is stored). Accounts with several sign-in methods are merged safely.
+- **Sign-in without passwords:** Telegram login confirmed by one tap in the bot. Google sign-in (OpenID Connect) and a 6-digit email code (rate-limited, only a hash is stored) are implemented and switched on per deployment with configuration keys. Accounts with several sign-in methods are merged safely.
 - **Telegram bot (aiogram 3):** site login, owner tools, subscriptions to new listings in a section and city, event reminders, rating requests, inline search from any chat, and a Telegram Mini App that opens the catalog already signed in.
 - **Background worker:** automatic translation of listings with the Anthropic Claude API, notifications, channel posts, digests, monthly view reports, geocoding of addresses.
 - **SEO:** clean city URLs, `hreflang` and canonical links, schema.org markup (JobPosting, Event, LocalBusiness with ratings), multilingual sitemap, `noindex` on filtered pages, HTTP 410 with similar listings for removed ones, generated Open Graph images.
@@ -36,7 +36,7 @@ bot/       Telegram bot (aiogram 3) and the background worker
 deploy/    server helpers; Caddyfile and docker-compose.yml in the root
 ```
 
-Production runs as Docker Compose services: `db` (PostgreSQL), `migrate` (checks that migrations are committed, applies them and seeds categories, countries and places), `web` (Gunicorn), `bot`, `worker` and `caddy`. Nightly `pg_dump` backups and media copies run from cron.
+Production runs as Docker Compose services: `db` (PostgreSQL), `migrate` (checks that migrations are committed, applies them and seeds categories, countries and places), `web` (Gunicorn), `bot`, `worker` and `caddy`. Nightly `pg_dump` backups and media copies are scheduled on the server by the deploy script (cron), and `backup.bat` pulls a copy of both to a workstation.
 
 ## Tests
 
