@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.db import close_old_connections, models
+from django.db import models
 from django.utils import timezone
 
 from catalog import kinds
@@ -36,7 +36,7 @@ from catalog.models import (
 from . import keyboards as kb
 from . import notices, store
 from .cards import CAPTION_LIMIT, MESSAGE_LIMIT, fit_card_text, stars
-from .db import card_fields, site_url
+from .db import card_fields, close_stale_connections, site_url
 from .sender import Postman, notify_admins
 from .texts import t
 from .utils import escape
@@ -700,7 +700,7 @@ async def companion_tick(bot):
 
 async def tick(bot, translator, bot_link):
     bot = Postman(bot)  # владельцам без Telegram уведомления уходят письмом
-    await sync_to_async(close_old_connections)()
+    await sync_to_async(close_stale_connections)()
     await _expire_partners()
     await _cleanup_logins()
     await notify_admins_about_site_listings(bot)

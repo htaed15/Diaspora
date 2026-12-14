@@ -14,3 +14,8 @@ backups/
 # адрес сервера для deploy.bat
 deploy.cfg
 server_logs.txt
+
+# отчёты о покрытии тестами
+.coverage
+coverage.xml
+htmlcov/

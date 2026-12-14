@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the run that is still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The version is read from requirements-dev.txt, so CI, pre-commit and the laptop agree.
+      - name: Install ruff
+        run: pip install "$(grep -E '^ruff==' requirements-dev.txt | cut -d' ' -f1)"
+      - name: Lint rules
+        run: ruff check --output-format=github .
+      - name: Formatting
+        run: ruff format --check .
+
+  test:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The server: the python:3.12-slim image and PostgreSQL 16.
+          - name: production
+            python: "3.12"
+            db: postgres
+          # The developer laptop: Python 3.14 and SQLite.
+          - name: development
+            python: "3.14"
+            db: sqlite
+    services:
+      # Same image as the db service in docker-compose.yml. The development cell does not use it.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: community
+          POSTGRES_USER: community
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U community -d community"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_ENGINE: ${{ matrix.db }}
+      POSTGRES_HOST: localhost
+      POSTGRES_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Installed versions
+        run: pip freeze
+      - name: Django system check
+        run: python manage.py check
+      - name: Migrations are committed
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: coverage run manage.py test
+      # The table is shown on the run page; --fail-under=0 keeps it there when coverage is low.
+      - name: Coverage table on the run page
+        if: matrix.name == 'production'
+        run: coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY"
+      - name: Coverage XML
+        if: matrix.name == 'production'
+        run: coverage xml --fail-under=0
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'production'
+        with:
+          name: coverage-xml
+          path: coverage.xml
+      - name: Coverage
+        run: coverage report
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image the server builds
+        run: docker build -t diaspora:ci .
+      - name: Django system check inside the image
+        run: docker run --rm -e DJANGO_SECRET_KEY=ci-only diaspora:ci python manage.py check
+      # .env.example has to be enough for docker-compose.yml; the domain is the one value it leaves empty.
+      - name: docker-compose.yml is valid with the example environment
+        run: |
+          cp .env.example .env
+          SITE_DOMAIN=example.test docker compose config --quiet

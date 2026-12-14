@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.db import close_old_connections, transaction
+from django.db import connections, transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -83,13 +83,24 @@ def _ctx(user):
     )
 
 
+def close_stale_connections():
+    """Закрывает протухшие соединения с базой — как Django делает между запросами сайта.
+
+    Бот и воркер работают сутками, поэтому перед работой проверяют соединение сами.
+    Соединение внутри открытой транзакции не трогаем: после закрытия все следующие
+    запросы в ней упали бы с ошибкой «the connection is closed».
+    """
+    for connection in connections.all(initialized_only=True):
+        if not connection.in_atomic_block:
+            connection.close_if_unusable_or_obsolete()
+
+
 # --- пользователи ---------------------------------------------------------------
 
 
 @sync_to_async
 def ensure_user(telegram_id, username, first_name):
-    # Бот работает сутками: закрываем протухшие соединения с базой (как Django делает между запросами)
-    close_old_connections()
+    close_stale_connections()
     user, created = TelegramUser.objects.select_related("country").get_or_create(
         telegram_id=telegram_id, defaults={"username": username or "", "first_name": first_name or ""}
     )

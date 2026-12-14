@@ -1,6 +1,11 @@
 # Diasporain
 
-![tests](https://github.com/htaed15/Diaspora/actions/workflows/tests.yml/badge.svg)
+[![CI](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml/badge.svg)](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml)
+[![Coverage: at least 75 %](https://img.shields.io/badge/coverage-%E2%89%A5%2075%25-brightgreen)](pyproject.toml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![Django 6.1](https://img.shields.io/badge/django-6.1-092E20?logo=django&logoColor=white)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Live:** [diasporain.com](https://diasporain.com) · Telegram bot: [@diasporainbot](https://t.me/diasporainbot)
 
@@ -40,17 +45,23 @@ docs/      roadmap, run and deployment guides
 
 Production runs as Docker Compose services: `db` (PostgreSQL), `migrate` (checks that migrations are committed, applies them and seeds categories, countries and places), `web` (Gunicorn), `bot`, `worker` and `caddy`. Nightly `pg_dump` backups and media copies are scheduled on the server by the deploy script (cron), and `backup.bat` pulls a copy of both to a workstation.
 
-## Tests
+## Tests and CI
 
-About 260 Django tests cover the catalog, the site, sign-in flows, country handling and bot routing. They run on every push in GitHub Actions.
+About 320 Django tests cover the catalog, the site, sign-in flows, country handling, the bot and its outbound calls. Telegram, the translation API and OpenStreetMap are replaced with prepared answers, so the suite needs no network.
 
 ```bash
-pip install -r requirements.txt
-python manage.py test
+pip install -r requirements-dev.txt
+python manage.py test                             # or: make test
+coverage run manage.py test && coverage report    # or: make cov
 ```
 
-Code style is checked with ruff (`pyproject.toml`): `make lint`, or `ruff check . && ruff format --check .`.
-`pip install -r requirements-dev.txt && pre-commit install` runs the same checks before every commit.
+Every pull request goes through GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)):
+
+- **Lint** — `ruff check` and `ruff format --check`.
+- **Tests** — the suite runs twice, on the two setups the project lives on: Python 3.12 with PostgreSQL 16 (the server) and Python 3.14 with SQLite (the developer laptop). The same job checks that migrations are committed and that branch coverage stays at 75 % or higher; the coverage table is shown on the run page.
+- **Docker image** — builds the image the server builds, runs Django's system check inside it and validates `docker-compose.yml` against `.env.example`.
+
+Code style is configured in `pyproject.toml`. `make lint` runs the same checks locally, and `pre-commit install` runs them before every commit.
 
 ## Running locally
 

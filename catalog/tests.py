@@ -1,16 +1,21 @@
 """Тесты моделей и команды seed_hu. Запуск: python manage.py test"""
 
+import io
+import json
+import urllib.error
 from datetime import timedelta
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from . import kinds, queries, services
+from . import geo, kinds, queries, services
 from .models import (
     Ad,
     BotState,
@@ -984,3 +989,46 @@ class TranslationNoticeTest(TestCase):
     def test_no_notice_when_everything_is_translated(self):
         Business.objects.update(translation_status=Business.TranslationStatus.DONE)
         self.assertEqual(self.notices(), [])
+
+
+@override_settings(PROJECT_NAME="Diasporain", SITE_URL="https://example.test")
+class GeoTest(SimpleTestCase):
+    """Запросы к картам OpenStreetMap подменены: проверяем, что уходит в запросе и как читается ответ."""
+
+    def reply(self, payload):
+        return mock.patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(payload).encode()))
+
+    def test_address_gives_coordinates(self):
+        with self.reply([{"lat": "47.4979", "lon": "19.0402"}]) as urlopen:
+            self.assertEqual(geo.geocode("Király utca 10, Budapest", "HU"), (47.4979, 19.0402))
+        request = urlopen.call_args[0][0]
+        self.assertTrue(request.full_url.startswith("https://nominatim.openstreetmap.org/search?"))
+        self.assertEqual(
+            parse_qs(urlsplit(request.full_url).query),
+            {"q": ["Király utca 10, Budapest"], "format": ["json"], "limit": ["1"], "countrycodes": ["hu"]},
+        )
+        # Nominatim просит называть себя в каждом запросе
+        self.assertEqual(request.get_header("User-agent"), "Diasporain directory (https://example.test)")
+
+    def test_unknown_address_gives_nothing(self):
+        with self.reply([]) as urlopen:
+            self.assertIsNone(geo.geocode("нет такой улицы"))
+        self.assertNotIn("countrycodes", urlopen.call_args[0][0].full_url)  # страна не задана — ищем везде
+
+    def test_network_error_is_left_to_the_caller(self):
+        failure = urllib.error.URLError("timed out")
+        with mock.patch("urllib.request.urlopen", side_effect=failure), self.assertRaises(urllib.error.URLError):
+            geo.geocode("Király utca 10")
+
+    def test_country_at_a_point(self):
+        with self.reply({"address": {"country_code": "hu"}}) as urlopen:
+            self.assertEqual(geo.country_at(47.4979, 19.0402), "HU")
+        request = urlopen.call_args[0][0]
+        self.assertTrue(request.full_url.startswith("https://nominatim.openstreetmap.org/reverse?"))
+        query = parse_qs(urlsplit(request.full_url).query)
+        self.assertEqual((query["lat"], query["lon"], query["zoom"]), (["47.497900"], ["19.040200"], ["3"]))
+
+    def test_point_in_the_sea_has_no_country(self):
+        for payload in ({"error": "Unable to geocode"}, {"address": None}, {"address": {}}):
+            with self.subTest(payload=payload), self.reply(payload):
+                self.assertEqual(geo.country_at(43.0, 34.0), "")

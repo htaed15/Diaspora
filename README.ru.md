@@ -1,5 +1,7 @@
 # Diasporain
 
+[![CI](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml/badge.svg)](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml)
+
 Сайт: https://diasporain.com · бот для входа: @diasporainbot
 
 Каталог заведений и услуг для тех, кто живёт за границей и ищет сервис на своём языке: Telegram-бот + сайт + админка. Три языка (UA / RU / EN). Сервис общий для всех стран, страны открываются флажком в админке, старт — Венгрия. Название задаётся настройкой `PROJECT_NAME` в `.env`.
@@ -184,6 +186,21 @@ Caddy сам получит HTTPS-сертификат. Сервис `migrate` �
 - **Закрыть страну:** в админке «Страны» → снять «Открыта» — она пропадает из анкеты и каталога, повторный
   `seed_europe` её не откроет. **Добавить свою:** «Страны» → добавить (код из двух букв, валюта, рамка), затем города.
 - В режиме `BOT_MODE=full` бот спрашивает страну из всех открытых — для него лишние страны лучше закрыть.
+
+## Тесты и проверки
+
+```
+pip install -r requirements-dev.txt
+python manage.py test
+```
+
+Тестов около 320, сеть им не нужна: Telegram, API перевода и карты OpenStreetMap подменены подготовленными ответами. На Windows тесты запускают `scripts\windows\setup.bat` и `update.bat`.
+
+Каждый Pull Request проходит GitHub Actions (`.github/workflows/ci.yml`):
+
+- **Lint** — `ruff check` и `ruff format --check`.
+- **Tests** — тесты идут дважды: Python 3.12 с PostgreSQL 16 (как на сервере) и Python 3.14 с SQLite (как на ноутбуке). Там же проверяется, что миграции закоммичены и что покрытие с учётом ветвлений не ниже 75 %.
+- **Docker image** — собирается тот же образ, что на сервере, внутри него запускается `manage.py check`, а `docker-compose.yml` проверяется с `.env.example`.
 
 ## Что дальше
 
