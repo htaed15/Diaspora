@@ -54,7 +54,7 @@ async def on_error(event: ErrorEvent):
             await update.callback_query.answer("Error. /start", show_alert=True)
         elif update.message:
             await update.message.answer("Щось пішло не так · Что-то пошло не так · Something went wrong. /start")
-    except Exception:  # noqa: BLE001 — ответить не удалось, ошибка уже в логе
+    except TelegramAPIError:  # ответить не удалось (сеть, бот заблокирован); сама ошибка уже в логе
         pass
     return True
 

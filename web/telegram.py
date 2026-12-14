@@ -98,7 +98,7 @@ def fetch(file_id, kind):
                 out.write(chunk)
         os.replace(temp, target)
         return name
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 — сеть, файл больше лимита, Telegram не отдал файл: покажем без медиа
         logger.warning("Файл из Telegram не скачан (%s): %s", kind, error)
         temp.unlink(missing_ok=True)
         return None

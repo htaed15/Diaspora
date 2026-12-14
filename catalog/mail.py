@@ -101,8 +101,9 @@ def send(to, subject, text, html=""):
         message.attach_alternative(page(html), "text/html")
     try:
         return message.send() > 0
-    except Exception as error:  # noqa: BLE001 — письмо не должно ронять вход или воркер
-        logger.warning("Письмо на %s не отправлено: %s", to, error)
+    except Exception:  # noqa: BLE001 — письмо не должно ронять вход или воркер
+        # с трассировкой: сбой почты — это поломка настройки или сервиса, о ней нужно узнать (адрес в журнал не пишем)
+        logger.exception("Письмо не отправлено")
         return False
 
 
