@@ -1,8 +1,10 @@
-Django>=6.1,<6.2
-psycopg[binary]>=3.2
-aiogram>=3.13,<4
-gunicorn>=23
-whitenoise>=6.7
-python-dotenv>=1.0
-sentry-sdk>=2.0
-Pillow>=12.0,<13  # уменьшение фото и картинки-превью для ссылок
+# Точные версии: те же, что ставит и проверяет CI на Python 3.12 (шаг «Installed versions» в журнале CI
+# показывает и зависимости этих пакетов). Обновлять — правкой номера здесь и прогоном тестов.
+Django==6.1.4
+psycopg[binary]==3.3.10
+aiogram==3.34.0
+gunicorn==27.0.1
+whitenoise==6.12.0
+python-dotenv==1.2.4
+sentry-sdk==3.1.0
+Pillow==12.3.0  # уменьшение фото и картинки-превью для ссылок
