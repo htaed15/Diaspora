@@ -509,3 +509,5 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .methods__on { color: #13603c; overflow-wrap: anywhere; }
 .methods__form { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 260px; }
 .methods__form input { flex: 1 1 180px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.message--warn { background: #fff7e0; color: #6b4e00; }
+.message--warn a { font-weight: 600; white-space: nowrap; }

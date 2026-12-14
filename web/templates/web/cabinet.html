@@ -10,6 +10,10 @@
     </div>
   </div>
   <p class="muted">{{ logged_in_as }}</p>
+  {% if need_telegram %}
+  {# письма сайт не отправляет: без Telegram владельцу не узнать об отзыве или о конце срока показа #}
+  <p class="message message--warn">{{ T.methods_need_tg }} <a href="/my/link/telegram/">{{ T.link_tg_title }}</a></p>
+  {% endif %}
 
   {% if items %}
   <div class="my-list">
@@ -85,6 +89,7 @@
         {% if account.google_sub %}<span class="methods__on">✓ {{ T.methods_on }}</span>
         {% elif can_add_google %}<a class="btn btn--ghost btn--small" href="/login/google/" rel="nofollow">{{ T.methods_add }}</a>
         {% else %}<span class="muted">—</span>{% endif %}</li>
+      {% if mail_enabled %}{# вход по коду из письма включается ключами почтового сервиса; без них строки нет #}
       <li><span class="methods__name">{{ T.login_email_label }}</span>
         {% if account.email %}<span class="methods__on">✓ {{ account.email }}</span>
         {% elif can_add_email %}
@@ -94,8 +99,9 @@
           <button class="btn btn--ghost btn--small" type="submit">{{ T.methods_email_button }}</button>
         </form>
         {% else %}<span class="muted">—</span>{% endif %}</li>
+      {% endif %}
     </ul>
-    <p class="muted">{{ T.methods_note }}</p>
+    <p class="muted">{% if mail_enabled %}{{ T.methods_note }}{% else %}{{ T.methods_note_tg }}{% endif %}</p>
   </section>
 
   {% if saved %}

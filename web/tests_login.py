@@ -488,3 +488,75 @@ class MailNoticeTest(LoginBase):
         self.assertEqual(sent["body"]["from"], "Diasporain <login@example.test>")
         self.assertEqual((sent["body"]["to"], sent["body"]["subject"], sent["body"]["text"]), (["a@example.com"], "Тема в две строки", "Текст"))
         self.assertIn("<p>Текст</p>", sent["body"]["html"])
+
+
+@override_settings(MAIL_ENABLED=False)
+class WithoutMailTest(LoginBase):
+    """Как сайт работает сейчас: писем не отправляет, войти можно через Telegram и Google."""
+
+    def google_sign_in(self):
+        query = parse_qs(urlparse(self.client.get("/login/google/")["Location"]).query)
+        with mock.patch("web.google._exchange", return_value={"id_token": id_token(nonce=query["nonce"][0])}):
+            self.client.get("/login/google/callback/", {"code": "c", "state": query["state"][0]})
+        return self.who()
+
+    def test_no_trace_of_email_sign_in(self):
+        page = self.client.get("/login/?lang=ru", HTTP_USER_AGENT=CHROME)
+        self.assertContains(page, 'href="/login/google/"')
+        self.assertContains(page, "https://t.me/test_bot?start=login_")
+        self.assertNotContains(page, "/login/email/")
+        self.assertNotContains(page, "По почте")
+        self.assertEqual(self.ask_code().status_code, 404)
+        self.assertEqual(len(django_mail.outbox), 0)
+
+    def test_google_owner_is_asked_to_link_telegram(self):
+        owner = self.google_sign_in()
+        self.assertEqual((owner.google_sub, owner.email), ("1099", "olena@gmail.com"))
+        salon = self.listing(owner)
+        page = self.client.get("/my/?lang=ru")
+        self.assertContains(page, "приходят только в Telegram, а он ещё не привязан")
+        self.assertContains(page, 'href="/my/link/telegram/"')
+        self.assertContains(page, "Уведомления о ваших объявлениях и отзывах приходят в Telegram.")
+        self.assertNotContains(page, "Ваша почта")  # строки почты и слов про письма в кабинете нет
+        self.assertNotContains(page, "на почту")
+        # уведомления такому владельцу никуда не уходят и очередь не останавливают
+        Business.objects.filter(id=salon.id).update(owner_notified=False)
+        bot = Bot()
+        async_to_sync(worker.notify_owners)(Postman(bot))
+        self.assertEqual((bot.sent, len(django_mail.outbox)), ([], 0))
+        self.assertTrue(Business.objects.get(id=salon.id).owner_notified)
+        # привязал Telegram — просьба исчезла, уведомления пошли в чат
+        fresh = TelegramUser.objects.create(telegram_id=8201, first_name="Олена")
+        self.client.get("/my/link/telegram/")
+        SiteLogin.confirm(self.client.session["login_token"], fresh.id)
+        self.client.get("/login/check/")
+        owner.refresh_from_db()
+        self.assertEqual(owner.chat, 8201)
+        self.assertNotContains(self.client.get("/my/?lang=ru"), "он ещё не привязан")
+        Business.objects.filter(id=salon.id).update(owner_notified=False)
+        async_to_sync(worker.notify_owners)(Postman(bot))
+        self.assertEqual(bot.sent[0][0], 8201)
+
+    def test_telegram_user_sees_no_request(self):
+        owner = TelegramUser.objects.create(telegram_id=8202, first_name="Оксана")
+        self.login(owner)
+        page = self.client.get("/my/?lang=ru")
+        self.assertNotContains(page, "он ещё не привязан")
+        self.assertContains(page, 'href="/login/google/"')  # Google можно добавить вторым способом
+
+    def test_privacy_policy_matches_enabled_methods(self):
+        page = self.client.get("/privacy/?lang=ru")
+        self.assertContains(page, "Вход через Google:")
+        self.assertContains(page, "писем на эту почту не отправляем")
+        self.assertContains(page, "Google — если вы входите через Google;")
+        self.assertNotContains(page, "Код из письма")
+        self.assertNotContains(page, "почтовому сервису")
+        with self.settings(GOOGLE_LOGIN=False):
+            page = self.client.get("/privacy/?lang=ru")
+            self.assertNotContains(page, "Google")
+        with self.settings(MAIL_ENABLED=True):
+            page = self.client.get("/privacy/?lang=ru")
+            self.assertContains(page, "Вход по почте или через Google:")
+            self.assertContains(page, "почтовому сервису")
+        for lang, text in (("uk", "листів на цю пошту не надсилаємо"), ("en", "we do not send emails to this address")):
+            self.assertContains(self.client.get(f"/privacy/?lang={lang}"), text)

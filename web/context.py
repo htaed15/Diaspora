@@ -42,6 +42,9 @@ def site(request):
         "add_url": "/my/new/",
         "privacy_url": "/privacy/",
         "support_contact": settings.SUPPORT_CONTACT,
+        # какие способы входа включены ключами в .env: от этого зависят кабинет и политика конфиденциальности
+        "google_enabled": bool(settings.GOOGLE_LOGIN),
+        "mail_enabled": bool(settings.MAIL_ENABLED),
         "site_user": _user_label(getattr(request, "tg_user", None)),
         "place": get_place(request),
         "assets_v": _assets_version(),  # два обращения к диску на страницу — недорого
@@ -120,4 +123,4 @@ class CatalogMenu:
 def _user_label(user):
     if user is None:
         return None
-    return {"name": user.first_name or (f"@{user.username}" if user.username else "Telegram")}
+    return {"name": user.display_name()}

@@ -255,6 +255,16 @@ TEXTS = {
         "ru": "Уведомления о ваших объявлениях приходят в Telegram, а если он не привязан — на почту.",
         "en": "Notifications about your listings go to Telegram or, if it is not linked, to your email.",
     },
+    "methods_note_tg": {
+        "uk": "Сповіщення про ваші оголошення та відгуки надходять у Telegram.",
+        "ru": "Уведомления о ваших объявлениях и отзывах приходят в Telegram.",
+        "en": "Notifications about your listings and reviews go to Telegram.",
+    },
+    "methods_need_tg": {
+        "uk": "Сповіщення про нові відгуки й закінчення терміну показу оголошень надходять лише в Telegram, а його ще не прив'язано.",
+        "ru": "Уведомления о новых отзывах и об окончании срока показа объявлений приходят только в Telegram, а он ещё не привязан.",
+        "en": "Notifications about new reviews and expiring listings go only to Telegram, and it is not linked yet.",
+    },
     "methods_add": {"uk": "Додати", "ru": "Добавить", "en": "Add"},
     "methods_email_button": {"uk": "Додати пошту", "ru": "Добавить почту", "en": "Add email"},
     "methods_on": {"uk": "прив'язано", "ru": "привязан", "en": "linked"},

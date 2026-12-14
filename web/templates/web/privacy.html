@@ -8,7 +8,8 @@
   <h2>Які дані ми обробляємо</h2>
   <ul>
     <li><b>Бот і вхід на сайт:</b> Telegram ID, ім'я, username, мова, обрані країна й місто.</li>
-    <li><b>Вхід через пошту або Google:</b> адреса пошти; для Google — ще ім'я та номер акаунта Google. Пароля Google ми не бачимо. Код із листа зберігається лише у вигляді відбитка; разом із запитом коду записується IP-адреса — для захисту від зловживань, не довше 8 днів. На пошту ми надсилаємо лише код входу та сповіщення про ваші оголошення й відгуки.</li>
+    {% if mail_enabled %}<li><b>Вхід через пошту або Google:</b> адреса пошти; для Google — ще ім'я та номер акаунта Google. Пароля Google ми не бачимо. Код із листа зберігається лише у вигляді відбитка; разом із запитом коду записується IP-адреса — для захисту від зловживань, не довше 8 днів. На пошту ми надсилаємо лише код входу та сповіщення про ваші оголошення й відгуки.</li>
+    {% elif google_enabled %}<li><b>Вхід через Google:</b> ім'я, адреса пошти й номер вашого акаунта Google — щоб упізнати вас під час наступного входу. Пароля Google ми не бачимо, листів на цю пошту не надсилаємо.</li>{% endif %}
     <li><b>Картки закладів:</b> те, що публікує власник: назва, контакти, адреса, опис, фото, відео. Ці дані публічні.</li>
     <li><b>Відгуки:</b> оцінка, текст і ваше ім'я (перше слово) — публічні.</li>
     <li><b>Сповіщення бота:</b> ваші підписки на розділи й нагадування про події; позначка про те, що ви, увійшовши на сайт, відкрили контакти оголошення (за тиждень бот один раз запитає, як усе пройшло); скарги, які ви надіслали. Підписку можна скасувати в боті.</li>
@@ -23,7 +24,7 @@
     <li>Безпека й захист від спаму — законний інтерес (ст. 6(1)(f) GDPR).</li>
   </ul>
   <h2>Кому передаються дані</h2>
-  <p>Хостинг-провайдеру сервера; Telegram — для роботи бота; Google — якщо ви входите через Google; поштовому сервісу — адреса пошти й текст листа, коли ми надсилаємо код входу чи сповіщення; сервісу автоперекладу Anthropic — лише тексти описів закладів; OpenStreetMap — лише адреса закладу для пошуку координат. Карта на сайті завантажується з серверів OpenStreetMap, вони бачать вашу IP-адресу. Ми не продаємо дані.</p>
+  <p>Хостинг-провайдеру сервера; Telegram — для роботи бота; {% if google_enabled %}Google — якщо ви входите через Google; {% endif %}{% if mail_enabled %}поштовому сервісу — адреса пошти й текст листа, коли ми надсилаємо код входу чи сповіщення; {% endif %}сервісу автоперекладу Anthropic — лише тексти описів закладів; OpenStreetMap — лише адреса закладу для пошуку координат. Карта на сайті завантажується з серверів OpenStreetMap, вони бачать вашу IP-адресу. Ми не продаємо дані.</p>
   <h2>Cookies</h2>
   <p>Лише необхідні: мова, місто й сесія входу. Рекламних трекерів немає.</p>
   <h2>Строки зберігання</h2>
@@ -36,7 +37,8 @@
   <h2>What data we process</h2>
   <ul>
     <li><b>Bot and website sign-in:</b> Telegram ID, name, username, language, chosen country and city.</li>
-    <li><b>Sign-in by email or with Google:</b> your email address; for Google, also your name and Google account number. We never see your Google password. The emailed code is stored only as a fingerprint; the IP address is recorded with each code request to prevent abuse, for no longer than 8 days. We email you only sign-in codes and notifications about your listings and reviews.</li>
+    {% if mail_enabled %}<li><b>Sign-in by email or with Google:</b> your email address; for Google, also your name and Google account number. We never see your Google password. The emailed code is stored only as a fingerprint; the IP address is recorded with each code request to prevent abuse, for no longer than 8 days. We email you only sign-in codes and notifications about your listings and reviews.</li>
+    {% elif google_enabled %}<li><b>Sign-in with Google:</b> your name, email address and Google account number, so that we recognise you the next time you sign in. We never see your Google password and we do not send emails to this address.</li>{% endif %}
     <li><b>Business listings:</b> what the owner publishes: name, contacts, address, description, photos, videos. This data is public.</li>
     <li><b>Reviews:</b> rating, text and your first name — public.</li>
     <li><b>Bot notifications:</b> the sections you follow and your event reminders; a note that you opened a listing's contacts while signed in (a week later the bot asks once how it went); reports you submitted. You can cancel a subscription in the bot.</li>
@@ -51,7 +53,7 @@
     <li>Security and spam protection — legitimate interest (Art. 6(1)(f) GDPR).</li>
   </ul>
   <h2>Who receives data</h2>
-  <p>Our hosting provider; Telegram, to run the bot; Google, if you sign in with Google; our email delivery service — your email address and the text of the message when we send a sign-in code or a notification; the Anthropic translation service — only business description texts; OpenStreetMap — only a business address to find its coordinates. The website map loads from OpenStreetMap servers, which see your IP address. We do not sell data.</p>
+  <p>Our hosting provider; Telegram, to run the bot; {% if google_enabled %}Google, if you sign in with Google; {% endif %}{% if mail_enabled %}our email delivery service — your email address and the text of the message when we send a sign-in code or a notification; {% endif %}the Anthropic translation service — only business description texts; OpenStreetMap — only a business address to find its coordinates. The website map loads from OpenStreetMap servers, which see your IP address. We do not sell data.</p>
   <h2>Cookies</h2>
   <p>Only necessary ones: language, city and sign-in session. No advertising trackers.</p>
   <h2>Retention</h2>
@@ -64,7 +66,8 @@
   <h2>Какие данные мы обрабатываем</h2>
   <ul>
     <li><b>Бот и вход на сайт:</b> Telegram ID, имя, username, язык, выбранные страна и город.</li>
-    <li><b>Вход по почте или через Google:</b> адрес почты; для Google — ещё имя и номер аккаунта Google. Пароль Google мы не видим. Код из письма хранится только в виде отпечатка; вместе с запросом кода записывается IP-адрес — для защиты от злоупотреблений, не дольше 8 дней. На почту мы отправляем только код входа и уведомления о ваших объявлениях и отзывах.</li>
+    {% if mail_enabled %}<li><b>Вход по почте или через Google:</b> адрес почты; для Google — ещё имя и номер аккаунта Google. Пароль Google мы не видим. Код из письма хранится только в виде отпечатка; вместе с запросом кода записывается IP-адрес — для защиты от злоупотреблений, не дольше 8 дней. На почту мы отправляем только код входа и уведомления о ваших объявлениях и отзывах.</li>
+    {% elif google_enabled %}<li><b>Вход через Google:</b> имя, адрес почты и номер вашего аккаунта Google — чтобы узнать вас при следующем входе. Пароль Google мы не видим, писем на эту почту не отправляем.</li>{% endif %}
     <li><b>Карточки заведений:</b> то, что публикует владелец: название, контакты, адрес, описание, фото, видео. Эти данные публичны.</li>
     <li><b>Отзывы:</b> оценка, текст и ваше имя (первое слово) — публичны.</li>
     <li><b>Уведомления бота:</b> ваши подписки на разделы и напоминания о событиях; отметка о том, что вы, войдя на сайт, открыли контакты объявления (через неделю бот один раз спросит, как всё прошло); жалобы, которые вы отправили. Подписку можно отменить в боте.</li>
@@ -79,7 +82,7 @@
     <li>Безопасность и защита от спама — законный интерес (ст. 6(1)(f) GDPR).</li>
   </ul>
   <h2>Кому передаются данные</h2>
-  <p>Хостинг-провайдеру сервера; Telegram — для работы бота; Google — если вы входите через Google; почтовому сервису — адрес почты и текст письма, когда мы отправляем код входа или уведомление; сервису автоперевода Anthropic — только тексты описаний заведений; OpenStreetMap — только адрес заведения для поиска координат. Карта на сайте загружается с серверов OpenStreetMap, они видят ваш IP-адрес. Мы не продаём данные.</p>
+  <p>Хостинг-провайдеру сервера; Telegram — для работы бота; {% if google_enabled %}Google — если вы входите через Google; {% endif %}{% if mail_enabled %}почтовому сервису — адрес почты и текст письма, когда мы отправляем код входа или уведомление; {% endif %}сервису автоперевода Anthropic — только тексты описаний заведений; OpenStreetMap — только адрес заведения для поиска координат. Карта на сайте загружается с серверов OpenStreetMap, они видят ваш IP-адрес. Мы не продаём данные.</p>
   <h2>Cookies</h2>
   <p>Только необходимые: язык, город и сессия входа. Рекламных трекеров нет.</p>
   <h2>Сроки хранения</h2>

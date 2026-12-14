@@ -311,6 +311,8 @@ def cabinet(request):
         "can_add_google": google.enabled() and not user.google_sub,
         "can_add_email": mail.enabled() and not user.email,
         "other_account_hint": not items and bot_enabled and not user.telegram_id,
+        # писем сайт не шлёт (почта не настроена) — уведомления придут только в Telegram, просим его привязать
+        "need_telegram": bot_enabled and not user.telegram_id and not mail.enabled(),
         "saved": saved[:SAVED_IN_CABINET],
         "saved_more": len(saved) > SAVED_IN_CABINET,
         "noindex": True,

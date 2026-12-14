@@ -32,7 +32,7 @@
         })();
       </script>
       {% endif %}
-      {% if google_enabled %}
+      {% if google_enabled and not link %}
       {% if bot_url %}<p class="login__or"><span>{{ T.login_or }}</span></p>{% endif %}
       <section class="login__way">
         {% if in_app %}
@@ -44,7 +44,7 @@
         {% endif %}
       </section>
       {% endif %}
-      {% if mail_enabled %}
+      {% if mail_enabled and not link %}
       {% if bot_url or google_enabled %}<p class="login__or"><span>{{ T.login_or }}</span></p>{% endif %}
       <section class="login__way" id="email">
         <h2>{{ T.login_email_title }}</h2>
