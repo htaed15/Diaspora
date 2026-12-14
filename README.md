@@ -1,6 +1,6 @@
 # Diasporain
 
-![tests](https://github.com/htaed15/Diaspora/actions/workflows/tests.yml/badge.svg)
+[![CI](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml/badge.svg)](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml)
 
 **Live:** [diasporain.com](https://diasporain.com) · Telegram bot: [@diasporainbot](https://t.me/diasporainbot)
 

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the run that is still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The version is read from requirements-dev.txt, so CI, pre-commit and the laptop agree.
+      - name: Install ruff
+        run: pip install "$(grep -E '^ruff==' requirements-dev.txt | cut -d' ' -f1)"
+      - name: Lint rules
+        run: ruff check --output-format=github .
+      - name: Formatting
+        run: ruff format --check .
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Installed versions
+        run: pip freeze
+      - name: Migrations are committed
+        run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
