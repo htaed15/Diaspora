@@ -31,17 +31,53 @@ jobs:
         run: ruff format --check .
 
   test:
-    name: Tests
+    name: Tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The server: the python:3.12-slim image and PostgreSQL 16.
+          - name: production
+            python: "3.12"
+            db: postgres
+          # The developer laptop: Python 3.14 and SQLite.
+          - name: development
+            python: "3.14"
+            db: sqlite
+    services:
+      # Same image as the db service in docker-compose.yml. The development cell does not use it.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: community
+          POSTGRES_USER: community
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U community -d community"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_ENGINE: ${{ matrix.db }}
+      POSTGRES_HOST: localhost
+      POSTGRES_PASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -r requirements.txt
+          cache-dependency-path: requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
       - name: Installed versions
         run: pip freeze
+      - name: Django system check
+        run: python manage.py check
       - name: Migrations are committed
         run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py test
+      - name: Tests
+        run: python manage.py test
