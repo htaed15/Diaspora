@@ -23,7 +23,7 @@ TIMEOUT = 20
 MAX_BYTES = 20 * 1024 * 1024  # Bot API отдаёт файлы до 20 МБ
 EXTENSIONS = {"photo": "jpg", "video": "mp4"}
 
-_username = {"value": "", "checked_at": 0.0}
+_username = {"value": "", "checked_at": None}  # checked_at: None — Telegram ещё не спрашивали
 
 
 def bot_username():
@@ -32,7 +32,8 @@ def bot_username():
         return settings.TELEGRAM_BOT_USERNAME
     if _username["value"] or not settings.TELEGRAM_BOT_TOKEN:
         return _username["value"]
-    if time.monotonic() - _username["checked_at"] < 600:  # не дёргаем API на каждый запрос после ошибки
+    checked_at = _username["checked_at"]
+    if checked_at is not None and time.monotonic() - checked_at < 600:  # после ошибки не дёргаем API каждый запрос
         return ""
     _username["checked_at"] = time.monotonic()
     try:
