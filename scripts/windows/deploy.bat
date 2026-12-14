@@ -2,6 +2,7 @@
 rem Upload the project to the server and (re)start it there.
 rem First run asks for the server IP address (saved to deploy.cfg) and, on the server,
 rem for the domain, bot token and admin login. Later runs just update the site.
+rem "deploy.bat check" (or deploy_check.bat) only packs the project and lists the files: nothing is uploaded.
 rem The scripts live in scripts\windows and work from the project root.
 cd /d "%~dp0..\.."
 
@@ -31,6 +32,7 @@ set "PACK=../diaspora_deploy.tgz"
 set "PACK_WIN=..\diaspora_deploy.tgz"
 del "%PACK_WIN%" >nul 2>&1
 tar -czf "%PACK%" --exclude=.venv --exclude=venv --exclude=.git --exclude=.env --exclude=*.sqlite3 --exclude=__pycache__ --exclude=staticfiles --exclude=media --exclude=backups --exclude=deploy.cfg --exclude=server_logs.txt --exclude=.idea --exclude=.vscode --exclude=.ruff_cache . || goto :fail
+if /i "%~1"=="check" goto :check_only
 
 echo === Uploading to %SERVER% (the server password is asked twice: upload, then start) ===
 scp "%PACK%" root@%SERVER%:/root/diaspora.tgz || goto :fail
@@ -41,6 +43,15 @@ ssh -t root@%SERVER% "mkdir -p /root/diaspora && cd /root/diaspora && find . -mi
 del "%PACK_WIN%" >nul 2>&1
 echo.
 echo Done.
+pause
+exit /b 0
+
+:check_only
+echo === Check only: these files would be sent to %SERVER%. Nothing was uploaded. ===
+tar -tzf "%PACK%"
+del "%PACK_WIN%" >nul 2>&1
+echo.
+echo Done (check only).
 pause
 exit /b 0
 
