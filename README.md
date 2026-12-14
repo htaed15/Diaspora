@@ -49,6 +49,9 @@ pip install -r requirements.txt
 python manage.py test
 ```
 
+Code style is checked with ruff (`pyproject.toml`): `make lint`, or `ruff check . && ruff format --check .`.
+`pip install -r requirements-dev.txt && pre-commit install` runs the same checks before every commit.
+
 ## Running locally
 
 ```bash
@@ -63,3 +66,9 @@ python manage.py runworker          # background worker
 ```
 
 On Windows the same steps are wrapped in `.bat` helpers in `scripts/windows/` — see [docs/run-windows.ru.md](docs/run-windows.ru.md) and [docs/deploy-server.ru.md](docs/deploy-server.ru.md) (both in Russian).
+
+## License
+
+[MIT](LICENSE). The Inter font in `web/fonts/` is under the SIL Open Font License (`web/fonts/OFL.txt`).
+Photos of tourist places are downloaded from Wikimedia Commons at deploy time and shown with author and
+licence credits; they are not part of this repository. Demo pictures are drawn by `tools/make_demo_media.py`.
