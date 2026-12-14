@@ -95,3 +95,18 @@ jobs:
           path: coverage.xml
       - name: Coverage
         run: coverage report
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image the server builds
+        run: docker build -t diaspora:ci .
+      - name: Django system check inside the image
+        run: docker run --rm -e DJANGO_SECRET_KEY=ci-only diaspora:ci python manage.py check
+      # .env.example has to be enough for docker-compose.yml; the domain is the one value it leaves empty.
+      - name: docker-compose.yml is valid with the example environment
+        run: |
+          cp .env.example .env
+          SITE_DOMAIN=example.test docker compose config --quiet
