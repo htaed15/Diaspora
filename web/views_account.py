@@ -1,5 +1,7 @@
 """Вход через Telegram, отзывы на сайте и кабинет предпринимателя.
 Вход по почте и через Google — в views_login."""
+
+import contextlib
 import logging
 import re
 import time
@@ -67,6 +69,7 @@ IN_APP_BROWSER = re.compile(r"Instagram|FBAN|FBAV|FB_IAB|Barcelona|musical_ly|Ti
 
 
 # --- вход ----------------------------------------------------------------------------
+
 
 def login_context(request):
     """Что показать на странице входа: кнопка бота (с новым одноразовым кодом), Google, почта."""
@@ -187,6 +190,7 @@ def app_login(request):
 
 # --- связь с ботом-помощником: контакты, жалобы, заявки на продвижение ---------------------------
 
+
 @require_POST
 def contact_ping(request, pk):
     """Посетитель нажал на контакт объявления (см. site.js): +1 в статистике владельца.
@@ -209,7 +213,10 @@ def complain(request, pk):
     lang = request.site_lang
     review_id = request.POST.get("review", "")
     complaint = companion.add_complaint(
-        request.tg_user.id, pk, request.POST.get("reason", ""), request.POST.get("text", ""),
+        request.tg_user.id,
+        pk,
+        request.POST.get("reason", ""),
+        request.POST.get("text", ""),
         review_id=int(review_id) if review_id.isdigit() and len(review_id) < 10 else None,
     )
     if complaint is None:
@@ -249,13 +256,15 @@ def promo_from_page(request):
 
 # --- отзывы --------------------------------------------------------------------------
 
+
 @require_POST
 @login_required
 def review_submit(request, pk):
     lang = request.site_lang
     business = get_object_or_404(
         Business.objects.select_related("category__group", "category__parent__group"),
-        pk=pk, status=Business.Status.APPROVED,
+        pk=pk,
+        status=Business.Status.APPROVED,
     )
     if business.kind not in kinds.WITH_REVIEWS:  # у вакансий и жилья отзывов нет
         return redirect(f"/b/{pk}/")
@@ -274,49 +283,57 @@ def review_submit(request, pk):
 
 # --- кабинет -------------------------------------------------------------------------
 
+
 @login_required
 def cabinet(request):
     lang = request.site_lang
     items = []
     asked = companion.open_promo_requests(request.tg_user.id)  # заявки на продвижение, на которые ещё не ответили
-    for business in Business.objects.filter(owner=request.tg_user).select_related(
-        "category__group", "category__parent__group", "city"
-    ).prefetch_related(
-        "photos"
-    ).order_by("-created_at"):
+    for business in (
+        Business.objects.filter(owner=request.tg_user)
+        .select_related("category__group", "category__parent__group", "city")
+        .prefetch_related("photos")
+        .order_by("-created_at")
+    ):
         photos = list(business.photos.all())
-        items.append({
-            "b": business,
-            "photo": thumb_url(photos[0]) if photos else "",
-            "status": tr(lang, f"status_{business.status}"),
-            "category": business.category.get_name(lang),
-            "city": business.city.get_name(lang),
-            "views": tr(lang, "cabinet_views", count=business.views_count),
-            **_expiry_info(business, lang),
-            "reason": tr(lang, "cabinet_reason", reason=business.reject_reason)
-            if business.status == Business.Status.REJECTED and business.reject_reason
-            else "",
-            **_promo_info(business, asked.get(business.id, set())),
-        })
+        items.append(
+            {
+                "b": business,
+                "photo": thumb_url(photos[0]) if photos else "",
+                "status": tr(lang, f"status_{business.status}"),
+                "category": business.category.get_name(lang),
+                "city": business.city.get_name(lang),
+                "views": tr(lang, "cabinet_views", count=business.views_count),
+                **_expiry_info(business, lang),
+                "reason": tr(lang, "cabinet_reason", reason=business.reject_reason)
+                if business.status == Business.Status.REJECTED and business.reject_reason
+                else "",
+                **_promo_info(business, asked.get(business.id, set())),
+            }
+        )
     user = request.tg_user
     _add_month_stats(items)
     saved = saved_items(user, lang)
     bot_enabled = bool(telegram.bot_username())
-    return render(request, "web/cabinet.html", {
-        "items": items,
-        "logged_in_as": tr(lang, "logged_in_as", name=user.display_name()),
-        # способы входа: что уже привязано и что можно добавить
-        "account": user,
-        "can_add_telegram": bot_enabled and not user.telegram_id,
-        "can_add_google": google.enabled() and not user.google_sub,
-        "can_add_email": mail.enabled() and not user.email,
-        "other_account_hint": not items and bot_enabled and not user.telegram_id,
-        # писем сайт не шлёт (почта не настроена) — уведомления придут только в Telegram, просим его привязать
-        "need_telegram": bot_enabled and not user.telegram_id and not mail.enabled(),
-        "saved": saved[:SAVED_IN_CABINET],
-        "saved_more": len(saved) > SAVED_IN_CABINET,
-        "noindex": True,
-    })
+    return render(
+        request,
+        "web/cabinet.html",
+        {
+            "items": items,
+            "logged_in_as": tr(lang, "logged_in_as", name=user.display_name()),
+            # способы входа: что уже привязано и что можно добавить
+            "account": user,
+            "can_add_telegram": bot_enabled and not user.telegram_id,
+            "can_add_google": google.enabled() and not user.google_sub,
+            "can_add_email": mail.enabled() and not user.email,
+            "other_account_hint": not items and bot_enabled and not user.telegram_id,
+            # писем сайт не шлёт (почта не настроена) — уведомления придут только в Telegram, просим его привязать
+            "need_telegram": bot_enabled and not user.telegram_id and not mail.enabled(),
+            "saved": saved[:SAVED_IN_CABINET],
+            "saved_more": len(saved) > SAVED_IN_CABINET,
+            "noindex": True,
+        },
+    )
 
 
 SAVED_IN_CABINET = 8
@@ -330,7 +347,8 @@ def _add_month_stats(items):
     sums = {
         row["business_id"]: row
         for row in DailyStat.objects.filter(business_id__in=[it["b"].id for it in items], day__gte=since)
-        .values("business_id").annotate(views=Sum("views"), contacts=Sum("contacts"))
+        .values("business_id")
+        .annotate(views=Sum("views"), contacts=Sum("contacts"))
     }
     for it in items:
         row = sums.get(it["b"].id, {})
@@ -350,7 +368,9 @@ def saved_items(user, lang):
 
 @login_required
 def saved_view(request):
-    return render(request, "web/saved.html", {"items": saved_items(request.tg_user, request.site_lang), "noindex": True})
+    return render(
+        request, "web/saved.html", {"items": saved_items(request.tg_user, request.site_lang), "noindex": True}
+    )
 
 
 @require_POST
@@ -361,10 +381,8 @@ def save_toggle(request, pk):
     business = get_object_or_404(queries.published(), pk=pk)
     deleted, _ = SavedListing.objects.filter(user=request.tg_user, business=business).delete()
     if not deleted:
-        try:
+        with contextlib.suppress(IntegrityError):  # двойное нажатие
             SavedListing.objects.create(user=request.tg_user, business=business)
-        except IntegrityError:  # двойное нажатие
-            pass
         messages.success(request, tr(lang, "saved_ok"))
     return redirect(f"/b/{pk}/")
 
@@ -397,18 +415,23 @@ def business_stats(request, pk):
         }
         for monday, data in sorted(weeks.items(), reverse=True)
     ]
-    return render(request, "web/stats.html", {
-        "b": business,
-        "rows": rows,
-        "total_views": sum(r["views"] for r in rows),
-        "total_contacts": sum(r["contacts"] for r in rows),
-        "all_views": business.views_count,
-        "noindex": True,
-        "lang": lang,
-    })
+    return render(
+        request,
+        "web/stats.html",
+        {
+            "b": business,
+            "rows": rows,
+            "total_views": sum(r["views"] for r in rows),
+            "total_contacts": sum(r["contacts"] for r in rows),
+            "all_views": business.views_count,
+            "noindex": True,
+            "lang": lang,
+        },
+    )
 
 
 # --- «Вакансия закрыта» / «Сдано» ---------------------------------------------------------
+
 
 @require_POST
 @login_required
@@ -433,6 +456,7 @@ def business_close(request, pk):
 
 # --- ответ владельца на отзыв ---------------------------------------------------------------
 
+
 @require_POST
 @login_required
 def review_reply(request, pk, review_id):
@@ -445,7 +469,9 @@ def review_reply(request, pk, review_id):
     review.reply_at = timezone.now() if text else None
     review.reply_notified = not text
     # update(), а не save(): ответ не меняет «Изменён» у отзыва и не пересчитывает рейтинг
-    Review.objects.filter(pk=review.pk).update(reply=review.reply, reply_at=review.reply_at, reply_notified=review.reply_notified)
+    Review.objects.filter(pk=review.pk).update(
+        reply=review.reply, reply_at=review.reply_at, reply_notified=review.reply_notified
+    )
     messages.success(request, tr(lang, "reply_saved" if text else "reply_removed"))
     return redirect(f"/b/{pk}/#review-{review.pk}")
 
@@ -474,7 +500,7 @@ def _expiry_info(business, lang):
     info["expired"] = business.is_expired()
     day = date_format(timezone.localtime(business.expires_at), "j E")
     info["can_renew"] = kind in kinds.EXPIRING
-    if not info["expired"]:
+    if not info["expired"]:  # noqa: SIM108 — три исхода читаются лучше веткой, чем вложенным условным выражением
         key = "cabinet_expires"
     else:  # событие продлить нельзя — у него меняют дату
         key = "cabinet_expired" if info["can_renew"] else "cabinet_event_over"
@@ -550,7 +576,11 @@ def _just_saved(user, data):
     """Точно такое же объявление (название, раздел, адрес) этот человек создал только что."""
     since = timezone.now() - timedelta(seconds=REPEAT_SECONDS)
     return Business.objects.filter(
-        owner=user, name=data["name"], category_id=data["category"], address=data.get("address", ""), created_at__gte=since
+        owner=user,
+        name=data["name"],
+        category_id=data["category"],
+        address=data.get("address", ""),
+        created_at__gte=since,
     ).exists()
 
 
@@ -566,11 +596,13 @@ def _form_errors(form):
         field = form.fields.get(name)
         labelled = field is not None and name not in SELF_EXPLAINED
         for text in texts:
-            rows.append({
-                "field": "" if name == "__all__" else name,
-                "label": str(field.label or "") if labelled else "",
-                "text": str(text),
-            })
+            rows.append(
+                {
+                    "field": "" if name == "__all__" else name,
+                    "label": str(field.label or "") if labelled else "",
+                    "text": str(text),
+                }
+            )
     return rows
 
 
@@ -579,7 +611,9 @@ def business_form(request, pk=None):
     lang = request.site_lang
     business = None
     if pk is not None:
-        business = get_object_or_404(Business.objects.select_related("category__group", "category__parent__group"), pk=pk)
+        business = get_object_or_404(
+            Business.objects.select_related("category__group", "category__parent__group"), pk=pk
+        )
         if business.owner_id != request.tg_user.id:
             raise Http404
     # Лимит новых объявлений в сутки — сразу, а не после того, как человек заполнил всю анкету
@@ -596,21 +630,27 @@ def business_form(request, pk=None):
             if request.method == "POST" or len(allowed) <= 1:
                 kind = allowed[0] if len(allowed) == 1 else kinds.BUSINESS
             else:
-                return render(request, "web/kind_choose.html", {
-                    "kinds": [
-                        {
-                            "code": k,
-                            "title": kinds.tx(lang, f"kind.{k}"),
-                            "hint": kinds.tx(lang, f"kind.{k}.hint", days=LISTING_DAYS),
-                        }
-                        for k in allowed
-                    ],
-                })
+                return render(
+                    request,
+                    "web/kind_choose.html",
+                    {
+                        "kinds": [
+                            {
+                                "code": k,
+                                "title": kinds.tx(lang, f"kind.{k}"),
+                                "hint": kinds.tx(lang, f"kind.{k}.hint", days=LISTING_DAYS),
+                            }
+                            for k in allowed
+                        ],
+                    },
+                )
     existing_photos = list(business.photos.all()) if business else []
     existing_videos = list(business.videos.all()) if business else []
     catalog_country = get_place(request).country
     options = {
-        "lang": lang, "kind": kind, "require_consent": business is None,
+        "lang": lang,
+        "kind": kind,
+        "require_consent": business is None,
         "keep_city": business.city_id if business else None,
         "keep_category": business.category_id if business else None,
         # новая анкета открывается со страной, которую человек смотрит в каталоге
@@ -646,10 +686,16 @@ def business_form(request, pk=None):
                 return finished()  # двойное нажатие или повтор после обрыва: такая анкета только что сохранена
             saved = _save(request, form, business, photos, videos, remove_photos, remove_videos)
             waits = saved.status == Business.Status.PENDING  # ждёт проверки или уже на сайте
-            key = ("saved_new" if waits else "published_new") if business is None else ("saved_edit" if waits else "published_edit")
+            key = (
+                ("saved_new" if waits else "published_new")
+                if business is None
+                else ("saved_edit" if waits else "published_edit")
+            )
             messages.success(request, tr(lang, key))
             if submit_id:
-                request.session[SENT_FORMS_KEY] = (request.session.get(SENT_FORMS_KEY, []) + [submit_id])[-SENT_FORMS_KEPT:]
+                request.session[SENT_FORMS_KEY] = (request.session.get(SENT_FORMS_KEY, []) + [submit_id])[
+                    -SENT_FORMS_KEPT:
+                ]
             return finished()
         if wants_json:
             return JsonResponse({"ok": False, "errors": _form_errors(form)})
@@ -657,22 +703,29 @@ def business_form(request, pk=None):
         initial = _initial(business) if business else ({"languages": [lang]} if kind in kinds.WITH_LANGUAGES else {})
         form = BusinessForm(initial=initial, **options)
 
-    return render(request, "web/business_form.html", {
-        "form": form,
-        "business": business,
-        "kind": kind,
-        "contacts_required": kind in kinds.CONTACT_REQUIRED,
-        "title": tr(lang, "form_edit_title", name=business.name) if business else kinds.tx(lang, f"new.{kind}"),
-        "photos": [{"id": p.pk, "url": photo_url(p)} for p in existing_photos],
-        "videos": [{"id": v.pk, "url": video_url(v)} for v in existing_videos],
-        # что написать на кнопке и под заголовком: объявление уйдёт на проверку или появится на сайте сразу
-        "review_first": settings.PREMODERATION or (business is not None and business.status == Business.Status.REJECTED),
-        # пределы для проверки файлов в браузере, до отправки
-        "limits": {
-            "photos": MAX_PHOTOS, "videos": MAX_VIDEOS,
-            "photo_mb": PHOTO_MAX_BYTES // (1024 * 1024), "video_mb": VIDEO_MAX_BYTES // (1024 * 1024),
+    return render(
+        request,
+        "web/business_form.html",
+        {
+            "form": form,
+            "business": business,
+            "kind": kind,
+            "contacts_required": kind in kinds.CONTACT_REQUIRED,
+            "title": tr(lang, "form_edit_title", name=business.name) if business else kinds.tx(lang, f"new.{kind}"),
+            "photos": [{"id": p.pk, "url": photo_url(p)} for p in existing_photos],
+            "videos": [{"id": v.pk, "url": video_url(v)} for v in existing_videos],
+            # что написать на кнопке и под заголовком: объявление уйдёт на проверку или появится на сайте сразу
+            "review_first": settings.PREMODERATION
+            or (business is not None and business.status == Business.Status.REJECTED),
+            # пределы для проверки файлов в браузере, до отправки
+            "limits": {
+                "photos": MAX_PHOTOS,
+                "videos": MAX_VIDEOS,
+                "photo_mb": PHOTO_MAX_BYTES // (1024 * 1024),
+                "video_mb": VIDEO_MAX_BYTES // (1024 * 1024),
+            },
         },
-    })
+    )
 
 
 # центр карты, пока адрес не найден: страна целиком
@@ -716,8 +769,10 @@ def geocode_view(request):
         # Сначала город (почти всегда находится и запоминается на сутки): даже если адрес не найдётся
         # или сервис перестанет отвечать, автор увидит карту своего города, а не всей страны.
         queries = [(f"{city_name}, {country_name}", "", 13)] if city_name else []
-        queries += [(", ".join(filter(None, [text, city_name, country_name])), kind, 17 if kind == "house" else 16)
-                    for text, kind in address_variants(address)]
+        queries += [
+            (", ".join(filter(None, [text, city_name, country_name])), kind, 17 if kind == "house" else 16)
+            for text, kind in address_variants(address)
+        ]
         asked = False
         for query, kind, query_zoom in queries:
             if not _is_cached(query):
@@ -829,7 +884,9 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
             prepared = photo_tools.prepare(photo_tools.read_upload(upload))
             if prepared:
                 main, thumb = prepared
-                BusinessPhoto.objects.create(business=business, image=main, thumb=thumb, optimized=True, order=order + i)
+                BusinessPhoto.objects.create(
+                    business=business, image=main, thumb=thumb, optimized=True, order=order + i
+                )
             else:  # без Pillow или битый файл — как раньше; без Pillow воркер уменьшит фото, когда она появится
                 BusinessPhoto.objects.create(
                     business=business, image=renamed(upload), optimized=photo_tools.available(), order=order + i

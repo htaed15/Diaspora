@@ -1,4 +1,5 @@
 """Перевод описаний через Anthropic Messages API (aiohttp уже есть в зависимостях aiogram)."""
+
 import json
 import logging
 
@@ -47,14 +48,16 @@ class Translator:
         }
         try:
             timeout = aiohttp.ClientTimeout(total=self.timeout)
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.post(API_URL, json=payload, headers=headers) as response:
-                    if response.status != 200:
-                        body = await response.text()
-                        logger.warning("Перевод %s→%s: HTTP %s %s", source, target, response.status, body[:300])
-                        self.last_error = f"HTTP {response.status}: {_error_message(body)}"
-                        return None
-                    data = await response.json()
+            async with (
+                aiohttp.ClientSession(timeout=timeout) as session,
+                session.post(API_URL, json=payload, headers=headers) as response,
+            ):
+                if response.status != 200:
+                    body = await response.text()
+                    logger.warning("Перевод %s→%s: HTTP %s %s", source, target, response.status, body[:300])
+                    self.last_error = f"HTTP {response.status}: {_error_message(body)}"
+                    return None
+                data = await response.json()
         except (aiohttp.ClientError, TimeoutError) as error:
             logger.warning("Перевод %s→%s: %s", source, target, error)
             self.last_error = str(error)[:150] or type(error).__name__

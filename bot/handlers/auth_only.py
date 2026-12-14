@@ -4,6 +4,9 @@
 owner.py — «Мои объявления», subs.py — подписки и напоминания о событиях, rating.py — оценка после обращения,
 admin.py — жалобы и сводка для админа, inline.py — поиск из любого чата.
 Уведомления и рассылки отправляет воркер. Полный бот с каталогом в чате возвращается строкой BOT_MODE=full в .env."""
+
+import contextlib
+
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -50,12 +53,10 @@ async def set_menu_button(bot: Bot, chat_id: int, lang: str):
     url = app_url()
     if not url:
         return
-    try:
+    with contextlib.suppress(TelegramAPIError):  # кнопка — удобство; без неё всё работает
         await bot.set_chat_menu_button(
             chat_id=chat_id, menu_button=MenuButtonWebApp(text=t(lang, "menu_button"), web_app=WebAppInfo(url=url))
         )
-    except TelegramAPIError:
-        pass  # кнопка — удобство; без неё всё работает
 
 
 @router.message(CommandStart())
@@ -109,6 +110,7 @@ async def on_login_confirm(callback: CallbackQuery, user: db.UserCtx):
 
 # --- язык ------------------------------------------------------------------------------
 
+
 @router.message(Command("lang"))
 async def cmd_lang(message: Message):
     await message.answer(LANG_PROMPT, reply_markup=kb.languages())
@@ -139,6 +141,7 @@ async def cmd_privacy(message: Message, user: db.UserCtx):
 
 
 # --- всё остальное: эти два обработчика должны идти последними --------------------------------
+
 
 @router.message()
 async def any_message(message: Message, user: db.UserCtx, state: FSMContext):

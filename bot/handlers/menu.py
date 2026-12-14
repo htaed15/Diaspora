@@ -1,5 +1,6 @@
 """Старт, язык, город и кнопки главного меню. Этот роутер подключается раньше анкет:
 нажатие кнопки меню посреди анкеты завершает её и открывает нужный раздел."""
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -61,7 +62,8 @@ async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, bot: 
         # Не подтверждаем сразу: ссылку мог прислать посторонний, чтобы войти на сайт от чужого имени.
         token = args.removeprefix("login_")[:48]
         await message.answer(
-            t(user.lang, "login_confirm", name=escape(settings.PROJECT_NAME)), reply_markup=kb.login_confirm(token, user.lang)
+            t(user.lang, "login_confirm", name=escape(settings.PROJECT_NAME)),
+            reply_markup=kb.login_confirm(token, user.lang),
         )
         return
     if not user.lang_chosen:

@@ -1,5 +1,6 @@
 """Тексты сообщений бота-помощника, собранные из данных: карточка объявления, жалоба, заявка, сводка.
 Данные от людей экранируются здесь — сообщения уходят с parse_mode=HTML."""
+
 from .cards import stars
 from .texts import t
 from .utils import escape
@@ -10,7 +11,11 @@ def listing_message(item, lang, header="", link=""):
     item — словарь из catalog.companion.brief()."""
     lines = [header] if header else []
     lines.append(f"<b>{escape(item['name'])}</b>")
-    marks = [t(lang, key) for key, on in (("mark_partner", item.get("is_partner")), ("mark_verified", item.get("is_verified"))) if on]
+    marks = [
+        t(lang, key)
+        for key, on in (("mark_partner", item.get("is_partner")), ("mark_verified", item.get("is_verified")))
+        if on
+    ]
     if marks:
         lines.append(" · ".join(marks))
     place = f"{escape(item['category'])} · {escape(item['city'])}"
@@ -50,10 +55,15 @@ def complaint_text(complaint, lang):
     lines = [t(lang, key, id=complaint["id"], name=escape(complaint["name"]))]
     review = complaint["review"]
     if review:
-        lines.append(t(
-            lang, "cmp_review_quote", stars=stars(review["rating"]), author=escape(review["author"]),
-            text=escape(review["text"][:500]) or "—",
-        ))
+        lines.append(
+            t(
+                lang,
+                "cmp_review_quote",
+                stars=stars(review["rating"]),
+                author=escape(review["author"]),
+                text=escape(review["text"][:500]) or "—",
+            )
+        )
     lines.append(t(lang, "cmp_reason", reason=t(lang, "cmp_" + complaint["reason"])))
     if complaint["text"]:
         lines.append(f"«{escape(complaint['text'])}»")
@@ -63,8 +73,13 @@ def complaint_text(complaint, lang):
 
 def promo_text(request, lang):
     return t(
-        lang, "promo_new", id=request["id"], kind=t(lang, "promo_" + request["kind"]),
-        name=escape(request["name"]) or "—", city=escape(request["city"]) or "—", user=escape(request["user"]),
+        lang,
+        "promo_new",
+        id=request["id"],
+        kind=t(lang, "promo_" + request["kind"]),
+        name=escape(request["name"]) or "—",
+        city=escape(request["city"]) or "—",
+        user=escape(request["user"]),
     )
 
 

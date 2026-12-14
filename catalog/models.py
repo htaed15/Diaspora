@@ -36,10 +36,12 @@ def international_phone(phone, country_code=""):
         digits = digits[2:]
     elif country_code in NATIONAL_PREFIX and digits.startswith(NATIONAL_PREFIX[country_code][0]):
         prefix, code = NATIONAL_PREFIX[country_code]
-        digits = code + digits[len(prefix):]
+        digits = code + digits[len(prefix) :]
     else:
         return ""
     return digits if 8 <= len(digits) <= 15 else ""
+
+
 MAX_EXTRA_CATEGORIES = MAX_CATEGORIES - 1
 
 
@@ -53,11 +55,11 @@ class TranslatedName(models.Model):
     class Meta:
         abstract = True
 
-    def get_name(self, lang="uk"):
-        return localized(self, "name", lang)
-
     def __str__(self):
         return self.name_ru or self.name_uk or self.name_en
+
+    def get_name(self, lang="uk"):
+        return localized(self, "name", lang)
 
 
 class Country(TranslatedName):
@@ -105,7 +107,14 @@ class Country(TranslatedName):
             return 48.5, 19.0, 5
         south, west, north, east = frame
         span = max(north - south, (east - west) * 0.65)  # градус долготы в Европе короче градуса широты
-        zoom = next((z for limit, z in ((0.15, 12), (0.4, 10), (0.9, 9), (1.8, 8), (4.5, 7), (8.5, 6), (16, 5)) if span <= limit), 4)
+        zoom = next(
+            (
+                z
+                for limit, z in ((0.15, 12), (0.4, 10), (0.9, 9), (1.8, 8), (4.5, 7), (8.5, 6), (16, 5))
+                if span <= limit
+            ),
+            4,
+        )
         return round((south + north) / 2, 3), round((west + east) / 2, 3), zoom
 
     def channels(self):
@@ -180,12 +189,12 @@ class Category(TranslatedName):
         verbose_name_plural = "Категории"
         ordering = ["order", "name_uk"]
 
-    def label(self, lang="uk"):
-        return self.get_name(lang)  # смайлики в названиях разделов не показываем ни на сайте, ни в боте
-
     def __str__(self):
         base = super().__str__()
         return f"{self.parent} › {base}" if self.parent_id else base
+
+    def label(self, lang="uk"):
+        return self.get_name(lang)  # смайлики в названиях разделов не показываем ни на сайте, ни в боте
 
 
 class TelegramUser(models.Model):
@@ -194,7 +203,9 @@ class TelegramUser(models.Model):
     так уникальность не мешает людям без Telegram или без почты."""
 
     telegram_id = models.BigIntegerField("Telegram ID", unique=True, null=True, blank=True)
-    email = models.EmailField("Почта", unique=True, null=True, blank=True, help_text="Подтверждена кодом из письма или входом Google.")
+    email = models.EmailField(
+        "Почта", unique=True, null=True, blank=True, help_text="Подтверждена кодом из письма или входом Google."
+    )
     google_sub = models.CharField("Google ID", max_length=64, unique=True, null=True, blank=True)
     username = models.CharField("Username", max_length=64, blank=True)
     first_name = models.CharField("Имя", max_length=128, blank=True)
@@ -257,7 +268,9 @@ class Business(models.Model):
     )
     country = models.ForeignKey(Country, on_delete=models.PROTECT, verbose_name="Страна")
     city = models.ForeignKey(City, on_delete=models.PROTECT, verbose_name="Город")
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="businesses", verbose_name="Категория")
+    category = models.ForeignKey(
+        Category, on_delete=models.PROTECT, related_name="businesses", verbose_name="Категория"
+    )
     # Мастер делает и маникюр, и брови: основной подраздел — category, ещё до двух из того же раздела — здесь.
     extra_categories = models.ManyToManyField(
         Category,
@@ -281,7 +294,9 @@ class Business(models.Model):
     telegram = models.CharField("Telegram (username)", max_length=100, blank=True)
     instagram = models.CharField("Instagram (username)", max_length=100, blank=True)
     website = models.URLField("Сайт", blank=True)
-    languages = models.JSONField("Языки обслуживания", default=list, blank=True, help_text='Например: ["uk", "ru", "hu"]')
+    languages = models.JSONField(
+        "Языки обслуживания", default=list, blank=True, help_text='Например: ["uk", "ru", "hu"]'
+    )
     hours = models.CharField("Часы работы", max_length=255, blank=True)
     no_language_note = models.CharField(
         "Как обслуживают без языка",
@@ -325,7 +340,10 @@ class Business(models.Model):
     latitude = models.FloatField("Широта", null=True, blank=True)
     longitude = models.FloatField("Долгота", null=True, blank=True)
     geocoded_address = models.CharField(
-        "Адрес для карты", max_length=300, blank=True, editable=False,
+        "Адрес для карты",
+        max_length=300,
+        blank=True,
+        editable=False,
         help_text="Какой адрес искали на карте; при смене адреса координаты ищутся заново",
     )
 
@@ -346,7 +364,9 @@ class Business(models.Model):
     )
 
     views_count = models.PositiveIntegerField("Просмотры", default=0)
-    views_week_base = models.PositiveIntegerField("Просмотров на момент прошлой сводки админу", default=0, editable=False)
+    views_week_base = models.PositiveIntegerField(
+        "Просмотров на момент прошлой сводки админу", default=0, editable=False
+    )
     views_at_last_report = models.PositiveIntegerField("Просмотров на момент отчёта", default=0)
     last_report_at = models.DateTimeField("Последний отчёт владельцу", null=True, blank=True)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
@@ -501,7 +521,9 @@ class Business(models.Model):
             return []
         # wa.me — обычная страница (откроет приложение или WhatsApp Web); viber:// открывает само приложение
         urls = {"whatsapp": f"https://wa.me/{digits}", "viber": f"viber://chat?number=%2B{digits}"}
-        return [{"code": code, "label": MESSENGERS[code], "url": urls[code], "web": code == "whatsapp"} for code in chosen]
+        return [
+            {"code": code, "label": MESSENGERS[code], "url": urls[code], "web": code == "whatsapp"} for code in chosen
+        ]
 
     def maps_url(self):
         if self.latitude is not None and self.longitude is not None:
@@ -523,7 +545,9 @@ class BusinessPhoto(models.Model):
     optimized = models.BooleanField("Уменьшено", default=False, editable=False)
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     # чужое фото под свободной лицензией (Викисклад): автор и лицензия показываются под фото — так требует лицензия
-    credit = models.CharField("Автор и лицензия", max_length=255, blank=True, help_text="Например: Christo / Wikimedia Commons, CC BY-SA 4.0")
+    credit = models.CharField(
+        "Автор и лицензия", max_length=255, blank=True, help_text="Например: Christo / Wikimedia Commons, CC BY-SA 4.0"
+    )
     source_url = models.URLField("Источник фото", max_length=500, blank=True)
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
 
@@ -706,7 +730,12 @@ class SiteLogin(models.Model):
 
     token = models.CharField("Код", max_length=64, unique=True)
     user = models.ForeignKey(
-        TelegramUser, on_delete=models.CASCADE, null=True, blank=True, related_name="site_logins", verbose_name="Пользователь"
+        TelegramUser,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="site_logins",
+        verbose_name="Пользователь",
     )
     created_at = models.DateTimeField("Создан", auto_now_add=True)
     confirmed_at = models.DateTimeField("Подтверждён", null=True, blank=True)
@@ -769,7 +798,7 @@ class EmailLogin(models.Model):
     @classmethod
     def issue(cls, email, ip=None):
         """Новый код для адреса: (запись, код). Прежние неиспользованные коды этого адреса гасятся."""
-        code = f"{secrets.randbelow(10 ** 6):06d}"
+        code = f"{secrets.randbelow(10**6):06d}"
         cls.objects.filter(email=email, used_at__isnull=True).update(used_at=timezone.now())
         return cls.objects.create(email=email, code_hash=cls.fingerprint(email, code), ip=ip), code
 
@@ -791,6 +820,7 @@ class EmailLogin(models.Model):
 
 # --- бот-помощник: подписки, напоминания, оценки, жалобы, заявки ---------------------------
 
+
 class Subscription(models.Model):
     """Подписка на новые объявления раздела: бот присылает их после публикации.
     Раздел — это надраздел («Вакансии») или категория («Завод и склад»); город пустой — вся страна."""
@@ -802,10 +832,20 @@ class Subscription(models.Model):
     )
     country = models.ForeignKey(Country, on_delete=models.CASCADE, verbose_name="Страна")
     group = models.ForeignKey(
-        CategoryGroup, on_delete=models.CASCADE, null=True, blank=True, related_name="subscriptions", verbose_name="Надраздел"
+        CategoryGroup,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="subscriptions",
+        verbose_name="Надраздел",
     )
     category = models.ForeignKey(
-        Category, on_delete=models.CASCADE, null=True, blank=True, related_name="subscriptions", verbose_name="Категория"
+        Category,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="subscriptions",
+        verbose_name="Категория",
     )
     city = models.ForeignKey(
         City, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Город", help_text="Пусто — вся страна"
@@ -887,11 +927,23 @@ class Complaint(models.Model):
         KEPT = "kept", "Оставлено"
 
     reporter = models.ForeignKey(
-        TelegramUser, on_delete=models.SET_NULL, null=True, blank=True, related_name="complaints", verbose_name="От кого"
+        TelegramUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="complaints",
+        verbose_name="От кого",
     )
-    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="complaints", verbose_name="Объявление")
+    business = models.ForeignKey(
+        Business, on_delete=models.CASCADE, related_name="complaints", verbose_name="Объявление"
+    )
     review = models.ForeignKey(
-        Review, on_delete=models.CASCADE, null=True, blank=True, related_name="complaints", verbose_name="Отзыв",
+        Review,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="complaints",
+        verbose_name="Отзыв",
         help_text="Заполнено, если жалуются на отзыв, а не на объявление",
     )
     reason = models.CharField("Причина", max_length=16, choices=Reason.choices, default=Reason.OTHER)
@@ -937,7 +989,12 @@ class PromoRequest(models.Model):
         TelegramUser, on_delete=models.CASCADE, related_name="promo_requests", verbose_name="Пользователь"
     )
     business = models.ForeignKey(
-        Business, on_delete=models.CASCADE, null=True, blank=True, related_name="promo_requests", verbose_name="Объявление"
+        Business,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="promo_requests",
+        verbose_name="Объявление",
     )
     kind = models.CharField("Что хочет", max_length=16, choices=Kind.choices)
     admin_notified = models.BooleanField("Отправлена админам в бот", default=False)
@@ -978,10 +1035,13 @@ class BotState(models.Model):
 
 # --- статистика, сохранённое, поиск без результатов ------------------------------------------
 
+
 class DailyStat(models.Model):
     """Просмотры и открытия контактов объявления за день — для статистики в кабинете владельца."""
 
-    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="daily_stats", verbose_name="Объявление")
+    business = models.ForeignKey(
+        Business, on_delete=models.CASCADE, related_name="daily_stats", verbose_name="Объявление"
+    )
     day = models.DateField("День")
     views = models.PositiveIntegerField("Просмотры", default=0)
     contacts = models.PositiveIntegerField("Открыли контакты", default=0)
@@ -1052,6 +1112,7 @@ class SearchMiss(models.Model):
         query = " ".join(str(query or "").lower().split())[:64]
         if len(query) < 2:
             return
-        if not cls.objects.filter(query=query, source=source, city=city).update(count=models.F("count") + 1, last_at=timezone.now()):
+        if not cls.objects.filter(query=query, source=source, city=city).update(
+            count=models.F("count") + 1, last_at=timezone.now()
+        ):
             cls.objects.create(query=query, source=source, city=city)
-

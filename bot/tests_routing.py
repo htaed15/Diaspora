@@ -1,6 +1,7 @@
 """Проверка «проводки» бота-помощника с настоящим aiogram: событие Telegram проходит через диспетчер,
 фильтры и состояния и попадает в нужный обработчик. Сети нет: вместо соединения с Telegram —
 сессия, которая записывает запросы бота. Запуск: python manage.py test bot"""
+
 import datetime
 import unittest
 
@@ -25,7 +26,7 @@ if REAL_AIOGRAM:
     from .app import create_dispatcher
 
     def _now():
-        return datetime.datetime.now(datetime.timezone.utc)
+        return datetime.datetime.now(datetime.UTC)
 
     class RecordingSession(BaseSession):
         """Вместо Telegram: запоминает запросы бота и отвечает «принято»."""
@@ -52,8 +53,12 @@ if REAL_AIOGRAM:
 
 @unittest.skipUnless(REAL_AIOGRAM, "нужен настоящий aiogram")
 @override_settings(
-    BOT_MODE="auth", SITE_URL="https://example.test", TELEGRAM_ADMIN_IDS=[ADMIN_ID], ADMIN_LANGUAGE="ru",
-    SITE_DEFAULT_LANG="ru", PROJECT_NAME="Diasporain",
+    BOT_MODE="auth",
+    SITE_URL="https://example.test",
+    TELEGRAM_ADMIN_IDS=[ADMIN_ID],
+    ADMIN_LANGUAGE="ru",
+    SITE_DEFAULT_LANG="ru",
+    PROJECT_NAME="Diasporain",
 )
 class RoutingTest(TestCase):
     @classmethod
@@ -84,13 +89,18 @@ class RoutingTest(TestCase):
 
     def say(self, text, user_id=5):
         message = Message(
-            message_id=self.counter + 1, date=_now(), chat=Chat(id=user_id, type="private"),
-            from_user=self.person(user_id), text=text,
+            message_id=self.counter + 1,
+            date=_now(),
+            chat=Chat(id=user_id, type="private"),
+            from_user=self.person(user_id),
+            text=text,
         )
         return self.feed(message=message)
 
     def press(self, data, user_id=5):
-        source = Message(message_id=500, date=_now(), chat=Chat(id=user_id, type="private"), text="сообщение с кнопками")
+        source = Message(
+            message_id=500, date=_now(), chat=Chat(id=user_id, type="private"), text="сообщение с кнопками"
+        )
         callback = CallbackQuery(
             id=str(self.counter + 1), from_user=self.person(user_id), chat_instance="test", data=data, message=source
         )
@@ -123,7 +133,11 @@ class RoutingTest(TestCase):
         owner = TelegramUser.objects.create(telegram_id=7001, language="ru")
         city = City.objects.get(slug="budapest")
         business = Business(
-            owner=owner, country=city.country, city=city, name="Салон «Проверка»", phone="+36 1 000 0000",
+            owner=owner,
+            country=city.country,
+            city=city,
+            name="Салон «Проверка»",
+            phone="+36 1 000 0000",
             category=Category.objects.get(slug="hairdressers"),
         )
         business.set_description("Стрижки", "ru")
@@ -157,7 +171,7 @@ class RoutingTest(TestCase):
     def test_inline_query(self):
         query = InlineQuery(id="1", from_user=self.person(77), query="перукарня будапешт", offset="")
         requests = [(name, request) for name, request in self.feed(inline_query=query) if name != "GetMe"]
-        (name, request), = requests
+        ((name, request),) = requests
         self.assertEqual(name, "AnswerInlineQuery")
         self.assertEqual([result.title for result in request.results], ["Демо: Перукарня «Оксана»"])
         # вторая кнопка под карточкой ведёт в самого бота

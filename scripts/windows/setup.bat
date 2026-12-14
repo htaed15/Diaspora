@@ -1,6 +1,7 @@
 @echo off
 rem First run: virtual environment, dependencies, database, demo data, tests.
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 set PYTHONUTF8=1
 
 set "PY=python"
@@ -51,6 +52,6 @@ exit /b 0
 
 :fail
 echo.
-echo [!] Something failed above. Copy the error text and send it to Claude.
+echo [!] Something failed above. The error text is right above this line.
 pause
 exit /b 1

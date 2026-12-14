@@ -1,5 +1,6 @@
 """Анкета объявления в кабинете (заведение, вакансия, событие, жильё, туристическое место)
 и проверка загружаемых фото и видео."""
+
 import os
 import re
 import uuid
@@ -56,7 +57,9 @@ def section_tree(lang, kind=kinds.BUSINESS):
     for section in sections:
         if section_kind(section) != kind:
             continue
-        group_name = section.group.get_name(lang) if section.group and section.group.is_active else tr(lang, "cat_other")
+        group_name = (
+            section.group.get_name(lang) if section.group and section.group.is_active else tr(lang, "cat_other")
+        )
         children = sorted((c for c in section.children.all() if c.is_active), key=lambda c: (c.order, c.name_uk))
         entry = {
             "id": section.id,
@@ -128,14 +131,39 @@ class BusinessForm(forms.Form):
 
     # порядок полей на странице; дополнительные поля типа встают на место "*"
     ORDER = [
-        "name", "section", "subcats", "starts_at", "*", "city", "city_name", "address", "latitude", "longitude", "location_ok",
-        "hours", "phone", "messengers", "telegram", "instagram", "website", "languages", "description", "no_language_note",
+        "name",
+        "section",
+        "subcats",
+        "starts_at",
+        "*",
+        "city",
+        "city_name",
+        "address",
+        "latitude",
+        "longitude",
+        "location_ok",
+        "hours",
+        "phone",
+        "messengers",
+        "telegram",
+        "instagram",
+        "website",
+        "languages",
+        "description",
+        "no_language_note",
         "consent",
     ]
 
     def __init__(
-        self, *args, lang="ru", require_consent=True, keep_city=None, kind=kinds.BUSINESS, keep_category=None,
-        default_country="", **kwargs
+        self,
+        *args,
+        lang="ru",
+        require_consent=True,
+        keep_city=None,
+        kind=kinds.BUSINESS,
+        keep_category=None,
+        default_country="",
+        **kwargs,
     ):
         super().__init__(*args, **kwargs)
         self.lang = lang
@@ -172,15 +200,21 @@ class BusinessForm(forms.Form):
         # Список для страницы: по стране она показывает её города, ставит карту и валюту
         self.country_list = [
             {
-                "code": e["country"].code.lower(), "name": e["country"].get_name(lang),
-                "view": list(e["country"].map_view()), "currency": e["country"].currency,
+                "code": e["country"].code.lower(),
+                "name": e["country"].get_name(lang),
+                "view": list(e["country"].map_view()),
+                "currency": e["country"].currency,
                 "cities": [[city_id, name] for city_id, name in e["cities"]],
             }
             for e in countries
         ]
         if start is not None and not self.is_bound:
             for name in ("salary_currency", "price_currency"):  # в новой анкете — валюта страны
-                if name in self.fields and name not in self.initial and start.currency in dict(self.fields[name].choices):
+                if (
+                    name in self.fields
+                    and name not in self.initial
+                    and start.currency in dict(self.fields[name].choices)
+                ):
                     self.fields[name].initial = start.currency
         # «Другой город» есть в каждой стране; по этим id страница показывает поле для названия
         self.other_city_ids = list(
@@ -196,10 +230,19 @@ class BusinessForm(forms.Form):
         self.fields["location_ok"].label = tr(lang, "f_location_ok")
         self.fields["subcats"].label = tr(lang, "f_subcats", max=MAX_CATEGORIES)
         labels = {
-            "name": "f_name", "section": "f_section", "city": "f_city", "address": "f_address", "phone": "f_phone",
+            "name": "f_name",
+            "section": "f_section",
+            "city": "f_city",
+            "address": "f_address",
+            "phone": "f_phone",
             "messengers": "f_messengers",
-            "telegram": "f_telegram", "instagram": "f_instagram", "website": "f_website", "languages": "f_languages",
-            "hours": "f_hours", "description": "f_description", "no_language_note": "f_no_language",
+            "telegram": "f_telegram",
+            "instagram": "f_instagram",
+            "website": "f_website",
+            "languages": "f_languages",
+            "hours": "f_hours",
+            "description": "f_description",
+            "no_language_note": "f_no_language",
         }
         for field_name, key in labels.items():
             if field_name in self.fields:
@@ -340,7 +383,9 @@ class BusinessForm(forms.Form):
     def clean_description(self):
         text = clean_text(self.cleaned_data["description"])
         if not DESCRIPTION_MIN <= len(text) <= DESCRIPTION_MAX:
-            raise forms.ValidationError(self._t("f_description_error", min=DESCRIPTION_MIN, max=DESCRIPTION_MAX, count=len(text)))
+            raise forms.ValidationError(
+                self._t("f_description_error", min=DESCRIPTION_MIN, max=DESCRIPTION_MAX, count=len(text))
+            )
         return text
 
     def clean_phone(self):
@@ -421,7 +466,11 @@ class BusinessForm(forms.Form):
             elif starts_at and starts_at < timezone.now() - timedelta(days=1):
                 self.add_error("starts_at", kinds.tx(lang, "err.event_past"))
         needs_contact = kind in kinds.CONTACT_REQUIRED
-        if needs_contact and not self.errors and not any(data.get(f) for f in ("phone", "telegram", "instagram", "website")):
+        if (
+            needs_contact
+            and not self.errors
+            and not any(data.get(f) for f in ("phone", "telegram", "instagram", "website"))
+        ):
             raise forms.ValidationError(self._t("f_need_contact"))
         if self.require_consent and not data.get("consent"):
             self.add_error("consent", self._t("f_consent_error"))

@@ -2,6 +2,7 @@
 
 Фото и видео хранятся в Telegram (file_id). Сайт скачивает файл через Bot API один раз,
 кладёт в MEDIA_ROOT/tg/ и дальше отдаёт как обычный файл (на сервере — через Caddy)."""
+
 import hashlib
 import hmac
 import json
@@ -97,7 +98,7 @@ def fetch(file_id, kind):
                 out.write(chunk)
         os.replace(temp, target)
         return name
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 — сеть, файл больше лимита, Telegram не отдал файл: покажем без медиа
         logger.warning("Файл из Telegram не скачан (%s): %s", kind, error)
         temp.unlink(missing_ok=True)
         return None
@@ -145,4 +146,3 @@ def check_init_data(init_data, now=None):
         "username": str(user.get("username") or "")[:64],
         "language_code": str(user.get("language_code") or "")[:8],
     }
-

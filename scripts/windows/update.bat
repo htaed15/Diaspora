@@ -1,6 +1,7 @@
 @echo off
 rem After a code update: dependencies, database changes, demo data, tests.
-cd /d "%~dp0"
+rem The scripts live in scripts\windows and work from the project root.
+cd /d "%~dp0..\.."
 set PYTHONUTF8=1
 call ".venv\Scripts\activate.bat" || (echo Run setup.bat first & pause & exit /b 1)
 
@@ -23,6 +24,6 @@ exit /b 0
 
 :fail
 echo.
-echo [!] Something failed above. Copy the error text and send it to Claude.
+echo [!] Something failed above. The error text is right above this line.
 pause
 exit /b 1

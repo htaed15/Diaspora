@@ -10,9 +10,9 @@ from django.utils import timezone
 from catalog.europe import FRAMES
 from catalog.models import (
     Ad,
+    BotState,
     Business,
     BusinessPhoto,
-    BotState,
     BusinessVideo,
     Category,
     CategoryGroup,
@@ -110,8 +110,15 @@ class Command(BaseCommand):
                 parent = upsert(
                     Category,
                     {"slug": slug},
-                    {"group": group, "parent": None, "emoji": emoji, "name_uk": uk, "name_ru": ru, "name_en": en,
-                     "order": section_order},
+                    {
+                        "group": group,
+                        "parent": None,
+                        "emoji": emoji,
+                        "name_uk": uk,
+                        "name_ru": ru,
+                        "name_en": en,
+                        "order": section_order,
+                    },
                     regroup,
                 )
                 section_order += 1
@@ -121,8 +128,14 @@ class Command(BaseCommand):
                     upsert(
                         Category,
                         {"slug": child_slug},
-                        {"parent": parent, "group": None, "name_uk": c_uk, "name_ru": c_ru, "name_en": c_en,
-                         "order": child_order},
+                        {
+                            "parent": parent,
+                            "group": None,
+                            "name_uk": c_uk,
+                            "name_ru": c_ru,
+                            "name_en": c_en,
+                            "order": child_order,
+                        },
                         regroup or moved,
                     )
 

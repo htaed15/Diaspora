@@ -1,4 +1,5 @@
 """Отзывы: оценка 1–5, необязательный текст, уведомление владельцу, чтение последних отзывов."""
+
 import logging
 
 from aiogram import Bot, F, Router
@@ -113,7 +114,14 @@ async def on_list_reviews(callback: CallbackQuery, callback_data: kb.ReviewCb, u
         if text:
             lines.append(escape(truncate(text, 600)))
         lines.append("")
-    markup = kb.card([], extra_rows=[[kb.InlineKeyboardButton(
-        text=t(user.lang, "btn_review"), callback_data=kb.ReviewCb(id=callback_data.id, action="new").pack()
-    )]])
+    markup = kb.card(
+        [],
+        extra_rows=[
+            [
+                kb.InlineKeyboardButton(
+                    text=t(user.lang, "btn_review"), callback_data=kb.ReviewCb(id=callback_data.id, action="new").pack()
+                )
+            ]
+        ],
+    )
     await callback.message.answer("\n".join(lines).strip(), reply_markup=markup)

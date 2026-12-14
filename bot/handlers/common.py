@@ -1,3 +1,5 @@
+import contextlib
+
 from aiogram.exceptions import TelegramBadRequest
 from django.conf import settings
 
@@ -10,7 +12,8 @@ from ..utils import escape
 
 
 def pick_lang(user, telegram_language=""):
-    """Язык ответа: выбранный человеком (в боте или на сайте), иначе язык его Telegram, иначе язык сайта по умолчанию."""
+    """Язык ответа: выбранный человеком (в боте или на сайте), иначе язык его Telegram,
+    иначе язык сайта по умолчанию."""
     if user.lang_chosen:
         return user.lang
     code = (telegram_language or "")[:2].lower()
@@ -47,10 +50,8 @@ async def remove_markup(message):
 
 async def set_markup(message, reply_markup):
     """Меняет кнопки под сообщением; если уже нельзя (слишком старое, те же кнопки) — молча оставляет как есть."""
-    try:
+    with contextlib.suppress(TelegramBadRequest):
         await message.edit_reply_markup(reply_markup=reply_markup)
-    except TelegramBadRequest:
-        pass
 
 
 async def show_menu(message, user):

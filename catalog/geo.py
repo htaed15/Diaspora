@@ -1,4 +1,5 @@
 """Координаты по адресу и страна по координатам через OpenStreetMap Nominatim (бесплатно, не чаще запроса в секунду)."""
+
 import json
 import urllib.parse
 import urllib.request

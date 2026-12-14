@@ -24,7 +24,10 @@ class SecurityHeadersMiddleware:
     если вставка всё же случится."""
 
     ADMIN_POLICY = {
-        "base-uri": ["'self'"], "form-action": ["'self'"], "frame-ancestors": ["'none'"], "object-src": ["'none'"],
+        "base-uri": ["'self'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+        "object-src": ["'none'"],
     }
 
     def __init__(self, get_response):

@@ -3,6 +3,7 @@
 Отправка идёт через обычную почту Django (django.core.mail): в тестах письма попадают в mail.outbox,
 на сервере — в почтовый сервис. ResendBackend отправляет письмо одним запросом HTTPS: почтовые порты
 (25, 465, 587) у хостинга закрыты, а этот путь работает всегда."""
+
 import json
 import logging
 import re
@@ -85,7 +86,8 @@ def page(body_html):
         'max-width:520px;margin:0 auto;padding:24px 16px">'
         f'<p style="font-size:18px;font-weight:bold;color:#2563eb;margin:0 0 16px">{brand}</p>'
         f"{body_html}"
-        f'<p style="font-size:13px;color:#6b7280;margin:24px 0 0;border-top:1px solid #e5e7eb;padding-top:12px">{footer}</p>'
+        '<p style="font-size:13px;color:#6b7280;margin:24px 0 0;border-top:1px solid #e5e7eb;padding-top:12px">'
+        f"{footer}</p>"
         "</div>"
     )
 
@@ -99,8 +101,9 @@ def send(to, subject, text, html=""):
         message.attach_alternative(page(html), "text/html")
     try:
         return message.send() > 0
-    except Exception as error:  # noqa: BLE001 — письмо не должно ронять вход или воркер
-        logger.warning("Письмо на %s не отправлено: %s", to, error)
+    except Exception:  # noqa: BLE001 — письмо не должно ронять вход или воркер
+        # с трассировкой: сбой почты — это поломка настройки или сервиса, о ней нужно узнать (адрес в журнал не пишем)
+        logger.exception("Письмо не отправлено")
         return False
 
 

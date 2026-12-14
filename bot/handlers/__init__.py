@@ -18,7 +18,15 @@ def get_routers():
         from . import admin, inline, owner, rating, subs
         from . import auth_only as auth_handlers
 
-        return [moderation.router, admin.router, owner.router, subs.router, rating.router, inline.router, auth_handlers.router]
+        return [
+            moderation.router,
+            admin.router,
+            owner.router,
+            subs.router,
+            rating.router,
+            inline.router,
+            auth_handlers.router,
+        ]
 
     from . import add_business, menu, my_business, reviews, search
 

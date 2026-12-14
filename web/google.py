@@ -4,6 +4,7 @@
 приложения, меняет код на удостоверение (ID token) и читает из него, кто вошёл. Удостоверение получено
 от Google напрямую, поэтому его подпись отдельно не проверяется — проверяются издатель, получатель, срок
 и одноразовая метка (nonce), которую мы сами выдали этому браузеру."""
+
 import base64
 import binascii
 import json
@@ -45,13 +46,15 @@ def auth_url(redirect_uri, state, nonce, lang=""):
 
 
 def _exchange(code, redirect_uri):
-    body = urllib.parse.urlencode({
-        "code": code,
-        "client_id": settings.GOOGLE_CLIENT_ID,
-        "client_secret": settings.GOOGLE_CLIENT_SECRET,
-        "redirect_uri": redirect_uri,
-        "grant_type": "authorization_code",
-    }).encode("ascii")
+    body = urllib.parse.urlencode(
+        {
+            "code": code,
+            "client_id": settings.GOOGLE_CLIENT_ID,
+            "client_secret": settings.GOOGLE_CLIENT_SECRET,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        }
+    ).encode("ascii")
     request = urllib.request.Request(
         TOKEN_URL, data=body, method="POST", headers={"Content-Type": "application/x-www-form-urlencoded"}
     )
@@ -59,7 +62,9 @@ def _exchange(code, redirect_uri):
         with urllib.request.urlopen(request, timeout=8) as response:  # noqa: S310 — адрес фиксированный
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
-        raise GoogleError(f"Google отклонил код: {error.code} {error.read().decode('utf-8', 'replace')[:200]}") from error
+        raise GoogleError(
+            f"Google отклонил код: {error.code} {error.read().decode('utf-8', 'replace')[:200]}"
+        ) from error
     except (OSError, ValueError) as error:
         raise GoogleError(f"нет ответа Google: {error}") from error
 
@@ -78,7 +83,9 @@ def identity(code, redirect_uri, nonce):
     audience = claims.get("aud")
     if claims.get("iss") not in ISSUERS:
         raise GoogleError("удостоверение выдано не Google")
-    if audience != settings.GOOGLE_CLIENT_ID and not (isinstance(audience, list) and settings.GOOGLE_CLIENT_ID in audience):
+    if audience != settings.GOOGLE_CLIENT_ID and not (
+        isinstance(audience, list) and settings.GOOGLE_CLIENT_ID in audience
+    ):
         raise GoogleError("удостоверение выдано другому приложению")
     if not isinstance(claims.get("exp"), (int, float)) or claims["exp"] < time.time() - CLOCK_SKEW:
         raise GoogleError("удостоверение просрочено")

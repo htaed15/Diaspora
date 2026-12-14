@@ -7,6 +7,7 @@
 - привязка способа входа, который уже есть у другого аккаунта: если один из двух аккаунтов пустой
   (без объявлений, отзывов, подписок и заявок), они объединяются; если оба с содержимым — отказ,
   такие случаи разбирает админ."""
+
 from django.db import IntegrityError, transaction
 
 from .i18n import LANGS
@@ -45,7 +46,9 @@ def by_email(email, lang=""):
     if user:
         return _allowed(user), False
     try:
-        return TelegramUser.objects.create(email=email, first_name=_name_from_email(email), language=_clean_lang(lang)), True
+        return TelegramUser.objects.create(
+            email=email, first_name=_name_from_email(email), language=_clean_lang(lang)
+        ), True
     except IntegrityError:  # два входа одновременно
         return _allowed(TelegramUser.objects.get(email=email)), False
 
@@ -62,7 +65,9 @@ def by_google(sub, email, name="", lang=""):
         user.save(update_fields=["google_sub"])
         return user, False
     user = TelegramUser.objects.create(
-        google_sub=sub, email=email or None, first_name=(name or _name_from_email(email or ""))[:128],
+        google_sub=sub,
+        email=email or None,
+        first_name=(name or _name_from_email(email or ""))[:128],
         language=_clean_lang(lang),
     )
     return user, True
@@ -128,7 +133,11 @@ def link(user, **identity):
         setattr(user, key, value)
         changed.append(key)
     extra_email = identity.get("email") if key == "google_sub" else None
-    if extra_email and not user.email and not TelegramUser.objects.filter(email=extra_email).exclude(pk=user.pk).exists():
+    if (
+        extra_email
+        and not user.email
+        and not TelegramUser.objects.filter(email=extra_email).exclude(pk=user.pk).exists()
+    ):
         user.email = extra_email
         changed.append("email")
     if changed:

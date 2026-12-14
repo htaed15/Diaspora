@@ -1,4 +1,5 @@
 """Настройки проекта. Все секреты и параметры берутся из переменных окружения (.env)."""
+
 import os
 import sys
 from pathlib import Path
@@ -208,7 +209,14 @@ SECURE_CSP = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE, "https://unpkg.com", "https://telegram.org"],
     "style-src": [CSP.SELF, CSP.UNSAFE_INLINE, "https://unpkg.com"],
-    "img-src": [CSP.SELF, "data:", "blob:", "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org", "https://unpkg.com"],
+    "img-src": [
+        CSP.SELF,
+        "data:",
+        "blob:",
+        "https://tile.openstreetmap.org",
+        "https://*.tile.openstreetmap.org",
+        "https://unpkg.com",
+    ],
     "media-src": [CSP.SELF, "blob:"],
     "font-src": [CSP.SELF],
     "connect-src": [CSP.SELF, "https://nominatim.openstreetmap.org"],

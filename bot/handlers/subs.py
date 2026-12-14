@@ -1,5 +1,6 @@
 """Подписки на новые объявления раздела и напоминания о событиях.
 Подписаться можно кнопкой на сайте (ссылка t.me/<бот>?start=sub_…) или здесь, в «Мои подписки»."""
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message

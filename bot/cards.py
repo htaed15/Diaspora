@@ -1,4 +1,5 @@
 """Сборка карточки заведения из полей. Без зависимостей от Django и aiogram."""
+
 from dataclasses import dataclass, field
 
 from catalog.i18n import format_served_langs
@@ -30,9 +31,28 @@ def stars(rating):
     return "★" * full + "☆" * (5 - full)
 
 
-def build_card_text(*, lang, name, category, city, description, address="", phone="", hours="", languages=None,
-                    description_limit=None, brand="", is_partner=False, partner_offer="", is_verified=False,
-                    admin_review="", rating_avg=0, rating_count=0, no_language_note="", photo_credit=""):
+def build_card_text(
+    *,
+    lang,
+    name,
+    category,
+    city,
+    description,
+    address="",
+    phone="",
+    hours="",
+    languages=None,
+    description_limit=None,
+    brand="",
+    is_partner=False,
+    partner_offer="",
+    is_verified=False,
+    admin_review="",
+    rating_avg=0,
+    rating_count=0,
+    no_language_note="",
+    photo_credit="",
+):
     lines = [f"<b>{escape(name)}</b>"]
     badges = []
     if is_partner:

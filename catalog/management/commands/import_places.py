@@ -10,6 +10,7 @@
     python manage.py import_places              # тексты и фото
     python manage.py import_places --no-photos  # без скачивания фото
 """
+
 import logging
 import time
 import urllib.parse
@@ -28,11 +29,11 @@ from catalog.services import USER_CITY_ORDER
 
 logger = logging.getLogger(__name__)
 
-STATE_PREFIX = "places_hu:"        # BotState: «listing» — место добавлено, «photo» — и фото скачано
-PHOTO_WIDTH = 1280                 # такую ширину Викисклад отдаёт готовой (стандартный размер миниатюр)
+STATE_PREFIX = "places_hu:"  # BotState: «listing» — место добавлено, «photo» — и фото скачано
+PHOTO_WIDTH = 1280  # такую ширину Викисклад отдаёт готовой (стандартный размер миниатюр)
 DOWNLOAD_TIMEOUT = 30
 MAX_PHOTO_BYTES = 15 * 1024 * 1024
-PAUSE = 1.0                        # между скачиваниями — правила Викисклада просят не спешить
+PAUSE = 1.0  # между скачиваниями — правила Викисклада просят не спешить
 
 
 def commons_file_url(name):
@@ -54,7 +55,9 @@ def photo_credit(author, license_name):
 def download(url):
     """Байты картинки. Викисклад требует понятный User-Agent со ссылкой на проект."""
     site = settings.SITE_URL or "https://diasporain.com"
-    request = urllib.request.Request(url, headers={"User-Agent": f"{settings.PROJECT_NAME}/1.0 ({site}) catalog import"})
+    request = urllib.request.Request(
+        url, headers={"User-Agent": f"{settings.PROJECT_NAME}/1.0 ({site}) catalog import"}
+    )
     with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
         data = response.read(MAX_PHOTO_BYTES + 1)
     if len(data) > MAX_PHOTO_BYTES:
@@ -90,7 +93,9 @@ class Command(BaseCommand):
                 continue
             created += result.startswith("created")
             downloaded += result.endswith("photo")
-        self.stdout.write(self.style.SUCCESS(f"Места: добавлено {created}, фото скачано {downloaded}, всего в списке {len(PLACES)}"))
+        self.stdout.write(
+            self.style.SUCCESS(f"Места: добавлено {created}, фото скачано {downloaded}, всего в списке {len(PLACES)}")
+        )
 
     def _place(self, country, place, photos):
         """Что сделано с местом: "created", "photo", "created+photo" или ""."""
@@ -125,7 +130,9 @@ class Command(BaseCommand):
             if wanted & {city.name_uk.casefold(), city.name_ru.casefold(), city.name_en.casefold()}:
                 return city  # такой город уже вписал кто-то из пользователей
         uk, ru, en = names
-        return City.objects.create(country=country, slug=slug, name_uk=uk, name_ru=ru, name_en=en, order=USER_CITY_ORDER)
+        return City.objects.create(
+            country=country, slug=slug, name_uk=uk, name_ru=ru, name_en=en, order=USER_CITY_ORDER
+        )
 
     @transaction.atomic
     def _create(self, country, place):

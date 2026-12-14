@@ -1,5 +1,6 @@
 """Тесты без базы и без Telegram: тексты, разбор ввода, карточки.
 Запуск: python manage.py test bot   (или без Django: python -m unittest bot.tests)"""
+
 import unittest
 
 from catalog.i18n import LANGS, fallback_order, localized, normalize_lang
@@ -11,8 +12,8 @@ from .utils import (
     normalize_phone,
     normalize_telegram,
     normalize_website,
-    split_phones,
     parse_links,
+    split_phones,
     truncate,
     validate_description,
     validate_name,
@@ -174,9 +175,19 @@ if __name__ == "__main__":
 class BadgesTest(unittest.TestCase):
     def test_partner_verified_rating(self):
         text = build_card_text(
-            lang="ru", name="Кафе", category="Кафе", city="Будапешт", description="Описание кафе",
-            brand="Diasporain", is_partner=True, partner_offer="−10% <на первый>", is_verified=True,
-            admin_review="Проверили лично", rating_avg=4.5, rating_count=12, no_language_note="Меню на английском",
+            lang="ru",
+            name="Кафе",
+            category="Кафе",
+            city="Будапешт",
+            description="Описание кафе",
+            brand="Diasporain",
+            is_partner=True,
+            partner_offer="−10% <на первый>",
+            is_verified=True,
+            admin_review="Проверили лично",
+            rating_avg=4.5,
+            rating_count=12,
+            no_language_note="Меню на английском",
         )
         self.assertIn("Партнёр Diasporain", text)
         self.assertIn("Проверено Diasporain", text)

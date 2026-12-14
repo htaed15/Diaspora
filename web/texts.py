@@ -55,11 +55,11 @@ TEXTS = {
     # пустой раздел каталога (не поиск): приглашаем добавить страницу первым
     "nothing_first": {
         "uk": "Тут поки нікого немає. Працюєте в цій сфері? Додайте свою сторінку першим — це безкоштовно. "
-              "А якщо знаєте хорошого майстра, розкажіть йому про {brand}.",
+        "А якщо знаєте хорошого майстра, розкажіть йому про {brand}.",
         "ru": "Здесь пока никого нет. Работаете в этой сфере? Добавьте свою страницу первым — это бесплатно. "
-              "А если знаете хорошего мастера, расскажите ему о {brand}.",
+        "А если знаете хорошего мастера, расскажите ему о {brand}.",
         "en": "Nobody here yet. Is this your line of work? Be the first to add your page — it's free. "
-              "And if you know someone good, tell them about {brand}.",
+        "And if you know someone good, tell them about {brand}.",
     },
     "nothing_job": {
         "uk": "Вакансій тут поки немає. Шукаєте працівника? Додайте вакансію — це безкоштовно.",
@@ -96,7 +96,11 @@ TEXTS = {
         "en": "No reviews yet — be the first!",
     },
     "reviews_count": {"uk": "відгуків: {count}", "ru": "отзывов: {count}", "en": "reviews: {count}"},
-    "btn_review": {"uk": "Залишити відгук у Telegram", "ru": "Оставить отзыв в Telegram", "en": "Leave a review in Telegram"},
+    "btn_review": {
+        "uk": "Залишити відгук у Telegram",
+        "ru": "Оставить отзыв в Telegram",
+        "en": "Leave a review in Telegram",
+    },
     "btn_open_bot": {"uk": "Відкрити в Telegram", "ru": "Открыть в Telegram", "en": "Open in Telegram"},
     "contacts": {"uk": "Контакти", "ru": "Контакты", "en": "Contacts"},
     "phone": {"uk": "Телефон", "ru": "Телефон", "en": "Phone"},
@@ -158,7 +162,11 @@ TEXTS = {
         "en": "Press the button to open our Telegram bot. Press “Start” there and this page will sign you in automatically. No password needed.",
     },
     "login_button": {"uk": "Відкрити Telegram", "ru": "Открыть Telegram", "en": "Open Telegram"},
-    "login_waiting": {"uk": "Чекаємо підтвердження в Telegram…", "ru": "Ждём подтверждения в Telegram…", "en": "Waiting for confirmation in Telegram…"},
+    "login_waiting": {
+        "uk": "Чекаємо підтвердження в Telegram…",
+        "ru": "Ждём подтверждения в Telegram…",
+        "en": "Waiting for confirmation in Telegram…",
+    },
     "login_expired": {
         "uk": "Час на вхід минув. Оновіть сторінку й спробуйте ще раз.",
         "ru": "Время на вход истекло. Обновите страницу и попробуйте ещё раз.",
@@ -174,11 +182,11 @@ TEXTS = {
     "login_google": {"uk": "Увійти через Google", "ru": "Войти через Google", "en": "Sign in with Google"},
     "login_google_inapp": {
         "uk": "Вхід через Google не працює у вбудованому браузері застосунку (Instagram, Threads, Facebook). "
-              "Відкрийте сторінку в Chrome чи Safari або увійдіть іншим способом.",
+        "Відкрийте сторінку в Chrome чи Safari або увійдіть іншим способом.",
         "ru": "Вход через Google не работает во встроенном браузере приложения (Instagram, Threads, Facebook). "
-              "Откройте страницу в Chrome или Safari или войдите другим способом.",
+        "Откройте страницу в Chrome или Safari или войдите другим способом.",
         "en": "Google sign-in does not work in an app's built-in browser (Instagram, Threads, Facebook). "
-              "Open this page in Chrome or Safari, or sign in another way.",
+        "Open this page in Chrome or Safari, or sign in another way.",
     },
     "login_google_failed": {
         "uk": "Не вдалося увійти через Google. Спробуйте ще раз або оберіть інший спосіб.",
@@ -194,7 +202,9 @@ TEXTS = {
     "login_email_label": {"uk": "Ваша пошта", "ru": "Ваша почта", "en": "Your email"},
     "login_email_button": {"uk": "Отримати код", "ru": "Получить код", "en": "Send me a code"},
     "login_email_bad": {
-        "uk": "Перевірте адресу пошти.", "ru": "Проверьте адрес почты.", "en": "Please check the email address.",
+        "uk": "Перевірте адресу пошти.",
+        "ru": "Проверьте адрес почты.",
+        "en": "Please check the email address.",
     },
     "login_email_wait": {
         "uk": "Код уже надіслано. Новий можна запросити за хвилину.",
@@ -236,7 +246,9 @@ TEXTS = {
     },
     "login_code_again": {"uk": "Запросити код ще раз", "ru": "Запросить код ещё раз", "en": "Ask for a new code"},
     "login_blocked": {
-        "uk": "Цей акаунт заблоковано.", "ru": "Этот аккаунт заблокирован.", "en": "This account is blocked.",
+        "uk": "Цей акаунт заблоковано.",
+        "ru": "Этот аккаунт заблокирован.",
+        "en": "This account is blocked.",
     },
     "mail_code_subject": {
         "uk": "{code} — код для входу на {brand}",
@@ -271,11 +283,11 @@ TEXTS = {
     "link_tg_title": {"uk": "Прив'язати Telegram", "ru": "Привязать Telegram", "en": "Link Telegram"},
     "link_tg_text": {
         "uk": "Натисніть кнопку й підтвердьте в боті. Telegram буде прив'язано до цього акаунта: сповіщення надходитимуть туди, "
-              "а оголошення, додані через Telegram, з'являться в цьому кабінеті.",
+        "а оголошення, додані через Telegram, з'являться в цьому кабінеті.",
         "ru": "Нажмите кнопку и подтвердите в боте. Telegram будет привязан к этому аккаунту: уведомления будут приходить туда, "
-              "а объявления, добавленные через Telegram, появятся в этом кабинете.",
+        "а объявления, добавленные через Telegram, появятся в этом кабинете.",
         "en": "Press the button and confirm in the bot. Telegram will be linked to this account: notifications will go there, "
-              "and listings you added through Telegram will appear in this account.",
+        "and listings you added through Telegram will appear in this account.",
     },
     "link_ok": {"uk": "Спосіб входу додано.", "ru": "Способ входа добавлен.", "en": "Sign-in method added."},
     "link_merged": {
@@ -295,11 +307,11 @@ TEXTS = {
     },
     "cabinet_other_account": {
         "uk": "Не бачите своїх оголошень? Імовірно, ви додавали їх, увійшовши через Telegram. "
-              "Прив'яжіть Telegram нижче — і вони з'являться тут.",
+        "Прив'яжіть Telegram нижче — і вони з'являться тут.",
         "ru": "Не видите своих объявлений? Вероятно, вы добавляли их, войдя через Telegram. "
-              "Привяжите Telegram ниже — и они появятся здесь.",
+        "Привяжите Telegram ниже — и они появятся здесь.",
         "en": "Can't see your listings? You probably added them while signed in with Telegram. "
-              "Link Telegram below and they will appear here.",
+        "Link Telegram below and they will appear here.",
     },
     "logged_in_as": {"uk": "Ви увійшли як {name}", "ru": "Вы вошли как {name}", "en": "Signed in as {name}"},
     # --- отзывы на сайте ---
@@ -316,10 +328,26 @@ TEXTS = {
         "ru": "Вы уже оценивали это заведение — новый отзыв заменит прежний.",
         "en": "You have already reviewed this business — a new review replaces the old one.",
     },
-    "review_login": {"uk": "Увійдіть, щоб залишити відгук", "ru": "Войдите, чтобы оставить отзыв", "en": "Sign in to leave a review"},
-    "review_saved": {"uk": "Дякуємо! Відгук опубліковано.", "ru": "Спасибо! Отзыв опубликован.", "en": "Thank you! Your review is published."},
-    "review_own": {"uk": "Власний заклад оцінювати не можна.", "ru": "Своё заведение оценивать нельзя.", "en": "You can't review your own business."},
-    "review_error": {"uk": "Оберіть оцінку від 1 до 5.", "ru": "Выберите оценку от 1 до 5.", "en": "Choose a rating from 1 to 5."},
+    "review_login": {
+        "uk": "Увійдіть, щоб залишити відгук",
+        "ru": "Войдите, чтобы оставить отзыв",
+        "en": "Sign in to leave a review",
+    },
+    "review_saved": {
+        "uk": "Дякуємо! Відгук опубліковано.",
+        "ru": "Спасибо! Отзыв опубликован.",
+        "en": "Thank you! Your review is published.",
+    },
+    "review_own": {
+        "uk": "Власний заклад оцінювати не можна.",
+        "ru": "Своё заведение оценивать нельзя.",
+        "en": "You can't review your own business.",
+    },
+    "review_error": {
+        "uk": "Оберіть оцінку від 1 до 5.",
+        "ru": "Выберите оценку от 1 до 5.",
+        "en": "Choose a rating from 1 to 5.",
+    },
     # --- кабинет ---
     "cabinet_title": {"uk": "Мої оголошення", "ru": "Мои объявления", "en": "My listings"},
     "cabinet_empty": {
@@ -346,7 +374,11 @@ TEXTS = {
         "en": "Renewed for {days} days.",
     },
     "status_expired": {"uk": "Термін минув", "ru": "Срок истёк", "en": "Expired"},
-    "kind_choose_title": {"uk": "Що ви хочете додати?", "ru": "Что вы хотите добавить?", "en": "What would you like to add?"},
+    "kind_choose_title": {
+        "uk": "Що ви хочете додати?",
+        "ru": "Что вы хотите добавить?",
+        "en": "What would you like to add?",
+    },
     "kind_choose_note": {
         "uk": "Від цього залежать поля анкети. Розміщення безкоштовне.",
         "ru": "От этого зависят поля анкеты. Размещение бесплатное.",
@@ -374,7 +406,11 @@ TEXTS = {
         "ru": "После сохранения карточка уйдёт на проверку — обычно это несколько часов.",
         "en": "After saving, the listing goes to review — usually a few hours.",
     },
-    "f_name": {"uk": "Назва закладу або послуги", "ru": "Название заведения или услуги", "en": "Business or service name"},
+    "f_name": {
+        "uk": "Назва закладу або послуги",
+        "ru": "Название заведения или услуги",
+        "en": "Business or service name",
+    },
     "f_name_error": {
         "uk": "Замало або забагато символів: потрібно від {min} до {max}.",
         "ru": "Слишком коротко или длинно: нужно от {min} до {max} символов.",
@@ -517,7 +553,11 @@ TEXTS = {
         "en": "That doesn't look like a website address. Example: salon-oksana.hu. No website? Leave the field empty.",
     },
     "f_languages": {"uk": "Мови обслуговування", "ru": "Языки обслуживания", "en": "Languages you serve in"},
-    "f_hours": {"uk": "Години роботи (необов'язково)", "ru": "Часы работы (необязательно)", "en": "Opening hours (optional)"},
+    "f_hours": {
+        "uk": "Години роботи (необов'язково)",
+        "ru": "Часы работы (необязательно)",
+        "en": "Opening hours (optional)",
+    },
     "f_description": {
         "uk": "Опис: що пропонуєте, особливості, ціни (20–1000 символів)",
         "ru": "Описание: что предлагаете, особенности, цены (20–1000 символов)",
@@ -528,8 +568,16 @@ TEXTS = {
         "ru": "Как клиент получит услугу без венгерского (необязательно)",
         "en": "How a customer can be served without Hungarian (optional)",
     },
-    "f_photos": {"uk": "Фото (JPG або PNG, до 5 штук, до 10 МБ)", "ru": "Фото (JPG или PNG, до 5 штук, до 10 МБ)", "en": "Photos (JPG or PNG, up to 5, up to 10 MB)"},
-    "f_videos": {"uk": "Відео (MP4 або MOV, до 2 штук, до 20 МБ)", "ru": "Видео (MP4 или MOV, до 2 штук, до 20 МБ)", "en": "Videos (MP4 or MOV, up to 2, up to 20 MB)"},
+    "f_photos": {
+        "uk": "Фото (JPG або PNG, до 5 штук, до 10 МБ)",
+        "ru": "Фото (JPG или PNG, до 5 штук, до 10 МБ)",
+        "en": "Photos (JPG or PNG, up to 5, up to 10 MB)",
+    },
+    "f_videos": {
+        "uk": "Відео (MP4 або MOV, до 2 штук, до 20 МБ)",
+        "ru": "Видео (MP4 или MOV, до 2 штук, до 20 МБ)",
+        "en": "Videos (MP4 or MOV, up to 2, up to 20 MB)",
+    },
     "f_remove": {"uk": "Видалити", "ru": "Удалить", "en": "Remove"},
     "f_consent_error": {
         "uk": "Щоб опублікувати оголошення, поставте позначку згоди внизу анкети.",
@@ -546,7 +594,11 @@ TEXTS = {
         "ru": "Я согласен на публикацию этих данных в каталоге, на сайте и в каналах {brand}",
         "en": "I agree to publish this data in the {brand} directory, website and channels",
     },
-    "f_save": {"uk": "Зберегти й надіслати на перевірку", "ru": "Сохранить и отправить на проверку", "en": "Save and send for review"},
+    "f_save": {
+        "uk": "Зберегти й надіслати на перевірку",
+        "ru": "Сохранить и отправить на проверку",
+        "en": "Save and send for review",
+    },
     "f_need_contact": {
         "uk": "Потрібен хоча б один контакт: телефон, Telegram, Instagram або сайт.",
         "ru": "Нужен хотя бы один контакт: телефон, Telegram, Instagram или сайт.",
@@ -615,7 +667,11 @@ TEXTS = {
         "en": "After saving, the listing appears on the site right away.",
     },
     "f_save_live": {"uk": "Зберегти й опублікувати", "ru": "Сохранить и опубликовать", "en": "Save and publish"},
-    "published_new": {"uk": "Оголошення опубліковано.", "ru": "Объявление опубликовано.", "en": "Your listing is published."},
+    "published_new": {
+        "uk": "Оголошення опубліковано.",
+        "ru": "Объявление опубликовано.",
+        "en": "Your listing is published.",
+    },
     "published_edit": {
         "uk": "Зміни збережено й опубліковано.",
         "ru": "Изменения сохранены и опубликованы.",
@@ -632,7 +688,11 @@ TEXTS = {
         "en": "Changes saved and sent for review.",
     },
     "visibility_hidden": {"uk": "Картку приховано.", "ru": "Карточка скрыта.", "en": "The listing is hidden."},
-    "visibility_shown": {"uk": "Картку знову видно.", "ru": "Карточка снова видна.", "en": "The listing is visible again."},
+    "visibility_shown": {
+        "uk": "Картку знову видно.",
+        "ru": "Карточка снова видна.",
+        "en": "The listing is visible again.",
+    },
     # --- фильтры и карта ---
     "filter_speaks": {"uk": "Говорять", "ru": "Говорят", "en": "Speaks"},
     "filter_any": {"uk": "Будь-яка мова", "ru": "Любой язык", "en": "Any language"},
@@ -648,7 +708,11 @@ TEXTS = {
         "en": "The map shows businesses with an address. Mobile and online services are in the catalogue sections.",
     },
     "map_all_sections": {"uk": "Усі розділи", "ru": "Все разделы", "en": "All categories"},
-    "map_empty": {"uk": "Поки немає закладів з адресою на карті.", "ru": "Пока нет заведений с адресом на карте.", "en": "No businesses with an address on the map yet."},
+    "map_empty": {
+        "uk": "Поки немає закладів з адресою на карті.",
+        "ru": "Пока нет заведений с адресом на карте.",
+        "en": "No businesses with an address on the map yet.",
+    },
     "photo_alt": {"uk": "Фото: {name}", "ru": "Фото: {name}", "en": "Photo: {name}"},
     # --- бот-помощник: подписка на раздел, напоминание о событии, жалобы, заявки, вход из Telegram ---
     "subscribe_btn": {"uk": "Підписатися на нові", "ru": "Подписаться на новые", "en": "Follow new listings"},
@@ -664,12 +728,16 @@ TEXTS = {
     "complain_spam": {"uk": "Спам або обман", "ru": "Спам или обман", "en": "Spam or scam"},
     "complain_wrong": {"uk": "Неправильні дані", "ru": "Неверные данные", "en": "Wrong information"},
     "complain_closed": {
-        "uk": "Більше не працює / неактуально", "ru": "Больше не работает / неактуально", "en": "Closed / out of date",
+        "uk": "Більше не працює / неактуально",
+        "ru": "Больше не работает / неактуально",
+        "en": "Closed / out of date",
     },
     "complain_offensive": {"uk": "Образи", "ru": "Оскорбления", "en": "Offensive content"},
     "complain_other": {"uk": "Інше", "ru": "Другое", "en": "Other"},
     "complain_text": {
-        "uk": "Кілька слів, якщо хочете", "ru": "Пара слов, если хотите", "en": "A few words, if you like",
+        "uk": "Кілька слів, якщо хочете",
+        "ru": "Пара слов, если хотите",
+        "en": "A few words, if you like",
     },
     "complain_send": {"uk": "Надіслати", "ru": "Отправить", "en": "Send"},
     "complain_sent": {
@@ -678,9 +746,15 @@ TEXTS = {
         "en": "Thank you! Your report was sent to a moderator.",
     },
     "complain_error": {
-        "uk": "Не вдалося надіслати скаргу.", "ru": "Не удалось отправить жалобу.", "en": "Could not send the report.",
+        "uk": "Не вдалося надіслати скаргу.",
+        "ru": "Не удалось отправить жалобу.",
+        "en": "Could not send the report.",
     },
-    "promo_verified_btn": {"uk": "Хочу знак «Перевірено»", "ru": "Хочу знак «Проверено»", "en": "I want the “Verified” badge"},
+    "promo_verified_btn": {
+        "uk": "Хочу знак «Перевірено»",
+        "ru": "Хочу знак «Проверено»",
+        "en": "I want the “Verified” badge",
+    },
     "promo_partner_btn": {"uk": "Хочу партнерство", "ru": "Хочу партнёрство", "en": "I want a partnership"},
     "promo_sent": {
         "uk": "Заявку надіслано. Ми напишемо вам у Telegram.",
@@ -692,7 +766,11 @@ TEXTS = {
         "ru": "Заявка на продвижение отправлена — напишем вам в Telegram.",
         "en": "Your promotion request is sent — we will message you on Telegram.",
     },
-    "app_wait": {"uk": "Входимо через Telegram…", "ru": "Входим через Telegram…", "en": "Signing you in with Telegram…"},
+    "app_wait": {
+        "uk": "Входимо через Telegram…",
+        "ru": "Входим через Telegram…",
+        "en": "Signing you in with Telegram…",
+    },
     "app_fallback": {
         "uk": "Не вдалося увійти автоматично. Сайт можна відкрити у браузері:",
         "ru": "Не получилось войти автоматически. Сайт можно открыть в браузере:",
@@ -700,13 +778,37 @@ TEXTS = {
     },
     "app_open": {"uk": "Відкрити сайт", "ru": "Открыть сайт", "en": "Open the website"},
     # --- снятое объявление, лимит, превью ---
-    "gone_job_closed": {"uk": "Вакансію закрито: роботодавець уже знайшов людину.", "ru": "Вакансия закрыта: работодатель уже нашёл человека.", "en": "This job is closed: the employer has already found someone."},
-    "gone_housing_closed": {"uk": "Житло вже здано або продано.", "ru": "Жильё уже сдано или продано.", "en": "This place has already been let or sold."},
-    "gone_closed": {"uk": "Власник закрив оголошення.", "ru": "Владелец закрыл объявление.", "en": "The owner has closed this listing."},
+    "gone_job_closed": {
+        "uk": "Вакансію закрито: роботодавець уже знайшов людину.",
+        "ru": "Вакансия закрыта: работодатель уже нашёл человека.",
+        "en": "This job is closed: the employer has already found someone.",
+    },
+    "gone_housing_closed": {
+        "uk": "Житло вже здано або продано.",
+        "ru": "Жильё уже сдано или продано.",
+        "en": "This place has already been let or sold.",
+    },
+    "gone_closed": {
+        "uk": "Власник закрив оголошення.",
+        "ru": "Владелец закрыл объявление.",
+        "en": "The owner has closed this listing.",
+    },
     "gone_event_over": {"uk": "Подія вже минула.", "ru": "Событие уже прошло.", "en": "This event is over."},
-    "gone_expired": {"uk": "Строк показу оголошення минув.", "ru": "Срок показа объявления истёк.", "en": "This listing has expired."},
-    "gone_updating": {"uk": "Оголошення оновлюється і скоро повернеться після перевірки.", "ru": "Объявление обновляется и скоро вернётся после проверки.", "en": "This listing is being updated and will be back after review."},
-    "gone_removed": {"uk": "Оголошення знято з каталогу.", "ru": "Объявление снято с каталога.", "en": "This listing has been removed from the directory."},
+    "gone_expired": {
+        "uk": "Строк показу оголошення минув.",
+        "ru": "Срок показа объявления истёк.",
+        "en": "This listing has expired.",
+    },
+    "gone_updating": {
+        "uk": "Оголошення оновлюється і скоро повернеться після перевірки.",
+        "ru": "Объявление обновляется и скоро вернётся после проверки.",
+        "en": "This listing is being updated and will be back after review.",
+    },
+    "gone_removed": {
+        "uk": "Оголошення знято з каталогу.",
+        "ru": "Объявление снято с каталога.",
+        "en": "This listing has been removed from the directory.",
+    },
     "gone_back": {"uk": "Інші в розділі", "ru": "Другие в разделе", "en": "More in"},
     "similar_title": {"uk": "Схожі оголошення", "ru": "Похожие объявления", "en": "Similar listings"},
     "limit_per_day": {
@@ -733,7 +835,11 @@ TEXTS = {
     },
     # --- главная: ряды по типам ---
     "home_events": {"uk": "Найближчі події", "ru": "Ближайшие события", "en": "Upcoming events"},
-    "new_title_rest": {"uk": "Нові заклади й послуги", "ru": "Новые заведения и услуги", "en": "New places and services"},
+    "new_title_rest": {
+        "uk": "Нові заклади й послуги",
+        "ru": "Новые заведения и услуги",
+        "en": "New places and services",
+    },
     "see_all": {"uk": "Усі", "ru": "Все", "en": "See all"},
     "offers_all": {"uk": "Усі пропозиції", "ru": "Все предложения", "en": "All offers"},
     # --- фильтры и сортировка ---
@@ -763,7 +869,11 @@ TEXTS = {
     "share_copied": {"uk": "Посилання скопійовано", "ru": "Ссылка скопирована", "en": "Link copied"},
     "save_btn": {"uk": "Зберегти", "ru": "Сохранить", "en": "Save"},
     "saved_btn": {"uk": "Збережено", "ru": "Сохранено", "en": "Saved"},
-    "saved_ok": {"uk": "Збережено. Список — у кабінеті.", "ru": "Сохранено. Список — в кабинете.", "en": "Saved. Find it in your account."},
+    "saved_ok": {
+        "uk": "Збережено. Список — у кабінеті.",
+        "ru": "Сохранено. Список — в кабинете.",
+        "en": "Saved. Find it in your account.",
+    },
     "saved_title": {"uk": "Збережені", "ru": "Сохранённые", "en": "Saved"},
     "saved_empty": {
         "uk": "Тут з'являться оголошення, які ви збережете кнопкою «☆ Зберегти».",
@@ -776,7 +886,11 @@ TEXTS = {
     "stats_link": {"uk": "Статистика", "ru": "Статистика", "en": "Statistics"},
     "stats_title": {"uk": "Статистика", "ru": "Статистика", "en": "Statistics"},
     "stats_views_12": {"uk": "переглядів за 12 тижнів", "ru": "просмотров за 12 недель", "en": "views in 12 weeks"},
-    "stats_contacts_12": {"uk": "разів відкрили контакти", "ru": "раз открыли контакты", "en": "contact clicks in 12 weeks"},
+    "stats_contacts_12": {
+        "uk": "разів відкрили контакти",
+        "ru": "раз открыли контакты",
+        "en": "contact clicks in 12 weeks",
+    },
     "stats_views_all": {"uk": "переглядів за весь час", "ru": "просмотров за всё время", "en": "views in total"},
     "stats_week": {"uk": "Тиждень з", "ru": "Неделя с", "en": "Week of"},
     "stats_views": {"uk": "Перегляди", "ru": "Просмотры", "en": "Views"},
@@ -845,7 +959,11 @@ TEXTS = {
     "promo_kind_partner": {"uk": "Партнерство", "ru": "Партнёрство", "en": "Partnership"},
     "promo_kind_ad": {"uk": "Реклама", "ru": "Реклама", "en": "Advertising"},
     "promo_form_listing": {"uk": "Для якого оголошення", "ru": "Для какого объявления", "en": "For which listing"},
-    "promo_form_no_listing": {"uk": "Без оголошення (лише реклама)", "ru": "Без объявления (только реклама)", "en": "No listing (advertising only)"},
+    "promo_form_no_listing": {
+        "uk": "Без оголошення (лише реклама)",
+        "ru": "Без объявления (только реклама)",
+        "en": "No listing (advertising only)",
+    },
     "promo_form_send": {"uk": "Надіслати заявку", "ru": "Отправить заявку", "en": "Send request"},
     "promo_form_hint": {
         "uk": "Заявка прийде нам у Telegram, а ми напишемо вам і домовимося про деталі.",

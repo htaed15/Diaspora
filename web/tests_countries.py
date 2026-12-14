@@ -1,4 +1,6 @@
-"""Несколько стран: страны Европы в начальных данных, выбор страны в каталоге и в анкете, метка только в своей стране."""
+"""Несколько стран: страны Европы в начальных данных, выбор страны в каталоге и в анкете, метка только в своей
+стране."""
+
 import shutil
 import tempfile
 from unittest import mock
@@ -13,21 +15,81 @@ MEDIA = tempfile.mkdtemp(prefix="countries_media_")
 
 # столицы и крайние города: (код страны, широта, долгота) — рамка страны должна их принимать
 POINTS = [
-    ("AL", 41.33, 19.82), ("AD", 42.507, 1.521), ("AT", 48.21, 16.37), ("BE", 50.85, 4.35), ("BA", 43.86, 18.41),
-    ("BG", 42.70, 23.32), ("BG", 43.21, 27.91), ("HR", 45.81, 15.98), ("HR", 42.65, 18.09), ("CY", 35.17, 33.36),
-    ("CZ", 50.08, 14.44), ("DK", 55.68, 12.57), ("DK", 55.10, 14.70), ("EE", 59.44, 24.75), ("EE", 59.38, 28.19),
-    ("FI", 60.17, 24.94), ("FI", 65.01, 25.47), ("FR", 48.86, 2.35), ("FR", 41.92, 8.74), ("FR", 48.39, -4.49),
-    ("DE", 52.52, 13.40), ("DE", 54.78, 9.44), ("DE", 51.15, 14.99), ("DE", 48.14, 11.58), ("GR", 37.98, 23.73),
-    ("GR", 35.34, 25.13), ("GR", 36.43, 28.22), ("HU", 47.50, 19.04), ("HU", 47.68, 16.59), ("IS", 64.15, -21.94),
-    ("IE", 53.35, -6.26), ("IT", 41.90, 12.50), ("IT", 38.12, 13.36), ("IT", 45.46, 9.19), ("XK", 42.66, 21.17),
-    ("LV", 56.95, 24.11), ("LI", 47.14, 9.52), ("LT", 54.69, 25.28), ("LU", 49.61, 6.13), ("MT", 35.90, 14.51),
-    ("MD", 47.01, 28.86), ("MC", 43.738, 7.424), ("ME", 42.44, 19.26), ("NL", 52.37, 4.90), ("MK", 41.99, 21.43),
-    ("NO", 59.91, 10.75), ("NO", 69.65, 18.96), ("NO", 69.73, 30.05), ("PL", 52.23, 21.01), ("PL", 54.35, 18.65),
-    ("PL", 50.04, 22.00), ("PT", 38.72, -9.14), ("PT", 37.02, -7.93), ("RO", 44.43, 26.10), ("RO", 44.18, 28.63),
-    ("SM", 43.936, 12.447), ("RS", 44.79, 20.45), ("SK", 48.15, 17.11), ("SK", 48.72, 21.26), ("SI", 46.06, 14.51),
-    ("ES", 40.42, -3.70), ("ES", 39.57, 2.65), ("ES", 35.89, -5.32), ("ES", 43.36, -8.41), ("SE", 59.33, 18.07),
-    ("SE", 67.86, 20.23), ("CH", 46.95, 7.45), ("CH", 46.20, 6.14), ("UA", 50.45, 30.52), ("UA", 48.62, 22.29),
-    ("UA", 48.57, 39.31), ("UA", 44.95, 34.10), ("GB", 51.51, -0.13), ("GB", 60.15, -1.15), ("GB", 54.60, -5.93),
+    ("AL", 41.33, 19.82),
+    ("AD", 42.507, 1.521),
+    ("AT", 48.21, 16.37),
+    ("BE", 50.85, 4.35),
+    ("BA", 43.86, 18.41),
+    ("BG", 42.70, 23.32),
+    ("BG", 43.21, 27.91),
+    ("HR", 45.81, 15.98),
+    ("HR", 42.65, 18.09),
+    ("CY", 35.17, 33.36),
+    ("CZ", 50.08, 14.44),
+    ("DK", 55.68, 12.57),
+    ("DK", 55.10, 14.70),
+    ("EE", 59.44, 24.75),
+    ("EE", 59.38, 28.19),
+    ("FI", 60.17, 24.94),
+    ("FI", 65.01, 25.47),
+    ("FR", 48.86, 2.35),
+    ("FR", 41.92, 8.74),
+    ("FR", 48.39, -4.49),
+    ("DE", 52.52, 13.40),
+    ("DE", 54.78, 9.44),
+    ("DE", 51.15, 14.99),
+    ("DE", 48.14, 11.58),
+    ("GR", 37.98, 23.73),
+    ("GR", 35.34, 25.13),
+    ("GR", 36.43, 28.22),
+    ("HU", 47.50, 19.04),
+    ("HU", 47.68, 16.59),
+    ("IS", 64.15, -21.94),
+    ("IE", 53.35, -6.26),
+    ("IT", 41.90, 12.50),
+    ("IT", 38.12, 13.36),
+    ("IT", 45.46, 9.19),
+    ("XK", 42.66, 21.17),
+    ("LV", 56.95, 24.11),
+    ("LI", 47.14, 9.52),
+    ("LT", 54.69, 25.28),
+    ("LU", 49.61, 6.13),
+    ("MT", 35.90, 14.51),
+    ("MD", 47.01, 28.86),
+    ("MC", 43.738, 7.424),
+    ("ME", 42.44, 19.26),
+    ("NL", 52.37, 4.90),
+    ("MK", 41.99, 21.43),
+    ("NO", 59.91, 10.75),
+    ("NO", 69.65, 18.96),
+    ("NO", 69.73, 30.05),
+    ("PL", 52.23, 21.01),
+    ("PL", 54.35, 18.65),
+    ("PL", 50.04, 22.00),
+    ("PT", 38.72, -9.14),
+    ("PT", 37.02, -7.93),
+    ("RO", 44.43, 26.10),
+    ("RO", 44.18, 28.63),
+    ("SM", 43.936, 12.447),
+    ("RS", 44.79, 20.45),
+    ("SK", 48.15, 17.11),
+    ("SK", 48.72, 21.26),
+    ("SI", 46.06, 14.51),
+    ("ES", 40.42, -3.70),
+    ("ES", 39.57, 2.65),
+    ("ES", 35.89, -5.32),
+    ("ES", 43.36, -8.41),
+    ("SE", 59.33, 18.07),
+    ("SE", 67.86, 20.23),
+    ("CH", 46.95, 7.45),
+    ("CH", 46.20, 6.14),
+    ("UA", 50.45, 30.52),
+    ("UA", 48.62, 22.29),
+    ("UA", 48.57, 39.31),
+    ("UA", 44.95, 34.10),
+    ("GB", 51.51, -0.13),
+    ("GB", 60.15, -1.15),
+    ("GB", 54.60, -5.93),
 ]
 
 
@@ -93,7 +155,11 @@ class EuropeDataTest(TestCase):
 
 
 @override_settings(
-    TELEGRAM_BOT_TOKEN="", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", MEDIA_ROOT=MEDIA, BOT_MODE="auth",
+    TELEGRAM_BOT_TOKEN="",
+    TELEGRAM_BOT_USERNAME="test_bot",
+    SITE_DEFAULT_LANG="ru",
+    MEDIA_ROOT=MEDIA,
+    BOT_MODE="auth",
     PREMODERATION=False,
 )
 class CountriesTest(TestCase):
@@ -120,13 +186,23 @@ class CountriesTest(TestCase):
 
     def form_data(self, **extra):
         data = {
-            "name": "Берлинский барбершоп", "section": self.hairdressers.parent_id or self.hairdressers.id,
+            "name": "Берлинский барбершоп",
+            "section": self.hairdressers.parent_id or self.hairdressers.id,
             "subcats": [self.hairdressers.id] if self.hairdressers.parent_id else [],
-            "city": self.berlin.id, "address": "Friedrichstraße 100", "latitude": "52.5200", "longitude": "13.3880",
-            "location_ok": "on", "phone": "+49 30 1112233", "telegram": "", "instagram": "", "website": "",
-            "languages": ["ru", "uk"], "hours": "Пн–Сб 10–20",
+            "city": self.berlin.id,
+            "address": "Friedrichstraße 100",
+            "latitude": "52.5200",
+            "longitude": "13.3880",
+            "location_ok": "on",
+            "phone": "+49 30 1112233",
+            "telegram": "",
+            "instagram": "",
+            "website": "",
+            "languages": ["ru", "uk"],
+            "hours": "Пн–Сб 10–20",
             "description": "Мужские стрижки и бритьё, говорим по-русски и по-украински.",
-            "no_language_note": "", "consent": "on",
+            "no_language_note": "",
+            "consent": "on",
         }
         data.update(extra)
         return data
@@ -162,7 +238,9 @@ class CountriesTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Salon Berlin")
         self.assertEqual(response.context["place"].country.code, "DE")
-        self.assertEqual((response.cookies["site_country"].value, response.cookies["site_city"].value), ("DE", "berlin"))
+        self.assertEqual(
+            (response.cookies["site_country"].value, response.cookies["site_city"].value), ("DE", "berlin")
+        )
         self.assertEqual(self.client.get("/").context["place"].country.code, "DE")  # страна запомнилась
         self.assertEqual(self.client.get(f"/c/{section.slug}/atlantis/").status_code, 404)
 
@@ -204,8 +282,12 @@ class CountriesTest(TestCase):
         self.assertEqual((business.country.code, business.city.slug, business.latitude), ("DE", "berlin", 52.52))
         # «Другой город» страны: город заводится в ней же
         other = City.objects.get(country=self.germany, slug="other")
-        self.client.post("/my/new/", self.form_data(name="Потсдамский", city=other.id, city_name="Potsdam",
-                                                    latitude="52.3989", longitude="13.0657"))
+        self.client.post(
+            "/my/new/",
+            self.form_data(
+                name="Потсдамский", city=other.id, city_name="Potsdam", latitude="52.3989", longitude="13.0657"
+            ),
+        )
         potsdam = Business.objects.get(name="Потсдамский")
         self.assertEqual((potsdam.country.code, potsdam.city.name_en), ("DE", "Potsdam"))
 
@@ -231,7 +313,9 @@ class CountriesTest(TestCase):
         # сервис не ответил или в точке нет страны (море) — решает рамка
         with mock.patch("web.pins.geo.country_at", side_effect=OSError("timeout")):
             self.client.post("/my/new/", self.form_data(name="Гамбургский", latitude="53.5511", longitude="9.9937"))
-            response = self.client.post("/my/new/", self.form_data(name="Римский", latitude="41.9000", longitude="12.5000"))
+            response = self.client.post(
+                "/my/new/", self.form_data(name="Римский", latitude="41.9000", longitude="12.5000")
+            )
         self.assertTrue(Business.objects.filter(name="Гамбургский").exists())
         self.assertFalse(Business.objects.filter(name="Римский").exists())
         with mock.patch("web.pins.geo.country_at", return_value=""):
@@ -242,11 +326,15 @@ class CountriesTest(TestCase):
         url = f"/my/geocode/pin/?city={self.berlin.id}"
         self.assertEqual(self.client.get(url + "&lat=52.52&lng=13.39").status_code, 302)  # только для вошедших
         self.login()
-        self.assertEqual(self.client.get(url + "&lat=52.52&lng=13.39&lang=ru").json(), {"ok": True, "country": "Германия"})
+        self.assertEqual(
+            self.client.get(url + "&lat=52.52&lng=13.39&lang=ru").json(), {"ok": True, "country": "Германия"}
+        )
         self.assertEqual(self.client.get(url + "&lat=47.5&lng=19.06").json()["ok"], False)
         for bad in ("&lat=x&lng=1", "&lat=95&lng=1", ""):
             self.assertEqual(self.client.get(url + bad).status_code, 400)
         self.assertEqual(self.client.get("/my/geocode/pin/?city=0&lat=1&lng=1").status_code, 400)
         with self.settings(PIN_COUNTRY_LOOKUP=True), mock.patch("web.pins.geo.country_at", return_value="AT"):
             self.assertEqual(self.client.get(url + "&lat=47.8095&lng=13.055").json()["ok"], False)
-            self.assertEqual(self.client.get(url + "&lat=47.8095&lng=13.055").status_code, 429)  # не чаще раза в секунду
+            self.assertEqual(
+                self.client.get(url + "&lat=47.8095&lng=13.055").status_code, 429
+            )  # не чаще раза в секунду

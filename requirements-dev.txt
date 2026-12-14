@@ -1,0 +1,5 @@
+# Для разработки: всё рабочее плюс проверки кода.
+-r requirements.txt
+ruff==0.16.9  # та же версия, что в .pre-commit-config.yaml
+pre-commit>=4.0
+coverage>=7.6

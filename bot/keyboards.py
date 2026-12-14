@@ -6,8 +6,8 @@ from catalog.i18n import LANG_FLAGS, LANG_NAMES, LANGS, SERVED_LANG_LABELS, SERV
 
 from .texts import t
 
-
 # --- callback data ----------------------------------------------------------
+
 
 class LangCb(CallbackData, prefix="lang"):
     code: str
@@ -95,6 +95,7 @@ EDITABLE_FIELDS = ("name", "address", "phone", "links", "hours", "description")
 
 # --- клавиатуры ---------------------------------------------------------------
 
+
 def main_menu(lang):
     builder = ReplyKeyboardBuilder()
     builder.button(text=t(lang, "btn_search"))
@@ -129,9 +130,9 @@ def cities(items, ctx, lang="uk", can_change_country=False):
         builder.button(text=name, callback_data=CityCb(id=city_id, ctx=ctx))
     builder.adjust(2)
     if can_change_country:
-        builder.row(InlineKeyboardButton(
-            text=t(lang, "btn_other_country"), callback_data=CountryCb(id=0, ctx=ctx).pack()
-        ))
+        builder.row(
+            InlineKeyboardButton(text=t(lang, "btn_other_country"), callback_data=CountryCb(id=0, ctx=ctx).pack())
+        )
     return builder.as_markup()
 
 
@@ -144,9 +145,9 @@ def categories(items, ctx, lang, *, parent_id=0, back_to=None):
         builder.button(text=label, callback_data=CatCb(id=cat_id, ctx=target_ctx))
     builder.adjust(2)
     if parent_id and ctx != "a":
-        builder.row(InlineKeyboardButton(
-            text=t(lang, "all_in_category"), callback_data=CatCb(id=parent_id, ctx="sa").pack()
-        ))
+        builder.row(
+            InlineKeyboardButton(text=t(lang, "all_in_category"), callback_data=CatCb(id=parent_id, ctx="sa").pack())
+        )
     if back_to is not None:
         builder.row(InlineKeyboardButton(text=t(lang, "btn_back"), callback_data=CatCb(id=back_to, ctx=ctx).pack()))
     return builder.as_markup()
@@ -159,11 +160,15 @@ def business_list(page_data, mode, key, lang, back_to=None, ad=None):
         builder.row(InlineKeyboardButton(text=label, callback_data=BizCb(id=business_id).pack()))
     nav = []
     if page_data.page > 0:
-        nav.append(InlineKeyboardButton(text="«", callback_data=ListCb(mode=mode, key=key, page=page_data.page - 1).pack()))
+        nav.append(
+            InlineKeyboardButton(text="«", callback_data=ListCb(mode=mode, key=key, page=page_data.page - 1).pack())
+        )
     if page_data.pages > 1:
         nav.append(InlineKeyboardButton(text=f"{page_data.page + 1}/{page_data.pages}", callback_data="noop"))
     if page_data.page < page_data.pages - 1:
-        nav.append(InlineKeyboardButton(text="»", callback_data=ListCb(mode=mode, key=key, page=page_data.page + 1).pack()))
+        nav.append(
+            InlineKeyboardButton(text="»", callback_data=ListCb(mode=mode, key=key, page=page_data.page + 1).pack())
+        )
     if nav:
         builder.row(*nav)
     if ad:
@@ -178,14 +183,18 @@ def public_rows(card, lang, site_url=""):
     rows = []
     review_buttons = []
     if not card.is_own:
-        review_buttons.append(InlineKeyboardButton(
-            text=t(lang, "btn_review"), callback_data=ReviewCb(id=card.business_id, action="new").pack()
-        ))
+        review_buttons.append(
+            InlineKeyboardButton(
+                text=t(lang, "btn_review"), callback_data=ReviewCb(id=card.business_id, action="new").pack()
+            )
+        )
     if card.review_count:
-        review_buttons.append(InlineKeyboardButton(
-            text=t(lang, "btn_reviews", count=card.review_count),
-            callback_data=ReviewCb(id=card.business_id, action="list").pack(),
-        ))
+        review_buttons.append(
+            InlineKeyboardButton(
+                text=t(lang, "btn_reviews", count=card.review_count),
+                callback_data=ReviewCb(id=card.business_id, action="list").pack(),
+            )
+        )
     if review_buttons:
         rows.append(review_buttons)
     if site_url:
@@ -265,18 +274,24 @@ def moderation_row(business_id, lang, live=False):
 def my_list(items, lang):
     builder = InlineKeyboardBuilder()
     for business_id, name, status in items:
-        builder.row(InlineKeyboardButton(
-            text=f"{name} — {t(lang, 'status_' + status)}", callback_data=MyCb(id=business_id, action="open").pack()
-        ))
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{name} — {t(lang, 'status_' + status)}", callback_data=MyCb(id=business_id, action="open").pack()
+            )
+        )
     return builder.as_markup()
 
 
 def owner_rows(business_id, status, lang):
     rows = [[InlineKeyboardButton(text=t(lang, "btn_edit"), callback_data=MyCb(id=business_id, action="edit").pack())]]
     if status == "approved":
-        rows.append([InlineKeyboardButton(text=t(lang, "btn_hide"), callback_data=MyCb(id=business_id, action="hide").pack())])
+        rows.append(
+            [InlineKeyboardButton(text=t(lang, "btn_hide"), callback_data=MyCb(id=business_id, action="hide").pack())]
+        )
     elif status == "hidden":
-        rows.append([InlineKeyboardButton(text=t(lang, "btn_show"), callback_data=MyCb(id=business_id, action="show").pack())])
+        rows.append(
+            [InlineKeyboardButton(text=t(lang, "btn_show"), callback_data=MyCb(id=business_id, action="show").pack())]
+        )
     return rows
 
 
@@ -414,7 +429,9 @@ def moderation(business_id, lang, live=False):
 def subscriptions(items, lang):
     builder = InlineKeyboardBuilder()
     for subscription_id, label in items:
-        builder.button(text=t(lang, "btn_unsub_item", label=label)[:60], callback_data=SubCb(a="off", t=subscription_id))
+        builder.button(
+            text=t(lang, "btn_unsub_item", label=label)[:60], callback_data=SubCb(a="off", t=subscription_id)
+        )
     builder.button(text=t(lang, "btn_sub_add"), callback_data=SubCb(a="add"))
     builder.adjust(1)
     return builder.as_markup()

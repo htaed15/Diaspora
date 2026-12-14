@@ -1,5 +1,6 @@
 """Работа бота с базой. Вся логика ORM — в синхронных функциях, обёрнутых в sync_to_async,
 поэтому хендлеры получают готовые данные (dataclass, списки) и не трогают ORM напрямую."""
+
 from dataclasses import dataclass, field
 from datetime import timedelta
 from math import ceil
@@ -84,6 +85,7 @@ def _ctx(user):
 
 # --- пользователи ---------------------------------------------------------------
 
+
 @sync_to_async
 def ensure_user(telegram_id, username, first_name):
     # Бот работает сутками: закрываем протухшие соединения с базой (как Django делает между запросами)
@@ -115,6 +117,7 @@ def set_city(user_id, city_id, lang):
 
 
 # --- страны ------------------------------------------------------------------------
+
 
 def _open_countries():
     return Country.objects.filter(is_active=True).order_by("order", "code")
@@ -176,6 +179,7 @@ def city_name(city_id, lang):
 # Каталог: надраздел → раздел → подкатегория. В кнопках надраздел передаётся отрицательным id
 # (-group.id), раздел и подкатегория — своим id, 0 — корень каталога.
 
+
 def _sections():
     return Category.objects.filter(is_active=True, parent__isnull=True)
 
@@ -188,9 +192,11 @@ def list_categories(parent_id, lang):
     elif parent_id > 0:
         qs = Category.objects.filter(is_active=True, parent_id=parent_id)
     else:
-        groups = CategoryGroup.objects.filter(
-            is_active=True, sections__is_active=True, sections__parent__isnull=True
-        ).distinct().order_by("order", "name_uk")
+        groups = (
+            CategoryGroup.objects.filter(is_active=True, sections__is_active=True, sections__parent__isnull=True)
+            .distinct()
+            .order_by("order", "name_uk")
+        )
         items = [(-g.id, g.label(lang)) for g in groups]
         loose = _sections().exclude(group__is_active=True).order_by("order", "name_uk")
         return items + [(cat.id, cat.label(lang)) for cat in loose]
@@ -219,6 +225,7 @@ def category_info(cat_id, lang):
 
 
 # --- поиск --------------------------------------------------------------------------
+
 
 def site_url(path=""):
     """Ссылка на сайт для кнопок. Только https: кнопку с localhost Telegram отклонит вместе с сообщением."""
@@ -249,7 +256,7 @@ def _page(qs, page, title):
     page = min(max(0, page), pages - 1)
     rows = qs.order_by("-priority", "-rating_avg", "name").values_list(
         "id", "name", "priority", "is_verified", "rating_avg", "rating_count"
-    )[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
+    )[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
     items = [(row[0], list_label(*row[1:])) for row in rows]
     return ListPage(title=title, items=items, total=total, page=page, pages=pages)
 
@@ -299,12 +306,10 @@ def search(query, city_id, page, lang):
 
 # --- карточки -----------------------------------------------------------------------
 
+
 def _business(bid):
     return (
-        Business.objects.select_related("category", "city")
-        .prefetch_related("photos", "videos")
-        .filter(id=bid)
-        .first()
+        Business.objects.select_related("category", "city").prefetch_related("photos", "videos").filter(id=bid).first()
     )
 
 
@@ -412,9 +417,12 @@ def preview_card(data, lang):
 def admin_card(bid, edited=False):
     """Карточка для модерации: описание в оригинале, шапка с номером заявки и автором."""
     lang = settings.ADMIN_LANGUAGE
-    business = Business.objects.select_related("category", "category__parent", "city", "owner").prefetch_related(
-        "photos", "videos"
-    ).filter(id=bid).first()
+    business = (
+        Business.objects.select_related("category", "category__parent", "city", "owner")
+        .prefetch_related("photos", "videos")
+        .filter(id=bid)
+        .first()
+    )
     if not business:
         return None
     card = _card(business, lang, description=business.source_description())
@@ -431,6 +439,7 @@ def admin_card(bid, edited=False):
 
 
 # --- анкета и модерация ------------------------------------------------------------
+
 
 @sync_to_async
 def create_business(owner_id, data, lang):
@@ -456,10 +465,16 @@ def create_business(owner_id, data, lang):
         business.set_description(data["description"], lang)
         business.save()
         BusinessPhoto.objects.bulk_create(
-            [BusinessPhoto(business=business, file_id=fid, order=i) for i, fid in enumerate(data.get("photos", [])[:MAX_PHOTOS])]
+            [
+                BusinessPhoto(business=business, file_id=fid, order=i)
+                for i, fid in enumerate(data.get("photos", [])[:MAX_PHOTOS])
+            ]
         )
         BusinessVideo.objects.bulk_create(
-            [BusinessVideo(business=business, file_id=fid, order=i) for i, fid in enumerate(data.get("videos", [])[:MAX_VIDEOS])]
+            [
+                BusinessVideo(business=business, file_id=fid, order=i)
+                for i, fid in enumerate(data.get("videos", [])[:MAX_VIDEOS])
+            ]
         )
     return business.id
 
@@ -515,6 +530,7 @@ def retry_admin_notification(bid):
 
 # --- «Мои заведения» ---------------------------------------------------------------
 
+
 @sync_to_async
 def my_businesses(owner_id):
     return list(Business.objects.filter(owner_id=owner_id).order_by("-created_at").values_list("id", "name", "status"))
@@ -568,6 +584,7 @@ def update_field(bid, owner_id, field_name, value, lang):
 
 # --- отзывы ---------------------------------------------------------------------------
 
+
 @sync_to_async
 def review_target(bid, user_id):
     """Можно ли пользователю оценить заведение: None — заведения нет; иначе dict с флагами."""
@@ -598,12 +615,14 @@ def list_reviews(bid, limit=5):
 
 # --- вход на сайт --------------------------------------------------------------------
 
+
 @sync_to_async
 def confirm_login(token, user_id):
     return SiteLogin.confirm(token, user_id)
 
 
 # --- фото и видео, загруженные на сайте ---------------------------------------------
+
 
 @sync_to_async
 def save_media_file_ids(photo_ids, video_ids):

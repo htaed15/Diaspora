@@ -1,5 +1,6 @@
 """«Мои объявления» в боте-помощнике: список со статусами, продление, скрыть / показать, ссылки на сайт.
 Сама анкета и её правка — на сайте, в кабинете."""
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -36,8 +37,11 @@ async def _show_card(message: Message, user: db.UserCtx, lang: str, business_id:
         await safe_edit(message, t(lang, "listing_gone"))
         return
     markup = kb.my_listing(
-        item, lang, LISTING_DAYS,
-        view_url=db.site_url(f"/b/{business_id}/"), edit_url=db.site_url(f"/my/{business_id}/edit/"),
+        item,
+        lang,
+        LISTING_DAYS,
+        view_url=db.site_url(f"/b/{business_id}/"),
+        edit_url=db.site_url(f"/my/{business_id}/edit/"),
     )
     await safe_edit(message, notices.my_listing_text(item, lang), markup)
 

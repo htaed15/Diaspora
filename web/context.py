@@ -15,7 +15,8 @@ from .texts import all_texts, tr
 
 
 def _assets_version():
-    """Метка для ссылок на site.css и site.js: после обновления сайта браузер берёт свежие файлы, а не старые из памяти."""
+    """Метка для ссылок на site.css и site.js: после обновления сайта браузер берёт свежие файлы, а не старые из
+    памяти."""
     folder = Path(__file__).resolve().parent / "static" / "web"
     try:
         return str(int(max((folder / name).stat().st_mtime for name in ("site.css", "site.js", "form.js"))))
@@ -31,7 +32,9 @@ def site(request):
         params = request.GET.copy()
         params["lang"] = code
         params.pop("page", None)
-        lang_links.append({"code": code, "label": LANG_NAMES[code], "url": "?" + params.urlencode(), "active": code == lang})
+        lang_links.append(
+            {"code": code, "label": LANG_NAMES[code], "url": "?" + params.urlencode(), "active": code == lang}
+        )
     return {
         "lang": lang,
         "T": all_texts(lang, settings.PROJECT_NAME),
@@ -87,36 +90,42 @@ class CatalogMenu:
         by_group = defaultdict(list)
         for s in categories:
             if s.parent_id is None and s.is_active:
-                by_group[s.group_id].append({
-                    "slug": s.slug,
-                    "label": s.get_name(self.lang),
-                    "count": main.get(s.id, 0) + in_children[s.id],
-                    "subs": [
-                        {"slug": c.slug, "label": c.get_name(self.lang), "count": counts.get(c.id, 0)}
-                        for c in children[s.id]
-                    ],
-                })
+                by_group[s.group_id].append(
+                    {
+                        "slug": s.slug,
+                        "label": s.get_name(self.lang),
+                        "count": main.get(s.id, 0) + in_children[s.id],
+                        "subs": [
+                            {"slug": c.slug, "label": c.get_name(self.lang), "count": counts.get(c.id, 0)}
+                            for c in children[s.id]
+                        ],
+                    }
+                )
         result = []
         shown = set()
         for g in CategoryGroup.objects.filter(is_active=True).order_by("order", "name_uk"):
             sections = by_group.get(g.id)
             if sections:
                 shown.add(g.id)
-                result.append({
-                    "slug": g.slug,
-                    "label": g.get_name(self.lang),
-                    "count": sum(x["count"] for x in sections),
-                    "sections": sections,
-                })
+                result.append(
+                    {
+                        "slug": g.slug,
+                        "label": g.get_name(self.lang),
+                        "count": sum(x["count"] for x in sections),
+                        "sections": sections,
+                    }
+                )
         # разделы без надраздела (или в выключенном) — в конце, в «Другом»
         loose = [x for group_id, sections in by_group.items() if group_id not in shown for x in sections]
         if loose:
-            result.append({
-                "slug": "",
-                "label": tr(self.lang, "cat_other"),
-                "count": sum(x["count"] for x in loose),
-                "sections": loose,
-            })
+            result.append(
+                {
+                    "slug": "",
+                    "label": tr(self.lang, "cat_other"),
+                    "count": sum(x["count"] for x in loose),
+                    "sections": loose,
+                }
+            )
         return result
 
 

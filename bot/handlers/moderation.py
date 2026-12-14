@@ -1,5 +1,6 @@
 """Кнопки «Одобрить» / «Отклонить» в заявках. Отклонение — с причиной: типовая кнопкой или своя текстом.
 Уведомление владельцу, перевод и пост в каналы делает воркер — так одинаково работают решения из бота и из админки."""
+
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -59,7 +60,9 @@ async def on_moderate(callback: CallbackQuery, callback_data: kb.ModCb, user: db
         elif action == "back":
             await state.clear()
             await callback.answer()
-            await set_markup(callback.message, _with_links(callback.message, kb.moderation(bid, lang, live=review == "live")))
+            await set_markup(
+                callback.message, _with_links(callback.message, kb.moderation(bid, lang, live=review == "live"))
+            )
         else:
             await state.set_state(ModForm.reason)
             await state.update_data(mod_business=bid)
