@@ -4,7 +4,7 @@ rem Secrets (.env), the local database and deploy.cfg are in .gitignore and neve
 rem The scripts live in scripts\windows and work from the project root.
 cd /d "%~dp0..\.."
 where git >nul 2>&1 || (echo [!] git not found. Install Git for Windows: https://git-scm.com/download/win & pause & exit /b 1)
-if not exist .git (echo [!] This folder is not a git repository. Send this text to Claude. & pause & exit /b 1)
+if not exist .git (echo [!] This folder is not a git repository. & pause & exit /b 1)
 
 rem If one of these was ever added by mistake, take it out of the repository (the file itself stays on disk).
 git rm -r --cached --quiet --ignore-unmatch .env db.sqlite3 deploy.cfg >nul 2>&1
@@ -28,6 +28,6 @@ exit /b 0
 
 :fail
 echo.
-echo [!] Something failed above. Copy the error text and send it to Claude.
+echo [!] Something failed above. The error text is right above this line.
 pause
 exit /b 1

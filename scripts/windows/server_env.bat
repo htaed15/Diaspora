@@ -1,7 +1,6 @@
 @echo off
 rem Open the server settings file (/root/diaspora/.env) in an editor on the server.
-rem You type or paste the secret values yourself; nothing from this file is saved on this computer
-rem and Claude never sees it.
+rem You type or paste the secret values yourself; nothing from this file is saved on this computer.
 rem The scripts live in scripts\windows and work from the project root.
 cd /d "%~dp0..\.."
 
@@ -29,7 +28,7 @@ echo     exit            Ctrl+X
 echo.
 pause
 ssh -t root@%SERVER% "nano /root/diaspora/.env"
-if errorlevel 1 (echo. & echo [!] The editor did not open or closed with an error. Copy the text above and send it to Claude. & pause & exit /b 1)
+if errorlevel 1 (echo. & echo [!] The editor did not open or closed with an error. The error text is right above this line. & pause & exit /b 1)
 
 echo.
 echo Closed. If you changed something, run deploy.bat now so the server starts using it.

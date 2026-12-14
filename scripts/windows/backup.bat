@@ -1,7 +1,7 @@
 @echo off
 rem Copy the database and the uploaded photos from the server to this computer (folder backups\DATE).
 rem The server keeps its own nightly copies too, but they live on the same server: if the server dies, so do they.
-rem Run it once a week. How to restore a copy: see the file about the server (ZAPUSK_NA_SERVERE).
+rem Run it once a week. How to restore a copy: see docs\deploy-server.ru.md.
 rem The scripts live in scripts\windows and work from the project root.
 cd /d "%~dp0..\.."
 
@@ -37,7 +37,7 @@ exit /b 0
 
 :fail
 echo.
-echo [!] The copy did not work. Copy the error text above and send it to Claude.
+echo [!] The copy did not work. The error text is right above this line.
 if "%1"=="auto" exit /b 1
 pause
 exit /b 1

@@ -130,7 +130,7 @@ start_app() {
     else
         echo
         echo "[!] Caddyfile не прошёл проверку — веб-сервер оставлен на прежних настройках, сайт работает."
-        echo "    Отправьте эти строки Claude:"
+        echo "    Последние строки проверки:"
         tail -n 12 /tmp/caddy-check.log
     fi
     docker image prune -f >/dev/null 2>&1 || true

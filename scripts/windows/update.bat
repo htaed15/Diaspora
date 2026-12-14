@@ -24,6 +24,6 @@ exit /b 0
 
 :fail
 echo.
-echo [!] Something failed above. Copy the error text and send it to Claude.
+echo [!] Something failed above. The error text is right above this line.
 pause
 exit /b 1
