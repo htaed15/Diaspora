@@ -9,3 +9,11 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "SIM"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["bot", "catalog", "core", "web"]
+
+[tool.ruff.lint.per-file-ignores]
+# Словари текстов и данные каталога: длинные строки там — готовые фразы на трёх языках,
+# перенос посреди фразы только мешает их читать и править.
+"web/texts.py" = ["E501"]
+"bot/texts.py" = ["E501"]
+"catalog/seed_data.py" = ["E501"]
+"catalog/places_hu.py" = ["E501"]
