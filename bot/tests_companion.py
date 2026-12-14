@@ -4,9 +4,11 @@
 
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest import mock
 
 from asgiref.sync import async_to_sync
 from django.core.management import call_command
+from django.db import connections
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -788,3 +790,27 @@ class TranslationRetryTest(TestCase):
         hidden = self.listing("Скрытый")
         Business.objects.filter(pk=hidden.pk).update(status="hidden", translation_status="failed")
         self.assertEqual(run(worker._requeue_failed_translations, force=True), 0)
+
+
+class StaleConnectionsTest(TestCase):
+    """Бот и воркер закрывают протухшие соединения, но не соединение с открытой транзакцией."""
+
+    def test_connection_inside_a_transaction_is_left_alone(self):
+        wrapper = connections["default"]
+        self.assertTrue(wrapper.in_atomic_block)  # каждый тест идёт в своей транзакции
+        with mock.patch.object(wrapper, "close_if_unusable_or_obsolete") as close:
+            db.close_stale_connections()
+        close.assert_not_called()
+
+    def test_idle_connection_is_checked(self):
+        wrapper = connections["default"]
+        with (
+            mock.patch.object(wrapper, "in_atomic_block", False),
+            mock.patch.object(wrapper, "close_if_unusable_or_obsolete") as close,
+        ):
+            db.close_stale_connections()
+        close.assert_called_once_with()
+
+    def test_database_still_answers_after_the_bot_meets_a_user(self):
+        user = run(db.ensure_user, 4242, "olena", "Олена")
+        self.assertEqual(TelegramUser.objects.get(telegram_id=4242).id, user.id)
