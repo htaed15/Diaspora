@@ -6,6 +6,7 @@
 5) в режиме бота-помощника (BOT_MODE=auth): рассылает новые объявления подписчикам разделов, напоминает о событиях,
    просит оценку после обращения, присылает админам жалобы, заявки на продвижение и сводку за неделю.
 Всё состояние хранится в базе, поэтому воркер можно перезапускать в любой момент."""
+
 import asyncio
 import logging
 import time
@@ -49,6 +50,7 @@ TranslationStatus = Business.TranslationStatus
 
 
 # --- синхронная часть (ORM) ---------------------------------------------------------
+
 
 @sync_to_async
 def _pending_translations(limit=10):
@@ -99,7 +101,9 @@ def _note_translation_result(error):
 @sync_to_async
 def _pending_owner_notifications(limit=20):
     qs = (
-        Business.objects.filter(owner_notified=False, owner__isnull=False, status__in=[Status.APPROVED, Status.REJECTED])
+        Business.objects.filter(
+            owner_notified=False, owner__isnull=False, status__in=[Status.APPROVED, Status.REJECTED]
+        )
         .select_related("owner")
         .order_by("updated_at")[:limit]
     )
@@ -237,6 +241,7 @@ def _post_result(post_id, message_id=None, error=None):
 
 # --- асинхронная часть ---------------------------------------------------------------
 
+
 async def process_translations(translator):
     for business_id, source, text, missing in await _pending_translations():
         translations = {}
@@ -305,10 +310,13 @@ async def send_posts(bot):
 
 # --- заявки и отзывы с сайта -----------------------------------------------------------
 
+
 @sync_to_async
 def _pending_admin_notifications(limit=10):
     # ждут решения или уже опубликованы без проверки (PREMODERATION=0) — карточка админам нужна и тем, и другим
-    qs = Business.objects.filter(admin_notified=False, status__in=[Status.PENDING, Status.APPROVED]).order_by("updated_at")[:limit]
+    qs = Business.objects.filter(admin_notified=False, status__in=[Status.PENDING, Status.APPROVED]).order_by(
+        "updated_at"
+    )[:limit]
     return [(b.id, _is_edit(b)) for b in qs]
 
 
@@ -342,8 +350,15 @@ def _pending_review_notifications(limit=20):
         .order_by("updated_at")[:limit]
     )
     return [
-        (r.id, r.business.owner.chat, r.business.owner.language or "uk", r.business.name, r.rating, r.text,
-         r.business.owner.is_blocked)
+        (
+            r.id,
+            r.business.owner.chat,
+            r.business.owner.language or "uk",
+            r.business.name,
+            r.rating,
+            r.text,
+            r.business.owner.is_blocked,
+        )
         for r in qs
     ]
 
@@ -358,7 +373,9 @@ async def notify_owners_about_reviews(bot):
         if not blocked:
             quote = f"\n«{escape(text[:500])}»" if text else ""
             try:
-                await bot.send_message(chat_id, t(lang, "notify_review", name=escape(name), stars=stars(rating), text=quote))
+                await bot.send_message(
+                    chat_id, t(lang, "notify_review", name=escape(name), stars=stars(rating), text=quote)
+                )
             except TelegramRetryAfter as error:
                 await asyncio.sleep(error.retry_after)
                 return
@@ -379,18 +396,20 @@ def _expiring_listings(limit=20):
     """Вакансии и жильё, которые через два дня (или уже) перестанут показываться, — владелец ещё не предупреждён."""
     qs = (
         Business.objects.filter(
-            status=Status.APPROVED, expiry_notified=False, owner__isnull=False,
-            expires_at__isnull=False, expires_at__lte=timezone.now() + EXPIRY_NOTICE,
+            status=Status.APPROVED,
+            expiry_notified=False,
+            owner__isnull=False,
+            expires_at__isnull=False,
+            expires_at__lte=timezone.now() + EXPIRY_NOTICE,
         )
         .filter(
-            models.Q(category__group__kind__in=kinds.EXPIRING) | models.Q(category__parent__group__kind__in=kinds.EXPIRING)
+            models.Q(category__group__kind__in=kinds.EXPIRING)
+            | models.Q(category__parent__group__kind__in=kinds.EXPIRING)
         )
         .select_related("owner")
         .order_by("expires_at")[:limit]
     )
-    return [
-        (b.id, b.owner.chat, b.owner.language or "uk", b.name, b.expires_at, b.owner.is_blocked) for b in qs
-    ]
+    return [(b.id, b.owner.chat, b.owner.language or "uk", b.name, b.expires_at, b.owner.is_blocked) for b in qs]
 
 
 @sync_to_async
@@ -406,7 +425,11 @@ async def notify_owners_about_expiry(bot):
             if settings.BOT_MODE == "full" or isinstance(chat_id, str):  # в письме кнопки «Продлить» нет — даём ссылку
                 markup = None
                 text = t(
-                    lang, "notify_expiring", name=escape(name), date=date, days=LISTING_DAYS,
+                    lang,
+                    "notify_expiring",
+                    name=escape(name),
+                    date=date,
+                    days=LISTING_DAYS,
                     link=f"\n{cabinet}" if cabinet else "",
                 )
             else:
@@ -518,9 +541,7 @@ async def send_subscription_news(bot):
     for item in await store.next_subscription_batch():
         for recipient in item["recipients"]:
             lang, card = recipient["lang"], recipient["card"]
-            text = notices.listing_message(
-                card, lang, header=t(lang, "sub_new_item", label=escape(recipient["label"]))
-            )
+            text = notices.listing_message(card, lang, header=t(lang, "sub_new_item", label=escape(recipient["label"])))
             markup = kb.new_listing(lang, site_url(card["path"]), recipient["subscription_id"])
             if not await _deliver(bot, recipient["chat_id"], text, markup, "Объявление по подписке"):
                 return  # отправленным оно повторно не уйдёт: у их подписок уже стоит отметка
@@ -535,7 +556,10 @@ async def send_event_reminders(bot):
             lang = reminder["lang"]
             place = ", ".join(part for part in (reminder["address"], reminder["city"]) if part)
             text = t(
-                lang, "rem_notice", name=escape(reminder["name"]), when=escape(reminder["when"]),
+                lang,
+                "rem_notice",
+                name=escape(reminder["name"]),
+                when=escape(reminder["when"]),
                 place=f"\n{t(lang, 'label_place')} {escape(place)}" if place else "",
             )
             markup = kb.url_button(t(lang, "btn_view_site"), site_url(reminder["path"]))
@@ -585,14 +609,21 @@ async def remind_partners(bot):
         if partner["owner_chat"]:
             lang = partner["owner_lang"]
             text = t(
-                lang, "partner_ending_owner", name=escape(partner["name"]),
-                date=kinds.day_text(_as_moment(partner["until"]), lang), contact=contact,
+                lang,
+                "partner_ending_owner",
+                name=escape(partner["name"]),
+                date=kinds.day_text(_as_moment(partner["until"]), lang),
+                contact=contact,
             )
             if not await _deliver(bot, partner["owner_chat"], text, note="Напоминание о партнёрстве"):
                 return
         text = t(
-            admin_lang, "partner_ending_admin", id=partner["id"], name=escape(partner["name"]),
-            date=kinds.day_text(_as_moment(partner["until"]), admin_lang), owner=escape(partner["owner"]),
+            admin_lang,
+            "partner_ending_admin",
+            id=partner["id"],
+            name=escape(partner["name"]),
+            date=kinds.day_text(_as_moment(partner["until"]), admin_lang),
+            owner=escape(partner["owner"]),
         )
         if not await _deliver_to_admins(bot, text, note="Напоминание о партнёрстве"):
             return
@@ -612,14 +643,21 @@ async def remind_verified(bot):
         if item["owner_chat"]:
             lang = item["owner_lang"]
             text = t(
-                lang, "verified_ending_owner", name=escape(item["name"]),
-                date=kinds.day_text(_as_moment(item["until"]), lang), contact=contact,
+                lang,
+                "verified_ending_owner",
+                name=escape(item["name"]),
+                date=kinds.day_text(_as_moment(item["until"]), lang),
+                contact=contact,
             )
             if not await _deliver(bot, item["owner_chat"], text, note="Напоминание о знаке «Проверено»"):
                 return
         text = t(
-            admin_lang, "verified_ending_admin", id=item["id"], name=escape(item["name"]),
-            date=kinds.day_text(_as_moment(item["until"]), admin_lang), owner=escape(item["owner"]),
+            admin_lang,
+            "verified_ending_admin",
+            id=item["id"],
+            name=escape(item["name"]),
+            date=kinds.day_text(_as_moment(item["until"]), admin_lang),
+            owner=escape(item["owner"]),
         )
         if not await _deliver_to_admins(bot, text, note="Напоминание о знаке «Проверено»"):
             return
@@ -704,7 +742,14 @@ def _owner_reports_due(limit=20):
         .order_by("approved_at")[:limit]
     )
     return [
-        (b.id, b.owner.telegram_id, b.owner.language or "uk", b.name, b.views_count, b.views_count - b.views_at_last_report)
+        (
+            b.id,
+            b.owner.telegram_id,
+            b.owner.language or "uk",
+            b.name,
+            b.views_count,
+            b.views_count - b.views_at_last_report,
+        )
         for b in qs
     ]
 
@@ -716,7 +761,9 @@ def _mark_reported(business_id, total):
 
 async def send_owner_reports(bot):
     for business_id, chat_id, lang, name, total, views in await _owner_reports_due():
-        text = t(lang, "owner_report", days=settings.OWNER_REPORT_DAYS, name=escape(name), views=max(views, 0), total=total)
+        text = t(
+            lang, "owner_report", days=settings.OWNER_REPORT_DAYS, name=escape(name), views=max(views, 0), total=total
+        )
         if settings.SUPPORT_CONTACT:
             text += "\n" + t(lang, "owner_report_upsell", contact=escape(settings.SUPPORT_CONTACT))
         try:

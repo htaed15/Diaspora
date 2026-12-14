@@ -1,5 +1,6 @@
 """Вход на сайт через бота. Пользователь сайта — это TelegramUser; Django-пользователи
 (django.contrib.auth) остаются только для админки."""
+
 from functools import wraps
 from urllib.parse import urlencode
 
@@ -28,7 +29,9 @@ def log_out(request):
 
 
 def safe_next(request, value, default="/"):
-    if value and url_has_allowed_host_and_scheme(value, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+    if value and url_has_allowed_host_and_scheme(
+        value, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
         return value
     return default
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """Точка входа Django: миграции, админка, бот (runbot), воркер (runworker)."""
+
 import os
 import sys
 

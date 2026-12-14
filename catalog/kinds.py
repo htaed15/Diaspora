@@ -1,6 +1,7 @@
 """Типы анкет: что дополнительно спрашиваем у вакансии, события, жилья и туристического места
 и как это показываем. Общие поля (название, описание, адрес, контакты, фото) одинаковы для всех;
 дополнительные лежат в Business.details, дата события — в Business.starts_at."""
+
 from datetime import date
 
 from django.utils import timezone, translation
@@ -51,13 +52,13 @@ FIELDS = {
 }
 
 # Каким типам нужны общие поля анкеты
-WITH_LANGUAGES = {BUSINESS}          # «Языки обслуживания» и «Как обслуживают без языка»
+WITH_LANGUAGES = {BUSINESS}  # «Языки обслуживания» и «Как обслуживают без языка»
 WITH_HOURS = {BUSINESS, JOB, EVENT, PLACE}
 CONTACT_REQUIRED = {BUSINESS, JOB, EVENT, HOUSING}  # у туристического места контактов может не быть
-ADDRESS_REQUIRED = {PLACE}           # место без точки на карте бесполезно
+ADDRESS_REQUIRED = {PLACE}  # место без точки на карте бесполезно
 WITH_REVIEWS = {BUSINESS, EVENT, PLACE}
-EXPIRING = {JOB, HOUSING}            # показываются LISTING_DAYS дней, потом владелец продлевает
-WITH_SPEAKS_FILTER = {BUSINESS}      # фильтр «Говорят» в списке
+EXPIRING = {JOB, HOUSING}  # показываются LISTING_DAYS дней, потом владелец продлевает
+WITH_SPEAKS_FILTER = {BUSINESS}  # фильтр «Говорят» в списке
 # поля, которые в анкете занимают всю строку, хотя по типу были бы в полстроки, и наоборот
 WIDE_FIELDS = {"employment"}
 NARROW_FIELDS = {"deposit", "floor"}
@@ -68,7 +69,11 @@ NBSP = "\u00a0"  # неразрывный пробел: «350 000 Ft» не пе
 
 TEXTS = {
     # --- выбор типа ---
-    "kind.business": {"uk": "Заклад, майстер або послуга", "ru": "Заведение, мастер или услуга", "en": "Business, specialist or service"},
+    "kind.business": {
+        "uk": "Заклад, майстер або послуга",
+        "ru": "Заведение, мастер или услуга",
+        "en": "Business, specialist or service",
+    },
     "kind.job": {"uk": "Вакансія", "ru": "Вакансия", "en": "Job"},
     "kind.event": {"uk": "Подія", "ru": "Событие", "en": "Event"},
     "kind.housing": {"uk": "Житло", "ru": "Жильё", "en": "Housing"},
@@ -112,7 +117,11 @@ TEXTS = {
         "en": "Title, for example: 2 rooms, District VII",
     },
     "name.place": {"uk": "Назва місця", "ru": "Название места", "en": "Place name"},
-    "hours.job": {"uk": "Графік роботи (необов'язково)", "ru": "График работы (необязательно)", "en": "Working hours (optional)"},
+    "hours.job": {
+        "uk": "Графік роботи (необов'язково)",
+        "ru": "График работы (необязательно)",
+        "en": "Working hours (optional)",
+    },
     "hours.event": {
         "uk": "Коли проходить, якщо без точної дати або повторюється. Наприклад: щочетверга о 19:00",
         "ru": "Когда проходит, если без точной даты или повторяется. Например: каждый четверг в 19:00",
@@ -123,7 +132,11 @@ TEXTS = {
         "ru": "Ссылка на билеты или страницу события (необязательно)",
         "en": "Link to tickets or the event page (optional)",
     },
-    "address.place": {"uk": "Адреса або назва місця на карті", "ru": "Адрес или название места на карте", "en": "Address or the place name on the map"},
+    "address.place": {
+        "uk": "Адреса або назва місця на карті",
+        "ru": "Адрес или название места на карте",
+        "en": "Address or the place name on the map",
+    },
     "address.event": {"uk": "Де проходить: адреса", "ru": "Где проходит: адрес", "en": "Venue address"},
     "starts_at": {"uk": "Дата й час початку", "ru": "Дата и время начала", "en": "Start date and time"},
     "description.job": {
@@ -150,31 +163,63 @@ TEXTS = {
     "hours_label.job": {"uk": "Графік", "ru": "График", "en": "Schedule"},
     "hours_label.event": {"uk": "Розклад", "ru": "Расписание", "en": "Schedule"},
     # --- подписи дополнительных полей ---
-    "employer": {"uk": "Роботодавець (необов'язково)", "ru": "Работодатель (необязательно)", "en": "Employer (optional)"},
+    "employer": {
+        "uk": "Роботодавець (необов'язково)",
+        "ru": "Работодатель (необязательно)",
+        "en": "Employer (optional)",
+    },
     "salary_from": {"uk": "Зарплата від", "ru": "Зарплата от", "en": "Salary from"},
     "salary_to": {"uk": "Зарплата до", "ru": "Зарплата до", "en": "Salary to"},
     "salary_currency": {"uk": "Валюта", "ru": "Валюта", "en": "Currency"},
     "salary_period": {"uk": "За який період", "ru": "За какой период", "en": "Per"},
     "employment": {"uk": "Зайнятість", "ru": "Занятость", "en": "Employment"},
     "housing_provided": {"uk": "Житло надається", "ru": "Жильё предоставляется", "en": "Accommodation provided"},
-    "no_language_ok": {"uk": "Можна без знання місцевої мови", "ru": "Можно без знания местного языка", "en": "Local language not required"},
+    "no_language_ok": {
+        "uk": "Можна без знання місцевої мови",
+        "ru": "Можно без знания местного языка",
+        "en": "Local language not required",
+    },
     "is_free": {"uk": "Вхід вільний", "ru": "Вход свободный", "en": "Free entry"},
-    "event.price": {"uk": "Ціна квитка, наприклад: 5 000 Ft", "ru": "Цена билета, например: 5 000 Ft", "en": "Ticket price, for example: 5,000 Ft"},
-    "place.price": {"uk": "Ціна входу, наприклад: від 3 000 Ft", "ru": "Цена входа, например: от 3 000 Ft", "en": "Entry price, for example: from 3,000 Ft"},
+    "event.price": {
+        "uk": "Ціна квитка, наприклад: 5 000 Ft",
+        "ru": "Цена билета, например: 5 000 Ft",
+        "en": "Ticket price, for example: 5,000 Ft",
+    },
+    "place.price": {
+        "uk": "Ціна входу, наприклад: від 3 000 Ft",
+        "ru": "Цена входа, например: от 3 000 Ft",
+        "en": "Entry price, for example: from 3,000 Ft",
+    },
     "housing.price": {"uk": "Ціна", "ru": "Цена", "en": "Price"},
     "price_currency": {"uk": "Валюта", "ru": "Валюта", "en": "Currency"},
     "price_period": {"uk": "За що ціна", "ru": "За что цена", "en": "Price is"},
-    "deposit": {"uk": "Депозит, наприклад: 2 місяці", "ru": "Депозит, например: 2 месяца", "en": "Deposit, for example: 2 months"},
+    "deposit": {
+        "uk": "Депозит, наприклад: 2 місяці",
+        "ru": "Депозит, например: 2 месяца",
+        "en": "Deposit, for example: 2 months",
+    },
     "rooms": {"uk": "Кімнат", "ru": "Комнат", "en": "Rooms"},
     "area": {"uk": "Площа, м²", "ru": "Площадь, м²", "en": "Area, m²"},
     "floor": {"uk": "Поверх", "ru": "Этаж", "en": "Floor"},
     "available_from": {"uk": "Вільно з", "ru": "Свободно с", "en": "Available from"},
-    "utilities": {"uk": "Комунальні, наприклад: ≈ 35 000 Ft або включені", "ru": "Коммунальные, например: ≈ 35 000 Ft или включены", "en": "Utilities, for example: ≈ 35,000 Ft or included"},
+    "utilities": {
+        "uk": "Комунальні, наприклад: ≈ 35 000 Ft або включені",
+        "ru": "Коммунальные, например: ≈ 35 000 Ft или включены",
+        "en": "Utilities, for example: ≈ 35,000 Ft or included",
+    },
     "furnished": {"uk": "З меблями", "ru": "С мебелью", "en": "Furnished"},
     "kids_ok": {"uk": "Можна з дітьми", "ru": "Можно с детьми", "en": "Children welcome"},
     "pets_ok": {"uk": "Можна з тваринами", "ru": "Можно с животными", "en": "Pets allowed"},
-    "how_to_get": {"uk": "Як дістатися (необов'язково)", "ru": "Как добраться (необязательно)", "en": "How to get there (optional)"},
-    "duration": {"uk": "Скільки часу закласти, наприклад: 2 години", "ru": "Сколько времени заложить, например: 2 часа", "en": "Time to allow, for example: 2 hours"},
+    "how_to_get": {
+        "uk": "Як дістатися (необов'язково)",
+        "ru": "Как добраться (необязательно)",
+        "en": "How to get there (optional)",
+    },
+    "duration": {
+        "uk": "Скільки часу закласти, наприклад: 2 години",
+        "ru": "Сколько времени заложить, например: 2 часа",
+        "en": "Time to allow, for example: 2 hours",
+    },
     # --- варианты выбора ---
     "salary_period.month": {"uk": "на місяць", "ru": "в месяц", "en": "per month"},
     "salary_period.hour": {"uk": "за годину", "ru": "в час", "en": "per hour"},
@@ -274,6 +319,7 @@ def clean_details(kind, data):
 
 
 # --- показ ---
+
 
 def _digits(amount):
     return f"{int(amount):,}".replace(",", NBSP)

@@ -1,5 +1,6 @@
 """Публичный сайт-каталог: списки, страница объявления, карта. Объявления добавляются в кабинете (views_account.py).
 В режиме BOT_MODE=full у объявления есть ещё кнопка «Открыть в Telegram»."""
+
 from urllib.parse import urlencode, urlparse
 
 from django.conf import settings
@@ -38,6 +39,7 @@ PARTNERS_ROW = 30  # столько партнёров в ряду на глав
 
 # --- страна и город (см. web/location.py) ---------------------------------------------
 
+
 def _base(request):
     """Общий контекст страниц, которые показывают заведения выбранного места."""
     place = get_place(request)
@@ -65,6 +67,7 @@ def _published(ctx):
 
 
 # --- представление заведений для шаблонов --------------------------------------------
+
 
 def photo_url(photo):
     if photo.image:
@@ -142,6 +145,7 @@ def _group_url(kind, city_part):
 
 # --- страницы ---------------------------------------------------------------------------
 
+
 def home(request):
     ctx = _base(request)
     lang = ctx["lang"]
@@ -151,8 +155,11 @@ def home(request):
     # главная — для партнёров, заведений, рекламы, позже новостей; остальное — в своих надразделах.
     rows = []
     for title, kind, objects in (
-        ("home_events", kinds.EVENT,
-         _of_kinds(qs, [kinds.EVENT]).filter(starts_at__gte=timezone.now()).order_by("starts_at", "id")[:HOME_ROW]),
+        (
+            "home_events",
+            kinds.EVENT,
+            _of_kinds(qs, [kinds.EVENT]).filter(starts_at__gte=timezone.now()).order_by("starts_at", "id")[:HOME_ROW],
+        ),
     ):
         items = [_item(b, lang) for b in objects]
         if items:
@@ -160,7 +167,9 @@ def home(request):
     # Ниже — только заведения, мастера, услуги и перевозки (решение от 26.11.2026): туристических мест на
     # главной нет, они в своём надразделе. Партнёры — первым рядом, дальше «Проверено», потом новые.
     businesses = _of_kinds(qs, [kinds.BUSINESS])
-    page = Paginator(businesses.exclude(priority=2).order_by(*lf.ORDER_NEW), PAGE_SIZE).get_page(request.GET.get("page"))
+    page = Paginator(businesses.exclude(priority=2).order_by(*lf.ORDER_NEW), PAGE_SIZE).get_page(
+        request.GET.get("page")
+    )
     ctx.update(
         partners=[_item(b, lang) for b in businesses.filter(priority=2).order_by("-rating_avg", "name")[:PARTNERS_ROW]],
         rows=rows,
@@ -217,17 +226,27 @@ def _city_chips(qs, base, place, lang):
     # со страницы города «Все города» ведут через ?city=all: он забывает запомненный город,
     # иначе сайт тут же вернул бы посетителя обратно
     everywhere = base if place.city is None else f"{base}?city=all"
-    chips = [{"url": everywhere, "label": tr(lang, "city_all"), "count": sum(counts.values()), "active": place.city is None}]
+    chips = [
+        {"url": everywhere, "label": tr(lang, "city_all"), "count": sum(counts.values()), "active": place.city is None}
+    ]
     chips += [
-        {"url": f"{base}{c.slug}/", "label": c.get_name(lang), "count": counts[c.id],
-         "active": place.city is not None and c.id == place.city.id}
+        {
+            "url": f"{base}{c.slug}/",
+            "label": c.get_name(lang),
+            "count": counts[c.id],
+            "active": place.city is not None and c.id == place.city.id,
+        }
         for c in cities
     ]
     return chips
 
 
-EMPTY_TEXTS = {kinds.JOB: "nothing_job", kinds.EVENT: "nothing_event", kinds.HOUSING: "nothing_housing",
-               kinds.PLACE: "nothing_place"}
+EMPTY_TEXTS = {
+    kinds.JOB: "nothing_job",
+    kinds.EVENT: "nothing_event",
+    kinds.HOUSING: "nothing_housing",
+    kinds.PLACE: "nothing_place",
+}
 
 
 def _list_page(request, ctx, qs, ad_category_id=None, kind=kinds.BUSINESS, **extra):
@@ -314,7 +333,9 @@ def group(request, slug, city_slug=None):
 
 
 def category(request, slug, city_slug=None):
-    cat = get_object_or_404(Category.objects.select_related("parent", "parent__group", "group"), slug=slug, is_active=True)
+    cat = get_object_or_404(
+        Category.objects.select_related("parent", "parent__group", "group"), slug=slug, is_active=True
+    )
     base = f"/c/{cat.slug}/"
     moved = _place_from_path(request, base, city_slug)
     if moved:
@@ -326,12 +347,17 @@ def category(request, slug, city_slug=None):
     # чипы подразделов — только те, где есть объявления в выбранном месте (и открытый сейчас)
     counts = queries.category_counts(queries.in_category(_published(ctx), section.id))
     children = [
-        c for c in section.children.filter(is_active=True).order_by("order", "name_uk")
+        c
+        for c in section.children.filter(is_active=True).order_by("order", "name_uk")
         if counts.get(c.id) or c.id == cat.id
     ]
     city_part = place.city_part
-    chips = [{"url": f"/c/{section.slug}/{city_part}", "label": tr(lang, "all_in_section"), "active": cat.id == section.id}]
-    chips += [{"url": f"/c/{c.slug}/{city_part}", "label": c.get_name(lang), "active": c.id == cat.id} for c in children]
+    chips = [
+        {"url": f"/c/{section.slug}/{city_part}", "label": tr(lang, "all_in_section"), "active": cat.id == section.id}
+    ]
+    chips += [
+        {"url": f"/c/{c.slug}/{city_part}", "label": c.get_name(lang), "active": c.id == cat.id} for c in children
+    ]
     crumbs = _crumbs(lang, section.group, section, city_part)
     country_qs = queries.in_category(queries.published().filter(country=ctx["country"]), cat.id)
     return _list_page(
@@ -380,9 +406,14 @@ def business(request, pk):
     user = request.tg_user
     reviews = [
         {
-            "id": r.id, "stars": _stars(r.rating), "author": r.author_name(), "text": r.text, "date": r.created_at,
+            "id": r.id,
+            "stars": _stars(r.rating),
+            "author": r.author_name(),
+            "text": r.text,
+            "date": r.created_at,
             "mine": user is not None and r.author_id == user.id,  # на свой отзыв не жалуются
-            "reply": r.reply, "reply_at": r.reply_at,
+            "reply": r.reply,
+            "reply_at": r.reply_at,
         }
         for r in obj.reviews.filter(is_visible=True).select_related("author")[:30]
     ]
@@ -436,7 +467,8 @@ def business(request, pk):
         "remind_url": _companion_link(f"rem_{obj.id}") if remind else "",
         # нажатие на контакт считается в статистике владельца; вошедшего через неделю бот спросит, как всё прошло
         "contact_ping": not is_owner,
-        "og_image": absolute(request, photo_url(obj.photos.all()[0])) if obj.photos.all()
+        "og_image": absolute(request, photo_url(obj.photos.all()[0]))
+        if obj.photos.all()
         else (absolute(request, f"/b/{obj.id}/og.jpg?lang={lang}") if og.available() else ""),
         "complain_reasons": [(code, tr(lang, f"complain_{code}")) for code in COMPLAIN_REASONS],
         "complain_login_url": "/login/?" + urlencode({"next": f"/b/{obj.id}/"}),
@@ -452,7 +484,18 @@ def business(request, pk):
     return render(request, "web/business.html", ctx)
 
 
-BOT_AGENTS = ("bot", "crawl", "spider", "slurp", "facebookexternalhit", "preview", "whatsapp", "telegram", "curl", "python")
+BOT_AGENTS = (
+    "bot",
+    "crawl",
+    "spider",
+    "slurp",
+    "facebookexternalhit",
+    "preview",
+    "whatsapp",
+    "telegram",
+    "curl",
+    "python",
+)
 
 
 def is_bot_agent(request):
@@ -490,19 +533,25 @@ def _gone(request, obj):
     else:
         reason = "gone_removed"
     section = obj.category.parent or obj.category
-    response = render(request, "web/gone.html", {
-        "b": obj,
-        "reason": tr(lang, reason),
-        "items": similar_listings(obj, lang),
-        "section_url": f"/c/{section.slug}/",
-        "section_name": section.get_name(lang),
-        "crumbs": _crumbs(lang, section.group, section),
-        "noindex": True,
-    }, status=404 if reason == "gone_updating" else 410)
+    response = render(
+        request,
+        "web/gone.html",
+        {
+            "b": obj,
+            "reason": tr(lang, reason),
+            "items": similar_listings(obj, lang),
+            "section_url": f"/c/{section.slug}/",
+            "section_name": section.get_name(lang),
+            "crumbs": _crumbs(lang, section.group, section),
+            "noindex": True,
+        },
+        status=404 if reason == "gone_updating" else 410,
+    )
     return response
 
 
 # --- картинки-превью для ссылок ----------------------------------------------------------
+
 
 def absolute(request, path):
     """Полный адрес для превью ссылок: с доменом сайта из SITE_URL, если он задан."""
@@ -527,7 +576,11 @@ def _image_response(path):
 def og_card(obj, lang):
     """Текст картинки-превью объявления."""
     section = obj.category.parent or obj.category
-    parts = [section.group.get_name(lang) if section.group_id else "", obj.category.get_name(lang), obj.city.get_name(lang)]
+    parts = [
+        section.group.get_name(lang) if section.group_id else "",
+        obj.category.get_name(lang),
+        obj.city.get_name(lang),
+    ]
     badges = []
     colors = og.badge_colors()
     brand = settings.PROJECT_NAME
@@ -569,11 +622,14 @@ def og_site(request):
     listed = queries.published().values_list("country_id", flat=True).distinct()
     countries = [country.get_name(lang) for country in Country.objects.filter(is_active=True, id__in=listed)[:3]]
     card = {
-        "layout": "site", "brand": settings.PROJECT_NAME, "title": tr(lang, "hero_title"),
+        "layout": "site",
+        "brand": settings.PROJECT_NAME,
+        "title": tr(lang, "hero_title"),
         "country": " · ".join(countries) if len(countries) <= 2 else "",
         "stats": [tr(lang, "og_site_langs")],  # строка под заголовком: на каких языках сайт
         "topics": [group.label(lang) for group in CategoryGroup.objects.filter(is_active=True)[:8]],
-        "cta": tr(lang, "og_site_cta"), "domain": _domain(),
+        "cta": tr(lang, "og_site_cta"),
+        "domain": _domain(),
     }
     path = og.cached(f"site-{lang}", card)
     if path is None:
@@ -614,6 +670,7 @@ def not_found(request, exception=None):
 
 # --- карта и страницы -------------------------------------------------------------------
 
+
 def map_view(request):
     ctx = _base(request)
     lang = ctx["lang"]
@@ -622,7 +679,8 @@ def map_view(request):
     slug = request.GET.get("c", "")
     cat = (
         Category.objects.select_related("parent__group", "group").filter(slug=slug, is_active=True).first()
-        if slug else None
+        if slug
+        else None
     )
     group_slug = request.GET.get("g", "")
     grp = CategoryGroup.objects.filter(slug=group_slug, is_active=True).first() if group_slug and not cat else None
@@ -656,7 +714,9 @@ def map_view(request):
 
 def page(request, name):
     templates = {
-        "about": "web/about.html", "for-business": "web/for_business.html", "privacy": "web/privacy.html",
+        "about": "web/about.html",
+        "for-business": "web/for_business.html",
+        "privacy": "web/privacy.html",
         "rules": "web/rules.html",
     }
     if name not in templates:
@@ -692,8 +752,18 @@ def offers(request):
 
 # --- для поисковиков --------------------------------------------------------------------
 
+
 def robots_txt(request):
-    lines = ["User-agent: *", "Disallow: /my/", "Disallow: /login/", "Disallow: /go/", "Disallow: /search/", "Disallow: /tg/", "Disallow: /app/", "Disallow: /saved/"]
+    lines = [
+        "User-agent: *",
+        "Disallow: /my/",
+        "Disallow: /login/",
+        "Disallow: /go/",
+        "Disallow: /search/",
+        "Disallow: /tg/",
+        "Disallow: /app/",
+        "Disallow: /saved/",
+    ]
     if settings.SITE_URL.startswith("https://"):
         lines.append(f"Sitemap: {settings.SITE_URL.rstrip('/')}/sitemap.xml")
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; charset=utf-8")
@@ -741,9 +811,12 @@ def sitemap_xml(request):
     paths += [f"/b/{pk}/" for pk in published.order_by("-approved_at").values_list("id", flat=True)[:SITEMAP_LISTINGS]]
     entries = []
     for path in paths:
-        links = "".join(
-            f'<xhtml:link rel="alternate" hreflang="{code}" href="{base}{path}?lang={code}"/>' for code in LANGS
-        ) + f'<xhtml:link rel="alternate" hreflang="x-default" href="{base}{path}"/>'
+        links = (
+            "".join(
+                f'<xhtml:link rel="alternate" hreflang="{code}" href="{base}{path}?lang={code}"/>' for code in LANGS
+            )
+            + f'<xhtml:link rel="alternate" hreflang="x-default" href="{base}{path}"/>'
+        )
         for code in LANGS:
             entries.append(f"<url><loc>{base}{path}?lang={code}</loc>{links}</url>")
     body = "".join(entries)

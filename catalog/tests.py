@@ -1,11 +1,12 @@
 """Тесты моделей и команды seed_hu. Запуск: python manage.py test"""
+
 from datetime import timedelta
 
-from django.core.exceptions import ValidationError
-from django.core.management import call_command
 from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
@@ -63,7 +64,9 @@ class CatalogGroupsTest(TestCase):
     def test_market_is_removed_from_old_database(self):
         """Старая база с торговой площадкой: пустые разделы и демо удаляются,
         раздел с настоящим объявлением только скрывается вместе с надразделом."""
-        market = CategoryGroup.objects.create(slug="market", name_uk="Торговий майданчик", name_ru="Торговая площадка", order=8)
+        market = CategoryGroup.objects.create(
+            slug="market", name_uk="Торговий майданчик", name_ru="Торговая площадка", order=8
+        )
         empty = Category.objects.create(slug="market-clothes", name_uk="Одяг", group=market)
         demo_only = Category.objects.create(slug="market-electronics", name_uk="Електроніка", group=market)
         used = Category.objects.create(slug="free-stuff", name_uk="Віддам даром", group=market)
@@ -95,7 +98,9 @@ class CatalogGroupsTest(TestCase):
         """Старая база: «Перевозки» — раздел с подкатегориями. После seed — надраздел, раздел удалён."""
         old = Category.objects.create(slug="transport", name_uk="Перевезення", name_ru="Перевозки")
         trips = Category.objects.get(slug="to-ukraine")
-        Category.objects.filter(slug__in=["to-ukraine", "parcels", "taxi-transfer", "moving"]).update(parent=old, group=None)
+        Category.objects.filter(slug__in=["to-ukraine", "parcels", "taxi-transfer", "moving"]).update(
+            parent=old, group=None
+        )
         business = Business.objects.get(name="Демо: Перевезення Будапешт — Київ")
         business.category = old
         business.save()
@@ -143,7 +148,9 @@ class CatalogGroupsTest(TestCase):
         BotState.set("catalog_revision", 1)
         call_command("seed_hu", verbosity=0)
         castles = Category.objects.get(slug="castles")
-        self.assertEqual((castles.parent.slug, castles.group_id, castles.name_ru), ("attractions", None, "Замки и дворцы"))
+        self.assertEqual(
+            (castles.parent.slug, castles.group_id, castles.name_ru), ("attractions", None, "Замки и дворцы")
+        )
         sport = Category.objects.get(slug="sport")
         self.assertEqual((sport.parent_id, sport.group.slug), (None, "venues"))
         self.assertEqual(Category.objects.get(slug="food").name_ru, "Продукты и еда на заказ")
@@ -281,8 +288,16 @@ class ListingKindsTest(TestCase):
         self.assertEqual((kinds.card_fact(cafe, cafe.kind, "ru"), kinds.detail_rows(cafe, cafe.kind, "ru")), ("", []))
 
     def test_clean_details(self):
-        data = {"salary_from": None, "salary_to": None, "salary_currency": "HUF", "salary_period": "month",
-                "employment": "", "employer": "Kft", "housing_provided": False, "hack": "x"}
+        data = {
+            "salary_from": None,
+            "salary_to": None,
+            "salary_currency": "HUF",
+            "salary_period": "month",
+            "employment": "",
+            "employer": "Kft",
+            "housing_provided": False,
+            "hack": "x",
+        }
         self.assertEqual(kinds.clean_details("job", data), {"employer": "Kft"})
         self.assertEqual(kinds.clean_details("business", {"price": 5}), {})
         self.assertEqual(
@@ -333,7 +348,9 @@ class UserCitiesTest(TestCase):
         self.assertNotIn("vechesh", listed())
         self.assertEqual(listed()[-1], "other")
         self.assertIn("vechesh", [c.slug for c in services.listed_cities(keep_id=town.id)])
-        business = Business(country=hu, city=town, category=Category.objects.get(slug="barbers"), name="Барбер", phone="+36 1")
+        business = Business(
+            country=hu, city=town, category=Category.objects.get(slug="barbers"), name="Барбер", phone="+36 1"
+        )
         business.approve()
         business.save()
         self.assertIn("vechesh", listed())
@@ -488,7 +505,9 @@ class ReviewServiceTest(TestCase):
         self.assertIsNone(services.submit_review(self.business.id, self.client_user.id, "x", "", "ru"))
 
     def test_site_review_is_queued_for_owner(self):
-        result = services.submit_review(self.business.id, self.client_user.id, "4", "Хорошо", "ru", notify_owner_later=True)
+        result = services.submit_review(
+            self.business.id, self.client_user.id, "4", "Хорошо", "ru", notify_owner_later=True
+        )
         self.assertEqual(result["owner_chat"], 4001)
         review = Review.objects.get(business=self.business, author=self.client_user)
         self.assertFalse(review.owner_notified)
@@ -515,8 +534,13 @@ class CompanionTest(TestCase):
     def listing(self, name, category, city=None, owner=None, approve=True, **fields):
         city = city or self.budapest
         business = Business(
-            owner=owner, country=city.country, city=city, category=Category.objects.get(slug=category),
-            name=name, phone="+36 1 000 0000", **fields,
+            owner=owner,
+            country=city.country,
+            city=city,
+            category=Category.objects.get(slug=category),
+            name=name,
+            phone="+36 1 000 0000",
+            **fields,
         )
         for code in ("uk", "ru", "en"):  # описание есть на всех языках — перевод не нужен
             setattr(business, f"description_{code}", f"Описание: {name}")
@@ -752,7 +776,9 @@ class CompanionTest(TestCase):
     def test_too_many_complaints_a_day(self):
         from . import companion
 
-        ids = list(Business.objects.filter(status="approved").values_list("id", flat=True)[: companion.COMPLAINTS_PER_DAY + 1])
+        ids = list(
+            Business.objects.filter(status="approved").values_list("id", flat=True)[: companion.COMPLAINTS_PER_DAY + 1]
+        )
         results = [companion.add_complaint(self.reader.id, pk, "spam") for pk in ids]
         self.assertTrue(all(results[:-1]))
         self.assertIsNone(results[-1])
@@ -771,8 +797,10 @@ class CompanionTest(TestCase):
         self.assertEqual(companion.add_promo_request(self.owner.id, salon.id, "verified"), (request, False))
         self.assertEqual(companion.open_promo_requests(self.owner.id), {salon.id: {"verified"}})
         pending = companion.pending_promo_requests()
-        self.assertEqual([(p["kind"], p["name"], p["user"], p["username"]) for p in pending],
-                         [("verified", salon.name, "@oleg", "oleg")])
+        self.assertEqual(
+            [(p["kind"], p["name"], p["user"], p["username"]) for p in pending],
+            [("verified", salon.name, "@oleg", "oleg")],
+        )
         companion.mark_promo_notified(request.id)
         self.assertEqual(companion.pending_promo_requests(), [])
 
@@ -801,10 +829,14 @@ class CompanionTest(TestCase):
         Business.objects.filter(pk=job.pk).update(expires_at=timezone.now() - timedelta(hours=1), expiry_notified=True)
         items = {item["name"]: item for item in companion.owner_listings(self.owner.id, "ru")}
         self.assertEqual(set(items), {job.name, cafe.name})
-        self.assertEqual((items[job.name]["status"], items[job.name]["can_renew"], items[job.name]["is_public"]),
-                         ("expired", True, False))
-        self.assertEqual((items[cafe.name]["status"], items[cafe.name]["can_renew"], items[cafe.name]["can_hide"]),
-                         ("approved", False, True))
+        self.assertEqual(
+            (items[job.name]["status"], items[job.name]["can_renew"], items[job.name]["is_public"]),
+            ("expired", True, False),
+        )
+        self.assertEqual(
+            (items[cafe.name]["status"], items[cafe.name]["can_renew"], items[cafe.name]["can_hide"]),
+            ("approved", False, True),
+        )
         self.assertIsNone(companion.renew(self.reader.id, job.id))  # чужое
         self.assertIsNone(companion.renew(self.owner.id, cafe.id))  # у кафе нет срока показа
         until = companion.renew(self.owner.id, job.id)
@@ -868,7 +900,8 @@ class CompanionTest(TestCase):
         groups = {
             (b.category.group or b.category.parent.group).slug
             for b in Business.objects.filter(id__in=[item["id"] for item in top]).select_related(
-                "category__group", "category__parent__group")
+                "category__group", "category__parent__group"
+            )
         }
         self.assertEqual(groups, {"venues", "masters"})
         self.assertTrue(top[0]["is_partner"])  # без запроса — партнёры первыми
@@ -892,7 +925,9 @@ class MessengerLinksTest(TestCase):
     def test_links_only_for_marked_messengers(self):
         call_command("seed_hu", verbosity=0)
         business = Business(
-            city=City.objects.get(slug="budapest"), category=Category.objects.get(slug="hairdressers"), name="Салон",
+            city=City.objects.get(slug="budapest"),
+            category=Category.objects.get(slug="hairdressers"),
+            name="Салон",
             phone="+36 30 123 4567",
         )
         business.save()

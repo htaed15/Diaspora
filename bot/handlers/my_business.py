@@ -1,4 +1,5 @@
 """«Мои заведения»: статус, правка полей (с повторной модерацией), скрыть/показать."""
+
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
@@ -36,7 +37,9 @@ async def on_open(callback: CallbackQuery, callback_data: kb.MyCb, user: db.User
 @router.callback_query(kb.MyCb.filter(F.action == "edit"))
 async def on_edit(callback: CallbackQuery, callback_data: kb.MyCb, user: db.UserCtx):
     await callback.answer()
-    await callback.message.answer(t(user.lang, "choose_field"), reply_markup=kb.edit_fields(callback_data.id, user.lang))
+    await callback.message.answer(
+        t(user.lang, "choose_field"), reply_markup=kb.edit_fields(callback_data.id, user.lang)
+    )
 
 
 @router.callback_query(kb.MyCb.filter(F.action.in_({"hide", "show"})))

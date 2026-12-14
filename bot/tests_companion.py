@@ -1,6 +1,7 @@
 """Тесты бота-помощника с базой, но без Telegram: обработчики вызываются напрямую,
 а вместо сообщений, кнопок и самого бота — простые записывающие заглушки.
 Запуск: python manage.py test bot"""
+
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -125,8 +126,13 @@ def run(handler, *args, **kwargs):
 
 
 @override_settings(
-    BOT_MODE="auth", SITE_URL="https://example.test", TELEGRAM_ADMIN_IDS=[ADMIN_ID], ADMIN_LANGUAGE="ru",
-    SITE_DEFAULT_LANG="ru", PROJECT_NAME="Diasporain", SUPPORT_CONTACT="@support",
+    BOT_MODE="auth",
+    SITE_URL="https://example.test",
+    TELEGRAM_ADMIN_IDS=[ADMIN_ID],
+    ADMIN_LANGUAGE="ru",
+    SITE_DEFAULT_LANG="ru",
+    PROJECT_NAME="Diasporain",
+    SUPPORT_CONTACT="@support",
 )
 class CompanionBotTest(TestCase):
     @classmethod
@@ -155,7 +161,11 @@ class CompanionBotTest(TestCase):
     def pending(self, name, owner_language="uk"):
         owner = TelegramUser.objects.create(telegram_id=7100 + Business.objects.count(), language=owner_language)
         business = Business(
-            owner=owner, country=self.budapest.country, city=self.budapest, name=name, phone="+36 1 000 0000",
+            owner=owner,
+            country=self.budapest.country,
+            city=self.budapest,
+            name=name,
+            phone="+36 1 000 0000",
             category=Category.objects.get(slug="hairdressers"),
         )
         business.set_description("Стрижки и окрашивание", "ru")
@@ -174,9 +184,13 @@ class CompanionBotTest(TestCase):
         catalog, add, mine, my_subs, language = buttons(markup)
         self.assertEqual(catalog.web_app.url, "https://example.test/app/")  # сайт внутри Telegram, уже со входом
         # анкета тоже внутри Telegram: /app/ входит на сайт сам и открывает /my/new/
-        self.assertEqual((add.text, add.web_app.url), ("Додати оголошення", "https://example.test/app/?next=%2Fmy%2Fnew%2F"))
-        self.assertEqual([mine.callback_data, my_subs.callback_data, language.callback_data],
-                         [kb.MENU_MY, kb.MENU_SUBS, kb.MENU_LANG])
+        self.assertEqual(
+            (add.text, add.web_app.url), ("Додати оголошення", "https://example.test/app/?next=%2Fmy%2Fnew%2F")
+        )
+        self.assertEqual(
+            [mine.callback_data, my_subs.callback_data, language.callback_data],
+            [kb.MENU_MY, kb.MENU_SUBS, kb.MENU_LANG],
+        )
         self.assertEqual(bot.menu_buttons[0]["chat_id"], 5001)
         self.assertEqual(bot.menu_buttons[0]["menu_button"].web_app.url, "https://example.test/app/")
         # любое другое сообщение — та же подсказка с меню, без «каталога в чате»
@@ -284,7 +298,7 @@ class CompanionBotTest(TestCase):
         )
         bot = Bot()
         run(worker.notify_owners_about_expiry, bot)
-        (chat_id, text, markup), = bot.sent
+        ((chat_id, text, markup),) = bot.sent
         self.assertEqual(chat_id, 5012)
         self.assertIn("кнопкой ниже", text)
         renew = buttons(markup)[0]
@@ -300,16 +314,30 @@ class CompanionBotTest(TestCase):
     def test_reject_with_standard_reason(self):
         business = self.pending("Салон «Весна»", owner_language="uk")
         chat, moderator = self.person(ADMIN_ID)
-        card = kb.card([("Instagram", "https://instagram.com/vesna")], extra_rows=[kb.moderation_row(business.id, "ru")])
+        card = kb.card(
+            [("Instagram", "https://instagram.com/vesna")], extra_rows=[kb.moderation_row(business.id, "ru")]
+        )
         state = State()
-        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=card),
+            kb.ModCb(id=business.id, action="reject"),
+            moderator,
+            state,
+        )
         shown = chat.last[2]
         self.assertEqual(labels(shown)[0], "Instagram")  # ссылки объявления остались
         self.assertIn("Нет контактов", labels(shown))
         self.assertIn("Своя причина", labels(shown))
         self.assertEqual(Business.objects.get(pk=business.pk).status, "pending")  # пока ничего не решено
 
-        run(moderation.on_moderate, chat.press(reply_markup=shown), kb.ModCb(id=business.id, action="r_contacts"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=shown),
+            kb.ModCb(id=business.id, action="r_contacts"),
+            moderator,
+            state,
+        )
         business.refresh_from_db()
         self.assertEqual(business.status, "rejected")
         # владельцу причина уйдёт на его языке, админ видит её на своём
@@ -327,19 +355,45 @@ class CompanionBotTest(TestCase):
         chat, moderator = self.person(ADMIN_ID)
         state = State()
         card = kb.moderation(business.id, "ru")
-        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
-        run(moderation.on_moderate, chat.press(reply_markup=chat.last[2]), kb.ModCb(id=business.id, action="back"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=card),
+            kb.ModCb(id=business.id, action="reject"),
+            moderator,
+            state,
+        )
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=chat.last[2]),
+            kb.ModCb(id=business.id, action="back"),
+            moderator,
+            state,
+        )
         self.assertEqual(labels(chat.last[2]), ["Одобрить", "Отклонить"])
 
-        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="custom"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=card),
+            kb.ModCb(id=business.id, action="custom"),
+            moderator,
+            state,
+        )
         self.assertEqual(state.state, ModForm.reason)
         self.assertIn(f"#{business.id}", chat.last[1])
         run(moderation.on_custom_reason, chat.message("Фото  чужого салона,\nзамените на свои"), moderator, state)
         business.refresh_from_db()
-        self.assertEqual((business.status, business.reject_reason), ("rejected", "Фото чужого салона, замените на свои"))
+        self.assertEqual(
+            (business.status, business.reject_reason), ("rejected", "Фото чужого салона, замените на свои")
+        )
         self.assertIsNone(state.state)
         # повторное нажатие на старую кнопку ничего не меняет
-        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="approve"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=card),
+            kb.ModCb(id=business.id, action="approve"),
+            moderator,
+            state,
+        )
         self.assertEqual(Business.objects.get(pk=business.pk).status, "rejected")
         self.assertIn("уже рассмотрена", chat.texts("alert")[-1])
 
@@ -347,8 +401,14 @@ class CompanionBotTest(TestCase):
         import re
 
         from .texts import LANG_PROMPT, TEXTS
+
         emoji = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u26FF\u2700-\u27BF\u2B00-\u2BFF\u2300-\u23FF\uFE0F]")
-        found = {key: text for key, variants in TEXTS.items() for text in variants.values() if emoji.search(text.replace("✓", ""))}
+        found = {
+            key: text
+            for key, variants in TEXTS.items()
+            for text in variants.values()
+            if emoji.search(text.replace("✓", ""))
+        }
         self.assertEqual(found, {})
         self.assertIsNone(emoji.search(LANG_PROMPT))
 
@@ -362,7 +422,7 @@ class CompanionBotTest(TestCase):
         self.assertEqual((business.status, business.admin_notified), ("approved", False))
         bot = Bot()
         run(worker.notify_admins_about_site_listings, bot)
-        (chat_id, text, markup), = bot.sent
+        ((chat_id, text, markup),) = bot.sent
         self.assertEqual(chat_id, ADMIN_ID)
         self.assertIn(f"Новое объявление #{business.id} — уже на сайте", text)
         self.assertEqual(labels(markup)[-2:], ["Оставить", "Снять с сайта"])
@@ -372,7 +432,13 @@ class CompanionBotTest(TestCase):
         # «Оставить»: ничего не меняется, кнопки убираются
         chat, moderator = self.person(ADMIN_ID)
         state = State()
-        run(moderation.on_moderate, chat.press(reply_markup=markup), kb.ModCb(id=business.id, action="approve"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=markup),
+            kb.ModCb(id=business.id, action="approve"),
+            moderator,
+            state,
+        )
         self.assertEqual(Business.objects.get(pk=business.pk).status, "approved")
         self.assertIn("Оставлено на сайте", chat.last[1])
 
@@ -388,11 +454,29 @@ class CompanionBotTest(TestCase):
 
         # «Снять с сайта» с причиной: объявление отклонено, владелец узнаёт причину на своём языке
         card = bot.sent[-1][2]
-        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="reject"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=card),
+            kb.ModCb(id=business.id, action="reject"),
+            moderator,
+            state,
+        )
         self.assertIn("Не по правилам", labels(chat.last[2]))
-        run(moderation.on_moderate, chat.press(reply_markup=chat.last[2]), kb.ModCb(id=business.id, action="back"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=chat.last[2]),
+            kb.ModCb(id=business.id, action="back"),
+            moderator,
+            state,
+        )
         self.assertEqual(labels(chat.last[2]), ["Оставить", "Снять с сайта"])
-        run(moderation.on_moderate, chat.press(reply_markup=card), kb.ModCb(id=business.id, action="r_rules"), moderator, state)
+        run(
+            moderation.on_moderate,
+            chat.press(reply_markup=card),
+            kb.ModCb(id=business.id, action="r_rules"),
+            moderator,
+            state,
+        )
         business.refresh_from_db()
         self.assertEqual(business.status, "rejected")
         self.assertFalse(business.owner_notified)
@@ -560,8 +644,12 @@ class CompanionBotTest(TestCase):
         companion.subscribe(reader.id, "g", self.jobs.id, self.budapest.id)
         Subscription.objects.update(created_at=timezone.now() - timedelta(minutes=5))
         job = Business(
-            owner_id=owner_user.id, country=self.budapest.country, city=self.budapest, name="Бариста в кофейню",
-            category=Category.objects.get(slug="jobs-food"), phone="+36 1 111 1111",
+            owner_id=owner_user.id,
+            country=self.budapest.country,
+            city=self.budapest,
+            name="Бариста в кофейню",
+            category=Category.objects.get(slug="jobs-food"),
+            phone="+36 1 111 1111",
             details={"salary_from": 350000, "salary_currency": "HUF", "salary_period": "month"},
         )
         for code in ("uk", "ru", "en"):

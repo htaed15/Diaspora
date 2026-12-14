@@ -1,5 +1,6 @@
 """Поиск: по категориям и свободным текстом. Роутер подключается последним —
 его обработчик текста ловит всё, что не перехватили меню и анкеты."""
+
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext

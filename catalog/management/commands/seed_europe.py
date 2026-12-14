@@ -4,6 +4,7 @@
 в каталоге она появится сама, когда в ней будет первое опубликованное объявление. Страну, закрытую в админке,
 команда снова не открывает; названия и города, исправленные в админке, не трогает (кроме запуска с --update).
 """
+
 from django.core.management.base import BaseCommand
 
 from catalog.europe import EUROPE, OTHER_CITY
@@ -25,8 +26,12 @@ class Command(BaseCommand):
             country, created = Country.objects.get_or_create(
                 code=code,
                 defaults={
-                    "currency": currency, "name_uk": uk, "name_ru": ru, "name_en": en,
-                    "is_active": True, "order": NEW_COUNTRY_ORDER,
+                    "currency": currency,
+                    "name_uk": uk,
+                    "name_ru": ru,
+                    "name_en": en,
+                    "is_active": True,
+                    "order": NEW_COUNTRY_ORDER,
                 },
             )
             new_countries += created
@@ -41,9 +46,16 @@ class Command(BaseCommand):
                 country.save(update_fields=changed)
             # «Другой город» есть у каждой страны: через него автор вписывает город, которого нет в списке
             for order, (slug, c_uk, c_ru, c_en) in enumerate([*cities, OTHER_CITY] if cities else []):
-                defaults = {"name_uk": c_uk, "name_ru": c_ru, "name_en": c_en, "order": 999 if slug == "other" else order}
+                defaults = {
+                    "name_uk": c_uk,
+                    "name_ru": c_ru,
+                    "name_en": c_en,
+                    "order": 999 if slug == "other" else order,
+                }
                 city, city_created = City.objects.get_or_create(country=country, slug=slug, defaults=defaults)
                 new_cities += city_created
                 if update and not city_created:
                     City.objects.filter(pk=city.pk).update(**defaults)
-        self.stdout.write(f"Страны Европы: всего {len(EUROPE)}, новых стран — {new_countries}, новых городов — {new_cities}")
+        self.stdout.write(
+            f"Страны Европы: всего {len(EUROPE)}, новых стран — {new_countries}, новых городов — {new_cities}"
+        )

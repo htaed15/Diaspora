@@ -1,4 +1,5 @@
 """Анкета «Добавить заведение»: 11 шагов (фото и видео — на одном) → предпросмотр → заявка админам."""
+
 import asyncio
 from collections import defaultdict
 
@@ -46,6 +47,7 @@ async def start(message: Message, user: db.UserCtx, state: FSMContext):
 
 
 # --- шаги анкеты по порядку ---------------------------------------------------------
+
 
 async def ask_phone(message, user, state):
     await state.set_state(AddForm.phone)
@@ -114,7 +116,7 @@ async def on_category(callback: CallbackQuery, callback_data: kb.CatCb, user: db
         )
         return
     await state.update_data(category_id=info["id"])
-    await safe_edit(callback.message, escape(info['label']))
+    await safe_edit(callback.message, escape(info["label"]))
     await state.set_state(AddForm.city)
     await ask_city(callback.message, user, ctx="add")
 
@@ -330,6 +332,7 @@ async def on_restart(callback: CallbackQuery, user: db.UserCtx, state: FSMContex
 
 # --- неверный ввод на шагах анкеты -------------------------------------------------
 
+
 @router.message(StateFilter(AddForm.category, AddForm.city, AddForm.languages, AddForm.consent, AddForm.preview))
 async def on_expect_buttons(message: Message, user: db.UserCtx):
     await message.answer(t(user.lang, "err_buttons"))
@@ -340,6 +343,16 @@ async def on_expect_photo(message: Message, user: db.UserCtx):
     await message.answer(t(user.lang, "err_photo"), reply_markup=kb.done(user.lang))
 
 
-@router.message(StateFilter(AddForm.name, AddForm.city_name, AddForm.address, AddForm.phone, AddForm.links, AddForm.hours, AddForm.description))
+@router.message(
+    StateFilter(
+        AddForm.name,
+        AddForm.city_name,
+        AddForm.address,
+        AddForm.phone,
+        AddForm.links,
+        AddForm.hours,
+        AddForm.description,
+    )
+)
 async def on_expect_text(message: Message, user: db.UserCtx):
     await message.answer(t(user.lang, "err_text"))

@@ -3,6 +3,7 @@
 
 Поля вакансий и жилья лежат в Business.details (JSON). Их проверяем в Python, а не в базе: в админке их можно
 поправить руками, и неожиданное значение (текст вместо числа) просто не пройдёт фильтр, а не уронит страницу."""
+
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from urllib.parse import urlencode
@@ -91,10 +92,23 @@ class Choice:
 
     @property
     def active(self):
-        return any([
-            self.speaks, self.verified, self.rating, self.salary_min, self.no_language, self.with_housing,
-            self.price_max, self.rooms, self.kids, self.pets, self.furnished, self.when, self.free,
-        ])
+        return any(
+            [
+                self.speaks,
+                self.verified,
+                self.rating,
+                self.salary_min,
+                self.no_language,
+                self.with_housing,
+                self.price_max,
+                self.rooms,
+                self.kids,
+                self.pets,
+                self.furnished,
+                self.when,
+                self.free,
+            ]
+        )
 
 
 def read(params, kind, currency):
@@ -220,17 +234,35 @@ def form(choice, lang, params):
         "show_rating": choice.kind in kinds.WITH_REVIEWS,
         "show_free": choice.kind in (kinds.EVENT, kinds.PLACE),
         "currency": kinds.CURRENCY.get(choice.currency, choice.currency),
-        "speaks_options": [{"code": c, "label": SERVED_LANG_LABELS[c], "selected": c == choice.speaks} for c in SERVED_LANGS],
+        "speaks_options": [
+            {"code": c, "label": SERVED_LANG_LABELS[c], "selected": c == choice.speaks} for c in SERVED_LANGS
+        ],
         "sort_options": [{"code": s, "label": tr(lang, f"sort_{s}"), "selected": s == choice.sort} for s in sorts],
         "when_options": [{"code": w, "label": tr(lang, f"when_{w}"), "selected": w == choice.when} for w in WHEN],
-        "rooms_options": [{"code": r, "label": tr(lang, "rooms_min", n=r), "selected": r == choice.rooms} for r in ROOMS],
+        "rooms_options": [
+            {"code": r, "label": tr(lang, "rooms_min", n=r), "selected": r == choice.rooms} for r in ROOMS
+        ],
         "reset_url": "?" + urlencode(kept) if kept else "?",
     }
 
 
 def any_filter_param(params):
-    return bool(set(params) & {
-        "speaks", "verified", "rating", "salary", "nolang", "housing", "price", "rooms", "kids", "pets",
-        "furnished", "when", "free", "sort",
-    })
-
+    return bool(
+        set(params)
+        & {
+            "speaks",
+            "verified",
+            "rating",
+            "salary",
+            "nolang",
+            "housing",
+            "price",
+            "rooms",
+            "kids",
+            "pets",
+            "furnished",
+            "when",
+            "free",
+            "sort",
+        }
+    )

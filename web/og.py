@@ -5,6 +5,7 @@
 
 Готовые картинки лежат в MEDIA_ROOT/og/ и рисуются заново, только когда меняется их текст.
 Нужна библиотека Pillow; без неё превью нет (страницы работают как раньше)."""
+
 import hashlib
 import logging
 from io import BytesIO
@@ -35,7 +36,9 @@ DEEP = (16, 44, 150)  # тёмный край фона, текст на белы
 ACCENT = (255, 205, 86)  # выделенная строка заголовка
 SOFT = (214, 226, 255)  # второстепенный текст
 SCALE = 2  # визитка рисуется вдвое крупнее и уменьшается: края кругов и плашек получаются гладкими
-SITE_VERSION = "3"  # номер оформления визитки; стоит в адресе картинки, чтобы соцсети скачали новую, а не показали старую
+SITE_VERSION = (
+    "3"  # номер оформления визитки; стоит в адресе картинки, чтобы соцсети скачали новую, а не показали старую
+)
 NBSP = "\u00a0"
 
 
@@ -156,7 +159,9 @@ def render_site(card):
             x = center_x + gap
         x = max(left_edge, min(x, right_edge - width))
         y = center_y + shift
-        draw.rounded_rectangle((x * s, (y - 27) * s, (x + width) * s, (y + 27) * s), radius=27 * s, fill=(255, 255, 255))
+        draw.rounded_rectangle(
+            (x * s, (y - 27) * s, (x + width) * s, (y + 27) * s), radius=27 * s, fill=(255, 255, 255)
+        )
         draw.text(((x + width / 2) * s, y * s), text, font=pill_font, fill=DEEP, anchor="mm")
 
     # левая колонка: знак и название, страна, заголовок, цифры, приглашение бизнесу, адрес
@@ -170,7 +175,9 @@ def render_site(card):
         x = left + 60 * s + draw.textlength(card["brand"], font=brand_font) + 22 * s
         width = draw.textlength(card["country"], font=country_font) + 34 * s
         if x + width <= (left_edge - 20) * s:  # длинный список стран не залезает на плашки
-            draw.rounded_rectangle((x, top + 2 * s, x + width, top + 42 * s), radius=20 * s, outline=(255, 255, 255), width=2 * s)
+            draw.rounded_rectangle(
+                (x, top + 2 * s, x + width, top + 42 * s), radius=20 * s, outline=(255, 255, 255), width=2 * s
+            )
             draw.text((x + 17 * s, top + 22 * s), card["country"], font=country_font, fill=(255, 255, 255), anchor="lm")
 
     column = 566 * s
@@ -184,7 +191,9 @@ def render_site(card):
             break
         size -= 2
     y = 152 * s
-    for line, color in [(line, (255, 255, 255)) for line in head_lines[:3]] + [(line, ACCENT) for line in tail_lines[:2]]:
+    for line, color in [(line, (255, 255, 255)) for line in head_lines[:3]] + [
+        (line, ACCENT) for line in tail_lines[:2]
+    ]:
         draw.text((left, y), line, font=title_font, fill=color)
         y += int(size * 1.16 * s)
     # строка под заголовком — целиком в одну строку: шрифт уменьшается, пока она не поместится
@@ -200,9 +209,17 @@ def render_site(card):
     if card.get("cta"):
         button_font = _site_font("SemiBold", 28)
         width = draw.textlength(card["cta"], font=button_font) + 56 * s
-        draw.rounded_rectangle((left, button_top, left + width, button_top + 62 * s), radius=31 * s, fill=(255, 255, 255))
+        draw.rounded_rectangle(
+            (left, button_top, left + width, button_top + 62 * s), radius=31 * s, fill=(255, 255, 255)
+        )
         draw.text((left + 28 * s, button_top + 31 * s), card["cta"], font=button_font, fill=DEEP, anchor="lm")
-    draw.text((left + 4 * s, (HEIGHT - 48) * s), card.get("domain", ""), font=_site_font("Regular", 26), fill=SOFT, anchor="ls")
+    draw.text(
+        (left + 4 * s, (HEIGHT - 48) * s),
+        card.get("domain", ""),
+        font=_site_font("Regular", 26),
+        fill=SOFT,
+        anchor="ls",
+    )
 
     out_file = BytesIO()
     image.resize((WIDTH, HEIGHT), Image.LANCZOS).save(out_file, "JPEG", quality=90, optimize=True)

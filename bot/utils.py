@@ -1,4 +1,5 @@
 """Проверка и разбор того, что вводит пользователь. Без зависимостей от Django и aiogram."""
+
 import re
 from html import escape as _escape
 

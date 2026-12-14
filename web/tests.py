@@ -1,4 +1,5 @@
 """Тесты сайта. Запуск: python manage.py test web"""
+
 import shutil
 import tempfile
 from datetime import timedelta
@@ -141,7 +142,9 @@ class SiteTest(TestCase):
             self.assertContains(response, href)
         self.assertNotContains(response, "/g/market/")  # торговая площадка пока убрана
         groups = {g["slug"]: g for g in response.context["catalog_menu"].groups}
-        self.assertEqual(list(groups), ["venues", "masters", "services", "transport", "places", "events", "jobs", "housing"])
+        self.assertEqual(
+            list(groups), ["venues", "masters", "services", "transport", "places", "events", "jobs", "housing"]
+        )
         cafes = Category.objects.get(slug="cafes")
         sections = {x["slug"]: x for x in groups["venues"]["sections"]}
         expected = queries.in_category(queries.published().filter(country__code="HU"), cafes.id).count()
@@ -239,7 +242,11 @@ class SiteTest(TestCase):
 
 
 @override_settings(
-    TELEGRAM_BOT_TOKEN="", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", MEDIA_ROOT=MEDIA, BOT_MODE="auth",
+    TELEGRAM_BOT_TOKEN="",
+    TELEGRAM_BOT_USERNAME="test_bot",
+    SITE_DEFAULT_LANG="ru",
+    MEDIA_ROOT=MEDIA,
+    BOT_MODE="auth",
     PREMODERATION=True,  # здесь — объявления с проверкой до публикации; без неё — web/tests_site.py, NoReviewTest
 )
 class AccountTest(TestCase):
@@ -346,14 +353,18 @@ class AccountTest(TestCase):
         data = self.form_data(name="Перукарня Оксана", category=self.salon.category_id, consent="")
         self.assertRedirects(self.client.post(url, data), "/my/", fetch_redirect_response=False)
         self.salon.refresh_from_db()
-        self.assertEqual((self.salon.name, self.salon.status, self.salon.admin_notified), ("Перукарня Оксана", "pending", False))
+        self.assertEqual(
+            (self.salon.name, self.salon.status, self.salon.admin_notified), ("Перукарня Оксана", "pending", False)
+        )
 
     def test_other_city_needs_name_and_creates_city(self):
         self.login(self.user)
         other = City.objects.get(slug="other")
         response = self.client.post("/my/new/", self.form_data(city=other.id, city_name=""))
         self.assertContains(response, "Впишите название города")
-        self.assertContains(self.client.post("/my/new/", self.form_data(city=other.id, city_name="123")), "Впишите название")
+        self.assertContains(
+            self.client.post("/my/new/", self.form_data(city=other.id, city_name="123")), "Впишите название"
+        )
         response = self.client.post("/my/new/", self.form_data(city=other.id, city_name="  вечеш "))
         self.assertRedirects(response, "/my/")
         business = Business.objects.get(name="Барбершоп Тест")
@@ -409,10 +420,13 @@ class AccountTest(TestCase):
         self.client.post("/my/new/", self.form_data(phone="06 30/111-2233 (Viber)"))
         self.assertEqual(Business.objects.get(name="Барбершоп Тест").messengers, ["viber"])
         self.assertEqual(
-            Business.objects.get(name="Барбершоп Тест").messenger_links()[0]["url"], "viber://chat?number=%2B36301112233"
+            Business.objects.get(name="Барбершоп Тест").messenger_links()[0]["url"],
+            "viber://chat?number=%2B36301112233",
         )
         # номер без кода страны: кнопка никуда бы не вела — просим дописать код
-        response = self.client.post("/my/new/", self.form_data(name="Второй", phone="30 111 2233", messengers=["whatsapp"]))
+        response = self.client.post(
+            "/my/new/", self.form_data(name="Второй", phone="30 111 2233", messengers=["whatsapp"])
+        )
         self.assertContains(response, "напишите номер с кодом страны")
         self.assertFalse(Business.objects.filter(name="Второй").exists())
         # без отметок такой номер по-прежнему принимается
@@ -437,8 +451,10 @@ class AccountTest(TestCase):
         url = f"/my/geocode/?city={budapest.id}&address=Király utca 10"
         self.assertEqual(self.client.get(url).status_code, 302)  # только после входа
         self.login(self.user)
-        with mock.patch("web.views_account.geocode", return_value=(47.5, 19.06)) as geocode, \
-                mock.patch("web.views_account.time.sleep"):
+        with (
+            mock.patch("web.views_account.geocode", return_value=(47.5, 19.06)) as geocode,
+            mock.patch("web.views_account.time.sleep"),
+        ):
             data = self.client.get(url).json()
             self.assertEqual((data["found"], data["lat"], data["lng"]), ("house", 47.5, 19.06))
             self.assertEqual(geocode.call_args[0], ("Király utca 10, Budapest, Hungary", "HU"))
@@ -465,8 +481,10 @@ class AccountTest(TestCase):
         url = f"/my/geocode/?city={other.id}&city_name=Вечеш&address=Fáskerti út 195/61"
         # город найден, дом не найден ни в одном написании, улица найдена
         answers = [(47.41, 19.26), None, None, (47.4, 19.27)]
-        with mock.patch("web.views_account.geocode", side_effect=answers) as geocode, \
-                mock.patch("web.views_account.time.sleep"):
+        with (
+            mock.patch("web.views_account.geocode", side_effect=answers) as geocode,
+            mock.patch("web.views_account.time.sleep"),
+        ):
             data = self.client.get(url).json()
         self.assertEqual((data["found"], data["lat"], data["zoom"]), ("street", 47.4, 16))
         self.assertEqual(geocode.call_args[0][0], "Fáskerti út, Вечеш, Hungary")
@@ -477,8 +495,10 @@ class AccountTest(TestCase):
         session = self.client.session
         session["geocode_at"] = 0
         session.save()
-        with mock.patch("web.views_account.geocode", side_effect=[(47.41, 19.26), None, OSError("нет сети")]), \
-                mock.patch("web.views_account.time.sleep"):
+        with (
+            mock.patch("web.views_account.geocode", side_effect=[(47.41, 19.26), None, OSError("нет сети")]),
+            mock.patch("web.views_account.time.sleep"),
+        ):
             data = self.client.get(url).json()
         self.assertEqual((data["found"], data["lat"], data["zoom"]), ("city", 47.41, 13))
 
@@ -502,7 +522,9 @@ class AccountTest(TestCase):
         self.assertContains(response, "Другое (нет подходящего)")
         self.assertContains(response, 'name="languages"')
         response = self.client.get("/my/new/?kind=job")
-        self.assertEqual([label for label, _options in response.context["form"].fields["section"].choices[1:]], ["Вакансии"])
+        self.assertEqual(
+            [label for label, _options in response.context["form"].fields["section"].choices[1:]], ["Вакансии"]
+        )
         self.assertContains(response, 'name="salary_from"')
         self.assertNotContains(response, 'name="languages"')
         self.assertContains(response, "Должность")
@@ -527,8 +549,15 @@ class AccountTest(TestCase):
     def test_job_listing_expires_and_renews(self):
         self.login(self.user)
         data = self.kind_data(
-            "jobs-food", name="Официант в ресторан", employer="Bistro Kft", salary_from="350000", salary_to="420000",
-            salary_currency="HUF", salary_period="month", employment="full", housing_provided="on",
+            "jobs-food",
+            name="Официант в ресторан",
+            employer="Bistro Kft",
+            salary_from="350000",
+            salary_to="420000",
+            salary_currency="HUF",
+            salary_period="month",
+            employment="full",
+            housing_provided="on",
         )
         # зарплата «до» меньше «от» — ошибка; категория заведений в анкете вакансии не принимается
         self.assertContains(self.client.post("/my/new/?kind=job", {**data, "salary_to": "100"}), "меньше, чем «от»")
@@ -599,14 +628,23 @@ class AccountTest(TestCase):
     def test_housing_listing(self):
         self.login(self.user)
         data = self.kind_data(
-            "rent-flats", name="Студия у метро", price="210000", price_currency="HUF", price_period="month", rooms="1",
-            area="28", deposit="2 месяца", available_from="2027-02-01", pets_ok="on",
+            "rent-flats",
+            name="Студия у метро",
+            price="210000",
+            price_currency="HUF",
+            price_period="month",
+            rooms="1",
+            area="28",
+            deposit="2 месяца",
+            available_from="2027-02-01",
+            pets_ok="on",
         )
         data.pop("hours")  # у жилья нет часов работы
         self.assertContains(self.client.get("/my/new/?kind=housing"), 'name="rooms"')
         self.assertNotContains(self.client.get("/my/new/?kind=housing"), 'name="hours"')
         self.assertContains(
-            self.client.post("/my/new/?kind=housing", {**data, "phone": "", "telegram": ""}), "Нужен хотя бы один контакт"
+            self.client.post("/my/new/?kind=housing", {**data, "phone": "", "telegram": ""}),
+            "Нужен хотя бы один контакт",
         )
         self.assertRedirects(self.client.post("/my/new/?kind=housing", data), "/my/")
         flat = self.publish("Студия у метро")
@@ -621,10 +659,18 @@ class AccountTest(TestCase):
     def test_place_needs_address_but_not_contacts(self):
         self.login(self.user)
         data = self.kind_data(
-            "museums", name="Музей марципана", phone="", telegram="", is_free="on", how_to_get="Автобус 16",
-            duration="1 час", address="Hess András tér 1",
+            "museums",
+            name="Музей марципана",
+            phone="",
+            telegram="",
+            is_free="on",
+            how_to_get="Автобус 16",
+            duration="1 час",
+            address="Hess András tér 1",
         )
-        self.assertContains(self.client.post("/my/new/?kind=place", {**data, "address": ""}), "Укажите адрес или название места")
+        self.assertContains(
+            self.client.post("/my/new/?kind=place", {**data, "address": ""}), "Укажите адрес или название места"
+        )
         self.assertRedirects(self.client.post("/my/new/?kind=place", data), "/my/")
         place = self.publish("Музей марципана")
         self.assertIsNone(place.expires_at)
@@ -738,13 +784,28 @@ class FiltersMapPagesTest(TestCase):
         attack = '<script>alert(1)</script>"><img src=x onerror=alert(2)>'
         cafe = Business.objects.get(name="Демо: Кафе «Варенична»")
         Business.objects.filter(pk=cafe.pk).update(
-            name=attack, description_uk=attack, description_ru=attack, description_en=attack, address=attack,
-            hours=attack, partner_offer=attack, admin_review=attack, website="javascript:alert(3)",
+            name=attack,
+            description_uk=attack,
+            description_ru=attack,
+            description_en=attack,
+            address=attack,
+            hours=attack,
+            partner_offer=attack,
+            admin_review=attack,
+            website="javascript:alert(3)",
         )
         Review.objects.filter(business=cafe).update(text=attack)
-        pages = [f"/b/{cafe.id}/", "/", "/c/cafes/", "/g/venues/", "/map/", "/sitemap.xml",
-                 "/search/?" + urlencode({"q": attack}), "/?" + urlencode({"city": attack, "country": attack, "lang": attack}),
-                 "/c/cafes/?" + urlencode({"speaks": attack, "page": attack, "x": attack})]
+        pages = [
+            f"/b/{cafe.id}/",
+            "/",
+            "/c/cafes/",
+            "/g/venues/",
+            "/map/",
+            "/sitemap.xml",
+            "/search/?" + urlencode({"q": attack}),
+            "/?" + urlencode({"city": attack, "country": attack, "lang": attack}),
+            "/c/cafes/?" + urlencode({"speaks": attack, "page": attack, "x": attack}),
+        ]
         for url in pages:
             html = self.client.get(url).content.decode()
             self.assertNotIn("<script>alert(1)", html, url)
@@ -753,7 +814,12 @@ class FiltersMapPagesTest(TestCase):
         self.assertIn("&lt;script&gt;alert(1)", self.client.get(f"/b/{cafe.id}/").content.decode())
 
     def test_search_cannot_inject_sql(self):
-        for query in ("' OR 1=1 --", "'; DROP TABLE catalog_business; --", '%" UNION SELECT password FROM auth_user --', "\\'"):
+        for query in (
+            "' OR 1=1 --",
+            "'; DROP TABLE catalog_business; --",
+            '%" UNION SELECT password FROM auth_user --',
+            "\\'",
+        ):
             response = self.client.get("/search/", {"q": query})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(response.context["items"]), 0)
@@ -786,8 +852,11 @@ class FiltersMapPagesTest(TestCase):
         self.assertContains(response, "This field is required.")
 
     def test_pages(self):
-        for url, text in (("/about/", "Как это работает"), ("/for-business/", "Партнёрство"),
-                          ("/privacy/", "Политика конфиденциальности")):
+        for url, text in (
+            ("/about/", "Как это работает"),
+            ("/for-business/", "Партнёрство"),
+            ("/privacy/", "Политика конфиденциальности"),
+        ):
             self.assertContains(self.client.get(url), text)
         page = self.client.get("/for-business/")
         self.assertNotContains(page, "Telegram-бот")
@@ -795,14 +864,23 @@ class FiltersMapPagesTest(TestCase):
         for lang in ("ru", "uk", "en"):
             text = self.client.get(f"/for-business/?lang={lang}").content.decode()
             self.assertNotIn("Ft", text, lang)
-            self.assertNotIn("offer__price\">", text.replace('offer__price">Бесплатно', "").replace('offer__price">Безкоштовно', "").replace('offer__price">Free', ""), lang)
+            self.assertNotIn(
+                'offer__price">',
+                text.replace('offer__price">Бесплатно', "")
+                .replace('offer__price">Безкоштовно', "")
+                .replace('offer__price">Free', ""),
+                lang,
+            )
         self.assertContains(page, "Чтобы узнать условия")
         self.assertContains(self.client.get("/for-business/?lang=en"), "To learn the terms")
         self.assertContains(self.client.get("/privacy/?lang=en"), "Privacy policy")
 
 
 @override_settings(
-    TELEGRAM_BOT_TOKEN="123456:TEST-TOKEN", TELEGRAM_BOT_USERNAME="test_bot", SITE_DEFAULT_LANG="ru", MEDIA_ROOT=MEDIA,
+    TELEGRAM_BOT_TOKEN="123456:TEST-TOKEN",
+    TELEGRAM_BOT_USERNAME="test_bot",
+    SITE_DEFAULT_LANG="ru",
+    MEDIA_ROOT=MEDIA,
     BOT_MODE="auth",
 )
 class CompanionSiteTest(TestCase):
@@ -869,7 +947,9 @@ class CompanionSiteTest(TestCase):
         self.assertEqual(self.client.post(url, HTTP_USER_AGENT=BROWSER).status_code, 204)
         self.assertEqual(self.client.post(url, HTTP_USER_AGENT=BROWSER).status_code, 204)
         self.assertEqual(self.client.post(url).status_code, 204)  # без браузера (робот) — не считается
-        self.assertEqual(list(ContactClick.objects.values_list("user_id", "business_id")), [(self.user.id, self.salon.id)])
+        self.assertEqual(
+            list(ContactClick.objects.values_list("user_id", "business_id")), [(self.user.id, self.salon.id)]
+        )
         # в статистике владельца: гость и дважды Иван; нажатие самого владельца не считается
         from catalog.models import DailyStat
 
@@ -891,8 +971,10 @@ class CompanionSiteTest(TestCase):
         response = self.client.post(url, {"reason": "closed", "text": "Закрылись", "review": ""}, follow=True)
         self.assertContains(response, "Жалоба отправлена модератору")
         complaint = Complaint.objects.get()
-        self.assertEqual((complaint.reporter_id, complaint.business_id, complaint.review_id, complaint.reason, complaint.text),
-                         (self.user.id, self.salon.id, None, "closed", "Закрылись"))
+        self.assertEqual(
+            (complaint.reporter_id, complaint.business_id, complaint.review_id, complaint.reason, complaint.text),
+            (self.user.id, self.salon.id, None, "closed", "Закрылись"),
+        )
         review = Review.objects.create(business=self.salon, author=self.owner, rating=1, text="Плохо")
         self.client.post(url, {"reason": "offensive", "review": str(review.id)})
         self.assertEqual(Complaint.objects.filter(review=review, reason="offensive").count(), 1)

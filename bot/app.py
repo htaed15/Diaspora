@@ -90,7 +90,9 @@ async def set_menu_button(bot):
         return
     lang = settings.SITE_DEFAULT_LANG if settings.SITE_DEFAULT_LANG in LANGS else "ru"
     try:
-        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text=t(lang, "menu_button"), web_app=WebAppInfo(url=url)))
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text=t(lang, "menu_button"), web_app=WebAppInfo(url=url))
+        )
     except TelegramAPIError as error:
         logger.warning("Кнопка «Каталог» не установлена: %s", error)
 
@@ -103,7 +105,9 @@ async def run_bot():
     me = await bot.get_me()
     logger.info(
         "Бот @%s запущен, режим: %s. Админы: %s",
-        me.username, "помощник сайта" if is_auth_only() else "полный", settings.TELEGRAM_ADMIN_IDS or "не заданы",
+        me.username,
+        "помощник сайта" if is_auth_only() else "полный",
+        settings.TELEGRAM_ADMIN_IDS or "не заданы",
     )
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

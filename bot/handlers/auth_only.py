@@ -4,6 +4,7 @@
 owner.py — «Мои объявления», subs.py — подписки и напоминания о событиях, rating.py — оценка после обращения,
 admin.py — жалобы и сводка для админа, inline.py — поиск из любого чата.
 Уведомления и рассылки отправляет воркер. Полный бот с каталогом в чате возвращается строкой BOT_MODE=full в .env."""
+
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -109,6 +110,7 @@ async def on_login_confirm(callback: CallbackQuery, user: db.UserCtx):
 
 # --- язык ------------------------------------------------------------------------------
 
+
 @router.message(Command("lang"))
 async def cmd_lang(message: Message):
     await message.answer(LANG_PROMPT, reply_markup=kb.languages())
@@ -139,6 +141,7 @@ async def cmd_privacy(message: Message, user: db.UserCtx):
 
 
 # --- всё остальное: эти два обработчика должны идти последними --------------------------------
+
 
 @router.message()
 async def any_message(message: Message, user: db.UserCtx, state: FSMContext):

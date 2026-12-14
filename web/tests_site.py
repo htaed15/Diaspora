@@ -1,6 +1,7 @@
 """Тесты доработок сайта: фото и превью ссылок, снятые объявления, адреса разделов по городам и разметка
 для поисковиков, фильтры и сортировка, сохранённые, статистика, ответы на отзывы, «закрыто», предложения
 партнёров, заявки, политика безопасности страниц. Запуск: python manage.py test web"""
+
 import json
 import re
 import shutil
@@ -35,8 +36,14 @@ from .tests import category_post
 MEDIA = tempfile.mkdtemp(prefix="diaspora-test-site-")
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36"
 SETTINGS = {
-    "TELEGRAM_BOT_TOKEN": "", "TELEGRAM_BOT_USERNAME": "test_bot", "SITE_DEFAULT_LANG": "ru", "MEDIA_ROOT": MEDIA,
-    "BOT_MODE": "auth", "SITE_URL": "https://example.test", "TELEGRAM_ADMIN_IDS": [9001], "ADMIN_LANGUAGE": "ru",
+    "TELEGRAM_BOT_TOKEN": "",
+    "TELEGRAM_BOT_USERNAME": "test_bot",
+    "SITE_DEFAULT_LANG": "ru",
+    "MEDIA_ROOT": MEDIA,
+    "BOT_MODE": "auth",
+    "SITE_URL": "https://example.test",
+    "TELEGRAM_ADMIN_IDS": [9001],
+    "ADMIN_LANGUAGE": "ru",
 }
 
 
@@ -107,12 +114,23 @@ class PhotoAndPreviewTest(Base):
     def test_site_upload_and_old_photos(self):
         self.login(self.owner)
         data = {
-            "name": "Студия маникюра", **category_post("nails"),
-            "city": City.objects.get(slug="budapest").id, "address": "Király utca 10", "latitude": "47.4990",
-            "longitude": "19.0600", "location_ok": "on", "phone": "+36 30 111 2233", "telegram": "", "instagram": "",
-            "website": "", "languages": ["ru"], "hours": "", "description": "Маникюр и педикюр на дому, говорю по-русски.",
+            "name": "Студия маникюра",
+            **category_post("nails"),
+            "city": City.objects.get(slug="budapest").id,
+            "address": "Király utca 10",
+            "latitude": "47.4990",
+            "longitude": "19.0600",
+            "location_ok": "on",
+            "phone": "+36 30 111 2233",
+            "telegram": "",
+            "instagram": "",
+            "website": "",
+            "languages": ["ru"],
+            "hours": "",
+            "description": "Маникюр и педикюр на дому, говорю по-русски.",
             "no_language_note": "",
-            "consent": "on", "photos": SimpleUploadedFile("IMG_0001.JPG", jpeg(), content_type="image/jpeg"),
+            "consent": "on",
+            "photos": SimpleUploadedFile("IMG_0001.JPG", jpeg(), content_type="image/jpeg"),
         }
         self.assertRedirects(self.client.post("/my/new/", data), "/my/")
         photo = BusinessPhoto.objects.get(business__name="Студия маникюра")
@@ -152,7 +170,9 @@ class PhotoAndPreviewTest(Base):
     def test_preview_meta_tags(self):
         BusinessPhoto.objects.filter(business=self.factory).delete()
         page = self.client.get(f"/b/{self.factory.id}/?lang=uk").content.decode()
-        self.assertIn(f'<meta property="og:image" content="https://example.test/b/{self.factory.id}/og.jpg?lang=uk">', page)
+        self.assertIn(
+            f'<meta property="og:image" content="https://example.test/b/{self.factory.id}/og.jpg?lang=uk">', page
+        )
         self.assertIn('<meta property="og:title" content="Демо: Оператор линии на завод', page)
         page = self.client.get(f"/b/{self.cafe.id}/").content.decode()
         self.assertRegex(page, r'<meta property="og:image" content="https://example\.test/media/[^"]+">')
@@ -192,11 +212,21 @@ class PhotoAndPreviewTest(Base):
     def test_site_card_draws_with_any_texts(self):
         # длинные и пустые значения не роняют рисование: без страны, без цифр, длинный заголовок без тире
         card = {
-            "layout": "site", "brand": "Diasporain", "title": "Очень длинный заголовок без тире " * 4, "country": "",
-            "stats": [], "topics": ["Надраздел с длинным-предлинным названием"] * 12, "cta": "", "domain": "",
+            "layout": "site",
+            "brand": "Diasporain",
+            "title": "Очень длинный заголовок без тире " * 4,
+            "country": "",
+            "stats": [],
+            "topics": ["Надраздел с длинным-предлинным названием"] * 12,
+            "cta": "",
+            "domain": "",
         }
         self.assertTrue(og.render(card).startswith(b"\xff\xd8"))
-        self.assertTrue(og.render({**card, "title": "Коротко", "topics": [], "country": "Венгрия · Словакия"}).startswith(b"\xff\xd8"))
+        self.assertTrue(
+            og.render({**card, "title": "Коротко", "topics": [], "country": "Венгрия · Словакия"}).startswith(
+                b"\xff\xd8"
+            )
+        )
 
 
 @override_settings(**SETTINGS)
@@ -219,7 +249,10 @@ class GoneAndLimitTest(Base):
         self.login(self.user)
         for i in range(2):
             Business.objects.create(
-                owner=self.user, country=self.salon.country, city=self.salon.city, category=self.salon.category,
+                owner=self.user,
+                country=self.salon.country,
+                city=self.salon.city,
+                category=self.salon.category,
                 name=f"Объявление {i}",
             )
         response = self.client.post("/my/new/", {"name": "Третье"}, follow=True)
@@ -246,11 +279,18 @@ class FormSendTest(Base):
             **category_post("barbers"),
             "city": City.objects.get(slug="budapest").id,
             "address": "Király utca 10",
-            "latitude": "47.4990", "longitude": "19.0600", "location_ok": "on",
-            "phone": "+36 30 111 2233", "telegram": "", "instagram": "", "website": "",
-            "languages": ["ru", "uk"], "hours": "Пн–Сб 10–20",
+            "latitude": "47.4990",
+            "longitude": "19.0600",
+            "location_ok": "on",
+            "phone": "+36 30 111 2233",
+            "telegram": "",
+            "instagram": "",
+            "website": "",
+            "languages": ["ru", "uk"],
+            "hours": "Пн–Сб 10–20",
             "description": "Продукты из дома, говорим по-русски и по-украински.",
-            "no_language_note": "", "consent": "on",
+            "no_language_note": "",
+            "consent": "on",
         }
         fields.update(extra)
         return fields
@@ -258,7 +298,9 @@ class FormSendTest(Base):
     def test_page_gets_short_answer_instead_of_new_page(self):
         self.login(self.user)
         photo = SimpleUploadedFile("shop.jpg", jpeg(), content_type="image/jpeg")
-        response = self.client.post("/my/new/?kind=business", {**self.data(), "photos": [photo], "submit_id": "one"}, **self.AJAX)
+        response = self.client.post(
+            "/my/new/?kind=business", {**self.data(), "photos": [photo], "submit_id": "one"}, **self.AJAX
+        )
         self.assertEqual(response.json(), {"ok": True, "redirect": "/my/"})
         shop = Business.objects.get(name="Магазин Тест")
         self.assertEqual(shop.photos.count(), 1)
@@ -277,7 +319,9 @@ class FormSendTest(Base):
         self.assertFalse(Business.objects.filter(owner=self.user).exists())
         # лишний файл — замечание ко всей анкете
         photos = [SimpleUploadedFile(f"p{i}.jpg", jpeg(), content_type="image/jpeg") for i in range(6)]
-        reply = self.client.post("/my/new/?kind=business&lang=ru", {**self.data(), "photos": photos}, **self.AJAX).json()
+        reply = self.client.post(
+            "/my/new/?kind=business&lang=ru", {**self.data(), "photos": photos}, **self.AJAX
+        ).json()
         self.assertEqual([row["text"] for row in reply["errors"]], ["Максимум 5 фото."])
 
     def test_repeated_send_is_not_saved_twice(self):
@@ -307,16 +351,28 @@ class FormSendTest(Base):
 
     def test_contacts_as_people_type_them(self):
         self.login(self.user)
-        reply = self.client.post("/my/new/?kind=business&lang=ru", self.data(phone="+36 70 123 4567, +36 30 765 4321"), **self.AJAX).json()
-        self.assertEqual([row["text"] for row in reply["errors"]], ["Здесь помещается один номер. Второй можно написать в описании."])
-        reply = self.client.post("/my/new/?kind=business&lang=ru", self.data(
-            phone="06 30/123-4567 (Viber)", telegram="https://t.me/+AbCdEfGh123",
-            instagram="https://www.instagram.com/multi.market/reels/?igsh=MTN2", website="facebook.com/multimarket",
-        ), **self.AJAX).json()
+        reply = self.client.post(
+            "/my/new/?kind=business&lang=ru", self.data(phone="+36 70 123 4567, +36 30 765 4321"), **self.AJAX
+        ).json()
+        self.assertEqual(
+            [row["text"] for row in reply["errors"]], ["Здесь помещается один номер. Второй можно написать в описании."]
+        )
+        reply = self.client.post(
+            "/my/new/?kind=business&lang=ru",
+            self.data(
+                phone="06 30/123-4567 (Viber)",
+                telegram="https://t.me/+AbCdEfGh123",
+                instagram="https://www.instagram.com/multi.market/reels/?igsh=MTN2",
+                website="facebook.com/multimarket",
+            ),
+            **self.AJAX,
+        ).json()
         self.assertTrue(reply["ok"], reply)
         shop = Business.objects.get(name="Магазин Тест")
-        self.assertEqual((shop.phone, shop.telegram, shop.instagram, shop.website),
-                         ("06 30/123-4567", "+AbCdEfGh123", "multi.market", "https://facebook.com/multimarket"))
+        self.assertEqual(
+            (shop.phone, shop.telegram, shop.instagram, shop.website),
+            ("06 30/123-4567", "+AbCdEfGh123", "multi.market", "https://facebook.com/multimarket"),
+        )
         page = self.client.get(f"/b/{shop.id}/", HTTP_USER_AGENT=BROWSER).content.decode()
         self.assertIn('href="tel:06301234567"', page)
         self.assertIn('href="https://t.me/+AbCdEfGh123"', page)
@@ -337,11 +393,15 @@ class FormSendTest(Base):
         self.login(self.user)
         no_point = self.data(latitude="", longitude="", location_ok="")
         reply = self.client.post("/my/new/?kind=business&lang=ru", no_point, **self.AJAX).json()
-        self.assertEqual([row["field"] for row in reply["errors"]], ["location_ok"])  # карта была — метку надо подтвердить
+        self.assertEqual(
+            [row["field"] for row in reply["errors"]], ["location_ok"]
+        )  # карта была — метку надо подтвердить
         reply = self.client.post("/my/new/?kind=business", {**no_point, "location_auto": "1"}, **self.AJAX).json()
         self.assertTrue(reply["ok"], reply)
         shop = Business.objects.get(name="Магазин Тест")
-        self.assertEqual((shop.address, shop.latitude, shop.geocoded_address), ("Király utca 10", None, ""))  # точку найдёт воркер
+        self.assertEqual(
+            (shop.address, shop.latitude, shop.geocoded_address), ("Király utca 10", None, "")
+        )  # точку найдёт воркер
 
     def test_form_page_carries_limits_and_texts_for_the_page_script(self):
         self.login(self.user)
@@ -368,8 +428,8 @@ class NoReviewTest(FormSendTest):
         shop = Business.objects.get(name="Магазин Тест")
         self.assertEqual(shop.status, "approved")
         self.assertIsNotNone(shop.approved_at)
-        self.assertFalse(shop.admin_notified)   # карточку админам отправит воркер
-        self.assertFalse(shop.owner_notified)   # и владельцу бот напишет «опубликовано»
+        self.assertFalse(shop.admin_notified)  # карточку админам отправит воркер
+        self.assertFalse(shop.owner_notified)  # и владельцу бот напишет «опубликовано»
         self.client.logout()
         self.assertContains(self.client.get(f"/b/{shop.id}/", HTTP_USER_AGENT=BROWSER), "Магазин Тест")
         self.assertContains(self.client.get("/c/barbers/budapest/?lang=ru"), "Магазин Тест")
@@ -383,7 +443,9 @@ class NoReviewTest(FormSendTest):
         response = self.client.post(f"/my/{self.salon.id}/edit/?lang=ru", fields, follow=True)
         self.assertContains(response, "Изменения сохранены и опубликованы.")
         self.salon.refresh_from_db()
-        self.assertEqual((self.salon.status, self.salon.hours, self.salon.admin_notified), ("approved", "Пн–Нд 9–21", False))
+        self.assertEqual(
+            (self.salon.status, self.salon.hours, self.salon.admin_notified), ("approved", "Пн–Нд 9–21", False)
+        )
 
     def test_rejected_listing_goes_to_review_after_edit(self):
         Business.objects.filter(pk=self.salon.pk).update(status="rejected", reject_reason="Нет контактов")
@@ -447,7 +509,10 @@ class SearchEnginesTest(Base):
         data = self.ld(f"/b/{self.job.id}/")
         job = next(item for item in data["@graph"] if item["@type"] == "JobPosting")
         self.assertEqual(job["title"], "Демо: Повар в кафе")
-        self.assertEqual(job["baseSalary"]["value"], {"@type": "QuantitativeValue", "unitText": "MONTH", "minValue": 400000, "maxValue": 480000})
+        self.assertEqual(
+            job["baseSalary"]["value"],
+            {"@type": "QuantitativeValue", "unitText": "MONTH", "minValue": 400000, "maxValue": 480000},
+        )
         self.assertEqual(job["jobLocation"]["address"]["addressCountry"], "HU")
         self.assertEqual(job["employmentType"], "FULL_TIME")
         self.assertIn("validThrough", job)
@@ -521,9 +586,11 @@ class SearchEnginesTest(Base):
     def test_empty_business_section_invites_to_be_first(self):
         used = set(Business.objects.values_list("category_id", flat=True))
         used |= set(Business.objects.values_list("category__parent_id", flat=True))
-        empty = Category.objects.filter(
-            group__kind="business", is_active=True, parent__isnull=True
-        ).exclude(id__in=used).first()
+        empty = (
+            Category.objects.filter(group__kind="business", is_active=True, parent__isnull=True)
+            .exclude(id__in=used)
+            .first()
+        )
         response = self.client.get(f"/c/{empty.slug}/?lang=ru")
         self.assertContains(response, "Добавьте свою страницу первым — это бесплатно.")
         self.assertContains(response, 'href="/my/new/?kind=business">Добавить бесплатно</a>')
@@ -587,7 +654,10 @@ class FiltersTest(Base):
     def test_filters_paginate_and_page_reset(self):
         for i in range(25):
             business = Business(
-                country=self.job.country, city=self.job.city, category=self.job.category, name=f"Вакансия {i:02d}",
+                country=self.job.country,
+                city=self.job.city,
+                category=self.job.category,
+                name=f"Вакансия {i:02d}",
                 details={"salary_from": 300000 + i * 1000, "salary_currency": "HUF", "salary_period": "month"},
             )
             business.approve()
@@ -631,7 +701,9 @@ class VisitorAndOwnerTest(Base):
         for _ in range(3):
             self.client.get(f"/b/{self.salon.id}/", HTTP_USER_AGENT=BROWSER)
         self.client.post(f"/b/{self.salon.id}/contact/", HTTP_USER_AGENT=BROWSER)
-        DailyStat.objects.create(business=self.salon, day=timezone.localdate() - timedelta(days=20), views=7, contacts=2)
+        DailyStat.objects.create(
+            business=self.salon, day=timezone.localdate() - timedelta(days=20), views=7, contacts=2
+        )
         self.login(self.owner)
         cabinet = self.client.get("/my/").content.decode()
         self.assertIn("За 30 дней просмотров: 10 · открыли контакты: 3", cabinet)
@@ -714,8 +786,13 @@ class AdminAndWorkerTest(Base):
 
         for i in range(3):  # три партнёра в той же категории того же города
             Business.objects.create(
-                country=self.salon.country, city=self.salon.city, category=self.salon.category, name=f"Салон {i}",
-                is_partner=True, partner_offer="-10%", status="approved",
+                country=self.salon.country,
+                city=self.salon.city,
+                category=self.salon.category,
+                name=f"Салон {i}",
+                is_partner=True,
+                partner_offer="-10%",
+                status="approved",
             )
         request = RequestFactory().post("/")
         request.session = self.client.session
@@ -806,13 +883,10 @@ class CategoryChoiceTest(Base):
         page = self.client.get(f"/b/{studio.id}/")
         self.assertContains(page, "Маникюр и педикюр, Брови и ресницы")
         # в меню каталога «Брови» появились, а раздел считает объявление один раз
-        sections = {
-            s["slug"]: s for g in self.client.get("/").context["catalog_menu"].groups for s in g["sections"]
-        }
+        sections = {s["slug"]: s for g in self.client.get("/").context["catalog_menu"].groups for s in g["sections"]}
         subs = {c["slug"]: c["count"] for c in sections["beauty"]["subs"]}
         self.assertEqual(subs["brows-lashes"], 1)
-        before = Business.objects.filter(status="approved").filter(
-            category__parent=beauty).count()
+        before = Business.objects.filter(status="approved").filter(category__parent=beauty).count()
         self.assertEqual(sections["beauty"]["count"], before)
         # находится и по названию дополнительного подраздела
         self.assertContains(self.client.get("/search/", {"q": "ресниц"}), "Студия Бровь")
@@ -868,7 +942,9 @@ class CategoryChoiceTest(Base):
         self.assertTrue(reply["ok"], reply)
         studio.refresh_from_db()
         self.assertEqual(studio.category_id, coloring.id)
-        self.assertEqual(set(studio.extra_categories.values_list("slug", flat=True)), {"hairdressers", "hair-treatment"})
+        self.assertEqual(
+            set(studio.extra_categories.values_list("slug", flat=True)), {"hairdressers", "hair-treatment"}
+        )
 
     def test_subscribers_of_extra_subsection(self):
         from catalog import companion
@@ -943,7 +1019,9 @@ class PlacesImportTest(TestCase):
 
         calls = self.run_import()
         self.assertEqual(len(calls), len(PLACES))
-        self.assertTrue(all("commons.wikimedia.org/wiki/Special:FilePath/" in url and "width=1280" in url for url in calls))
+        self.assertTrue(
+            all("commons.wikimedia.org/wiki/Special:FilePath/" in url and "width=1280" in url for url in calls)
+        )
         places = self.places()
         self.assertEqual(places.count(), len(PLACES))
         # справочник: опубликован сразу, без постов в каналы, рассылки подписчикам и перевода
@@ -969,7 +1047,9 @@ class PlacesImportTest(TestCase):
         self.assertTrue(photo.source_url.startswith("https://commons.wikimedia.org/wiki/File:Hal"))
 
         siofok = places.get(details__place_key="siofok")
-        self.assertEqual((siofok.city.slug, siofok.city.name_ru, siofok.city.order), ("siofok", "Шиофок", USER_CITY_ORDER))
+        self.assertEqual(
+            (siofok.city.slug, siofok.city.name_ru, siofok.city.order), ("siofok", "Шиофок", USER_CITY_ORDER)
+        )
         self.assertTrue(siofok.details.get("is_free"))
 
     def test_second_run_adds_nothing_and_deleted_place_stays_deleted(self):
@@ -1006,7 +1086,9 @@ class PlacesImportTest(TestCase):
         self.assertIn("Андраши, 60", page)
         text = build_card_text(**db.card_fields(terror, "ru"))
         self.assertIn("Фото: Fred Romero / Wikimedia Commons, CC BY 2.0", text)
-        self.assertIn("Вход: бесплатно", build_card_text(**db.card_fields(self.places().get(details__place_key="andrassy"), "ru")))
+        self.assertIn(
+            "Вход: бесплатно", build_card_text(**db.card_fields(self.places().get(details__place_key="andrassy"), "ru"))
+        )
 
 
 def BytesIO_text():

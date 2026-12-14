@@ -1,5 +1,6 @@
 """Бот-помощник: доступ бота и воркера к логике из catalog/companion.py.
 Функции там синхронные (ORM); здесь они обёрнуты для асинхронного кода и дополнены ссылками на сайт."""
+
 from asgiref.sync import sync_to_async
 from django.conf import settings
 

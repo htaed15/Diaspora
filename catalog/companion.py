@@ -3,6 +3,7 @@
 
 Здесь только работа с базой (синхронные функции). Ими пользуются бот и воркер (через bot/store.py) и сайт.
 Тексты сообщений живут в bot/texts.py и web/texts.py — сюда они приходят уже готовыми."""
+
 import re
 from datetime import timedelta
 
@@ -66,6 +67,7 @@ def brief(business, lang, limit=220):
 
 
 # --- этап 1: «Мои объявления» ---------------------------------------------------------------
+
 
 def owner_listings(user_id, lang, limit=30):
     qs = Business.objects.filter(owner_id=user_id).select_related(*_RELATED).order_by("-created_at")[:limit]
@@ -139,8 +141,10 @@ def parse_subscribe_payload(payload):
     if not match:
         return None
     return {
-        "target": match.group(1), "target_id": int(match.group(2)),
-        "city_id": int(match.group(3)), "country_code": match.group(4).upper(),
+        "target": match.group(1),
+        "target_id": int(match.group(2)),
+        "city_id": int(match.group(3)),
+        "country_code": match.group(4).upper(),
     }
 
 
@@ -271,21 +275,23 @@ def next_subscription_batch(limit=5):
         if not recipients:
             mark_subscribers_done(business.id)
             continue
-        batch.append({
-            "business_id": business.id,
-            "approved_at": business.approved_at,
-            "recipients": [
-                {
-                    "chat_id": entry["user"].telegram_id,
-                    "lang": _lang(entry["user"]),
-                    "subscription_id": entry["first"].id,
-                    "subscription_ids": entry["ids"],
-                    "label": entry["first"].label(_lang(entry["user"])),
-                    "card": brief(business, _lang(entry["user"])),
-                }
-                for entry in recipients
-            ],
-        })
+        batch.append(
+            {
+                "business_id": business.id,
+                "approved_at": business.approved_at,
+                "recipients": [
+                    {
+                        "chat_id": entry["user"].telegram_id,
+                        "lang": _lang(entry["user"]),
+                        "subscription_id": entry["first"].id,
+                        "subscription_ids": entry["ids"],
+                        "label": entry["first"].label(_lang(entry["user"])),
+                        "card": brief(business, _lang(entry["user"])),
+                    }
+                    for entry in recipients
+                ],
+            }
+        )
         if len(batch) >= limit:
             break
     return batch
@@ -300,6 +306,7 @@ def mark_subscribers_done(business_id):
 
 
 # --- этап 2: напоминание о событии -------------------------------------------------------------
+
 
 def add_event_reminder(user_id, business_id, lang):
     """Возвращает (итог, сведения о событии): 'ok' | 'exists' | 'soon' (до начала меньше суток) |
@@ -326,8 +333,10 @@ def due_event_reminders(limit=30):
     now = timezone.now()
     qs = (
         EventReminder.objects.filter(
-            sent_at__isnull=True, business__status=Status.APPROVED,
-            business__starts_at__gt=now, business__starts_at__lte=now + REMIND_BEFORE,
+            sent_at__isnull=True,
+            business__status=Status.APPROVED,
+            business__starts_at__gt=now,
+            business__starts_at__lte=now + REMIND_BEFORE,
         )
         .select_related("user", "business", *[f"business__{name}" for name in _RELATED])
         .order_by("business__starts_at")[:limit]
@@ -335,17 +344,19 @@ def due_event_reminders(limit=30):
     result = []
     for reminder in qs:
         lang = _lang(reminder.user)
-        result.append({
-            "id": reminder.id,
-            "chat_id": reminder.user.telegram_id,
-            "lang": lang,
-            "blocked": reminder.user.is_blocked,
-            "name": reminder.business.name,
-            "when": kinds.when_text(reminder.business, lang),
-            "address": reminder.business.address,
-            "city": reminder.business.city.get_name(lang),
-            "path": f"/b/{reminder.business_id}/",
-        })
+        result.append(
+            {
+                "id": reminder.id,
+                "chat_id": reminder.user.telegram_id,
+                "lang": lang,
+                "blocked": reminder.user.is_blocked,
+                "name": reminder.business.name,
+                "when": kinds.when_text(reminder.business, lang),
+                "address": reminder.business.address,
+                "city": reminder.business.city.get_name(lang),
+                "path": f"/b/{reminder.business_id}/",
+            }
+        )
     return result
 
 
@@ -354,6 +365,7 @@ def mark_reminder_sent(reminder_id):
 
 
 # --- этап 2: оценка после обращения ------------------------------------------------------------
+
 
 def record_contact_click(user_id, business_id):
     """Человек открыл контакты объявления на сайте. True — запомнили (через неделю бот попросит оценку)."""
@@ -392,15 +404,17 @@ def due_review_requests(limit=20):
             continue  # спросим завтра
         asked_recently.add(user.id)
         lang = _lang(user)
-        result.append({
-            "id": click.id,
-            "chat_id": user.telegram_id,
-            "lang": lang,
-            "business_id": business.id,
-            "name": business.name,
-            "category": business.category.get_name(lang),
-            "path": f"/b/{business.id}/",
-        })
+        result.append(
+            {
+                "id": click.id,
+                "chat_id": user.telegram_id,
+                "lang": lang,
+                "business_id": business.id,
+                "name": business.name,
+                "category": business.category.get_name(lang),
+                "path": f"/b/{business.id}/",
+            }
+        )
         if len(result) >= limit:
             break
     return result
@@ -428,6 +442,7 @@ def add_review_text(user_id, business_id, text, lang):
 
 
 # --- этап 4: жалобы ----------------------------------------------------------------------------
+
 
 def add_complaint(reporter_id, business_id, reason, text="", review_id=None):
     """Жалоба на объявление или отзыв. Возвращает жалобу или None (нет объявления, слишком много жалоб за день).
@@ -514,6 +529,7 @@ def decide_complaint(complaint_id, hide, reason_text=None):
 
 # --- этап 4: заявки на продвижение и конец партнёрства -----------------------------------------
 
+
 def add_promo_request(user_id, business_id, kind):
     """Заявка владельца: знак «Проверено» и партнёрство — для своего объявления, рекламу можно и без него.
     Возвращает (заявка, создана ли) или (None, False)."""
@@ -535,7 +551,9 @@ def add_promo_request(user_id, business_id, kind):
 def open_promo_requests(user_id):
     """Заявки владельца, на которые ещё не ответили: {id объявления: {виды заявок}}."""
     result = {}
-    for business_id, kind in PromoRequest.objects.filter(user_id=user_id, is_done=False).values_list("business_id", "kind"):
+    for business_id, kind in PromoRequest.objects.filter(user_id=user_id, is_done=False).values_list(
+        "business_id", "kind"
+    ):
         result.setdefault(business_id, set()).add(kind)
     return result
 
@@ -570,8 +588,10 @@ def partners_ending(limit=20):
     today = timezone.localdate()
     qs = (
         Business.objects.filter(
-            is_partner=True, partner_until__isnull=False,
-            partner_until__gte=today, partner_until__lte=today + timedelta(days=PARTNER_NOTICE_DAYS),
+            is_partner=True,
+            partner_until__isnull=False,
+            partner_until__gte=today,
+            partner_until__lte=today + timedelta(days=PARTNER_NOTICE_DAYS),
         )
         .filter(Q(partner_reminded_for__isnull=True) | ~Q(partner_reminded_for=F("partner_until")))
         .select_related("owner")
@@ -627,6 +647,7 @@ def mark_verified_reminded(business_id, verified_at):
 
 # --- ответы владельцев на отзывы ------------------------------------------------------------------
 
+
 def pending_reply_notifications(limit=20):
     qs = (
         Review.objects.filter(reply_notified=False, is_visible=True)
@@ -658,6 +679,7 @@ def cleanup_search_misses(days=90):
 
 
 # --- этап 4: сводка за неделю ------------------------------------------------------------------
+
 
 def weekly_stats(days=7, top=5):
     since = timezone.now() - timedelta(days=days)
@@ -723,8 +745,10 @@ def inline_search(query, lang, limit=20):
     """Поиск для inline-режима. Каждое слово запроса должно найтись в названии, описании, разделе или городе:
     «парикмахер Будапешт» находит парикмахеров Будапешта. Пустой запрос — партнёры и свежие объявления.
     Ищет только в заведениях и мастерах (INLINE_GROUPS)."""
-    qs = queries.published().filter(country__is_active=True).filter(
-        Q(category__group__slug__in=INLINE_GROUPS) | Q(category__parent__group__slug__in=INLINE_GROUPS)
+    qs = (
+        queries.published()
+        .filter(country__is_active=True)
+        .filter(Q(category__group__slug__in=INLINE_GROUPS) | Q(category__parent__group__slug__in=INLINE_GROUPS))
     )
     words = [word for word in " ".join((query or "").split())[:64].split(" ") if len(word) >= 2][:5]
     for word in words:

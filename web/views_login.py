@@ -1,5 +1,6 @@
 """Вход без Telegram — по коду из письма и через Google — и привязка способов входа в кабинете.
 Вход через бота остаётся в views_account (login_view, login_check)."""
+
 import ipaddress
 import logging
 import secrets
@@ -68,6 +69,7 @@ def _finish(request, identity, find):
 
 # --- код из письма -------------------------------------------------------------------
 
+
 def _email_error(address, ip):
     """Ключ текста с причиной, почему код отправить нельзя; пустая строка — можно."""
     try:
@@ -97,7 +99,9 @@ def email_start(request):
     ip = _client_ip(request)
     error = _email_error(address, ip)
     if error == "login_email_wait":
-        waiting = EmailLogin.objects.filter(id=request.session.get(EMAIL_SESSION), email=address, used_at__isnull=True).first()
+        waiting = EmailLogin.objects.filter(
+            id=request.session.get(EMAIL_SESSION), email=address, used_at__isnull=True
+        ).first()
         if waiting and not waiting.is_expired():
             return redirect("/login/email/code/")  # код на этот адрес уже ушёл — остаётся его ввести
     if not error:
@@ -138,12 +142,20 @@ def email_code(request):
         request.session.pop(EMAIL_SESSION, None)
         messages.error(request, tr(lang, "login_code_expired"))
         return redirect(back)
-    return render(request, "web/login_code.html", {
-        "code_text": tr(lang, "login_code_text", email=login.email), "error": error, "back": back, "noindex": True,
-    })
+    return render(
+        request,
+        "web/login_code.html",
+        {
+            "code_text": tr(lang, "login_code_text", email=login.email),
+            "error": error,
+            "back": back,
+            "noindex": True,
+        },
+    )
 
 
 # --- Google --------------------------------------------------------------------------
+
 
 def _google_return(request):
     """Адрес возврата — он же вписан в Google Cloud Console; должен совпадать буква в букву."""
@@ -181,12 +193,14 @@ def google_callback(request):
         messages.error(request, tr(lang, "login_google_failed"))
         return redirect(back)
     return _finish(
-        request, {"google_sub": who["sub"], "email": who["email"]},
+        request,
+        {"google_sub": who["sub"], "email": who["email"]},
         lambda: accounts.by_google(who["sub"], who["email"], who["name"], lang),
     )
 
 
 # --- привязка Telegram к аккаунту без него --------------------------------------------------
+
 
 @login_required
 def link_telegram(request):
@@ -197,4 +211,6 @@ def link_telegram(request):
     login = SiteLogin.start()
     request.session[LOGIN_SESSION] = login.token
     request.session[LINK_SESSION] = login.token
-    return render(request, "web/login.html", {"link": True, "bot_url": telegram.bot_link(f"login_{login.token}"), "noindex": True})
+    return render(
+        request, "web/login.html", {"link": True, "bot_url": telegram.bot_link(f"login_{login.token}"), "noindex": True}
+    )

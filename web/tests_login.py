@@ -1,4 +1,5 @@
 """Вход без Telegram: код из письма, Google, привязка способов входа, уведомления письмом."""
+
 import base64
 import json
 import time
@@ -24,18 +25,31 @@ INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/
 THREADS = "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 Barcelona 340.0.0"
 
 SETTINGS = {
-    "TELEGRAM_BOT_TOKEN": "", "TELEGRAM_BOT_USERNAME": "test_bot", "SITE_DEFAULT_LANG": "ru", "BOT_MODE": "auth",
-    "SITE_URL": "https://example.test", "PROJECT_NAME": "Diasporain", "SUPPORT_CONTACT": "@support",
-    "MAIL_ENABLED": True, "DEFAULT_FROM_EMAIL": "Diasporain <login@example.test>",
-    "GOOGLE_LOGIN": True, "GOOGLE_CLIENT_ID": "client-1.apps.googleusercontent.com", "GOOGLE_CLIENT_SECRET": "secret",
+    "TELEGRAM_BOT_TOKEN": "",
+    "TELEGRAM_BOT_USERNAME": "test_bot",
+    "SITE_DEFAULT_LANG": "ru",
+    "BOT_MODE": "auth",
+    "SITE_URL": "https://example.test",
+    "PROJECT_NAME": "Diasporain",
+    "SUPPORT_CONTACT": "@support",
+    "MAIL_ENABLED": True,
+    "DEFAULT_FROM_EMAIL": "Diasporain <login@example.test>",
+    "GOOGLE_LOGIN": True,
+    "GOOGLE_CLIENT_ID": "client-1.apps.googleusercontent.com",
+    "GOOGLE_CLIENT_SECRET": "secret",
 }
 
 
 def id_token(**claims):
     """Удостоверение Google для тестов: подпись не проверяется, важны только сведения внутри."""
     body = {
-        "iss": "https://accounts.google.com", "aud": SETTINGS["GOOGLE_CLIENT_ID"], "exp": int(time.time()) + 3600,
-        "sub": "1099", "email": "Olena@Gmail.com", "email_verified": True, "given_name": "Олена",
+        "iss": "https://accounts.google.com",
+        "aud": SETTINGS["GOOGLE_CLIENT_ID"],
+        "exp": int(time.time()) + 3600,
+        "sub": "1099",
+        "email": "Olena@Gmail.com",
+        "email_verified": True,
+        "given_name": "Олена",
     }
     body.update(claims)
     part = base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip("=")
@@ -128,9 +142,13 @@ class EmailLoginTest(LoginBase):
         response = self.client.post("/login/email/code/", {"code": f"{code[:3]} {code[3:]}"})  # пробел не мешает
         self.assertRedirects(response, "/my/new/", fetch_redirect_response=False)
         user = self.who()
-        self.assertEqual((user.email, user.telegram_id, user.first_name, user.language), ("olena@gmail.com", None, "olena", "uk"))
+        self.assertEqual(
+            (user.email, user.telegram_id, user.first_name, user.language), ("olena@gmail.com", None, "olena", "uk")
+        )
         self.assertEqual(user.chat, "mail:olena@gmail.com")
-        self.assertEqual(SiteLogin.objects.filter(user=user, used_at__isnull=False).count(), 1)  # вход посчитан в сводке
+        self.assertEqual(
+            SiteLogin.objects.filter(user=user, used_at__isnull=False).count(), 1
+        )  # вход посчитан в сводке
         self.assertContains(self.client.get("/my/?lang=ru"), "Вы вошли как olena")
         # второй вход — тот же аккаунт; старый код второй раз не работает
         self.client.post("/logout/")
@@ -178,7 +196,9 @@ class EmailLoginTest(LoginBase):
         self.assertEqual(len(django_mail.outbox), 1)
         # с другого устройства на тот же адрес — просим подождать минуту
         other = self.client_class()
-        self.assertContains(other.post("/login/email/?lang=ru", {"email": "olena@gmail.com"}), "Новый можно запросить через минуту")
+        self.assertContains(
+            other.post("/login/email/?lang=ru", {"email": "olena@gmail.com"}), "Новый можно запросить через минуту"
+        )
         # пять кодов в час на адрес
         for _ in range(4):
             EmailLogin.objects.update(created_at=timezone.now() - timedelta(minutes=2))
@@ -232,17 +252,23 @@ class GoogleLoginTest(LoginBase):
         query = self.start()
         self.assertEqual(query["client_id"], [SETTINGS["GOOGLE_CLIENT_ID"]])
         self.assertEqual(query["redirect_uri"], ["https://example.test/login/google/callback/"])
-        self.assertEqual((query["response_type"], query["scope"], query["hl"]), (["code"], ["openid email profile"], ["uk"]))
+        self.assertEqual(
+            (query["response_type"], query["scope"], query["hl"]), (["code"], ["openid email profile"], ["uk"])
+        )
         self.assertTrue(len(query["state"][0]) > 20 and len(query["nonce"][0]) > 20)
         response, exchange = self.finish(query)
         self.assertEqual(exchange.call_args.args, ("4/abc", "https://example.test/login/google/callback/"))
         self.assertRedirects(response, "/saved/", fetch_redirect_response=False)
         user = self.who()
-        self.assertEqual((user.google_sub, user.email, user.first_name, user.telegram_id), ("1099", "olena@gmail.com", "Олена", None))
+        self.assertEqual(
+            (user.google_sub, user.email, user.first_name, user.telegram_id), ("1099", "olena@gmail.com", "Олена", None)
+        )
         # состояние одноразовое: тот же ответ Google второй раз не принимается
         self.client.post("/logout/")
         with mock.patch("web.google._exchange") as exchange:
-            response = self.client.get("/login/google/callback/", {"code": "4/abc", "state": query["state"][0], "lang": "ru"}, follow=True)
+            response = self.client.get(
+                "/login/google/callback/", {"code": "4/abc", "state": query["state"][0], "lang": "ru"}, follow=True
+            )
         exchange.assert_not_called()
         self.assertContains(response, "Не удалось войти через Google")
         # следующий вход — тот же аккаунт
@@ -260,7 +286,10 @@ class GoogleLoginTest(LoginBase):
 
     def test_bad_answers_are_refused(self):
         for claims in (
-            {"aud": "another-app"}, {"iss": "https://evil.example"}, {"exp": int(time.time()) - 3600}, {"sub": ""},
+            {"aud": "another-app"},
+            {"iss": "https://evil.example"},
+            {"exp": int(time.time()) - 3600},
+            {"sub": ""},
         ):
             response, _exchange = self.finish(self.start(), **claims)
             self.assertRedirects(response, "/login/", fetch_redirect_response=False)
@@ -272,15 +301,27 @@ class GoogleLoginTest(LoginBase):
         self.assertIsNone(self.who())
         # чужое состояние, нет кода, отказ человека, сбой связи
         query = self.start()
-        self.assertRedirects(self.client.get("/login/google/callback/", {"code": "1", "state": "forged"}), "/login/", fetch_redirect_response=False)
+        self.assertRedirects(
+            self.client.get("/login/google/callback/", {"code": "1", "state": "forged"}),
+            "/login/",
+            fetch_redirect_response=False,
+        )
         query = self.start()
-        self.assertRedirects(self.client.get("/login/google/callback/", {"state": query["state"][0]}), "/login/", fetch_redirect_response=False)
+        self.assertRedirects(
+            self.client.get("/login/google/callback/", {"state": query["state"][0]}),
+            "/login/",
+            fetch_redirect_response=False,
+        )
         query = self.start()
-        response = self.client.get("/login/google/callback/", {"error": "access_denied", "state": query["state"][0]}, follow=True)
+        response = self.client.get(
+            "/login/google/callback/", {"error": "access_denied", "state": query["state"][0]}, follow=True
+        )
         self.assertNotContains(response, "Не удалось войти")  # сам передумал — без упрёков
         query = self.start()
         with mock.patch("web.google._exchange", side_effect=google.GoogleError("timeout")):
-            response = self.client.get("/login/google/callback/", {"code": "1", "state": query["state"][0], "lang": "ru"}, follow=True)
+            response = self.client.get(
+                "/login/google/callback/", {"code": "1", "state": query["state"][0], "lang": "ru"}, follow=True
+            )
         self.assertContains(response, "Не удалось войти через Google")
         self.assertEqual(TelegramUser.objects.count(), 0)
 
@@ -292,8 +333,13 @@ class GoogleLoginTest(LoginBase):
         self.assertEqual(TelegramUser.objects.count(), 2)
 
     def test_identity_reads_token_from_google(self):
-        with mock.patch("web.google._exchange", return_value={"id_token": id_token(nonce="n1", aud=[SETTINGS["GOOGLE_CLIENT_ID"]])}):
-            self.assertEqual(google.identity("code", "https://example.test/cb", "n1"), {"sub": "1099", "email": "olena@gmail.com", "name": "Олена"})
+        with mock.patch(
+            "web.google._exchange", return_value={"id_token": id_token(nonce="n1", aud=[SETTINGS["GOOGLE_CLIENT_ID"]])}
+        ):
+            self.assertEqual(
+                google.identity("code", "https://example.test/cb", "n1"),
+                {"sub": "1099", "email": "olena@gmail.com", "name": "Олена"},
+            )
         for broken in ({}, {"id_token": "garbage"}, {"id_token": "a.!!!.c"}):
             with mock.patch("web.google._exchange", return_value=broken), self.assertRaises(google.GoogleError):
                 google.identity("code", "https://example.test/cb", "n1")
@@ -315,9 +361,14 @@ class LinkTest(LoginBase):
         self.assertContains(response, "Способ входа добавлен")
         self.assertContains(response, "✓ oksana@example.com")
         owner.refresh_from_db()
-        self.assertEqual((owner.email, self.who().id, owner.chat), ("oksana@example.com", owner.id, 8001))  # уведомления — в Telegram
+        self.assertEqual(
+            (owner.email, self.who().id, owner.chat), ("oksana@example.com", owner.id, 8001)
+        )  # уведомления — в Telegram
         query = parse_qs(urlparse(self.client.get("/login/google/")["Location"]).query)
-        with mock.patch("web.google._exchange", return_value={"id_token": id_token(nonce=query["nonce"][0], email="other@gmail.com")}):
+        with mock.patch(
+            "web.google._exchange",
+            return_value={"id_token": id_token(nonce=query["nonce"][0], email="other@gmail.com")},
+        ):
             response = self.client.get("/login/google/callback/", {"code": "c", "state": query["state"][0]})
         self.assertRedirects(response, "/my/", fetch_redirect_response=False)
         owner.refresh_from_db()
@@ -355,14 +406,18 @@ class LinkTest(LoginBase):
         self.client.post("/login/email/code/", {"code": self.code_from_mail()})
         user = self.who()
         self.listing(user, "Кафе")
-        fresh = TelegramUser.objects.create(telegram_id=8003, first_name="Ира", username="ira")  # бот завёл при нажатии Start
+        fresh = TelegramUser.objects.create(
+            telegram_id=8003, first_name="Ира", username="ira"
+        )  # бот завёл при нажатии Start
         self.client.get("/my/link/telegram/")
         SiteLogin.confirm(self.client.session["login_token"], fresh.id)
         self.client.get("/login/check/")
         user.refresh_from_db()
         self.assertEqual((self.who().id, user.telegram_id, user.username, user.chat), (user.id, 8003, "ira", 8003))
         self.assertFalse(TelegramUser.objects.filter(id=fresh.id).exists())
-        self.assertRedirects(self.client.get("/my/link/telegram/"), "/my/", fetch_redirect_response=False)  # уже привязан
+        self.assertRedirects(
+            self.client.get("/my/link/telegram/"), "/my/", fetch_redirect_response=False
+        )  # уже привязан
 
     def test_two_accounts_with_listings_are_not_merged_silently(self):
         first = TelegramUser.objects.create(telegram_id=8004, first_name="Оксана")
@@ -374,7 +429,10 @@ class LinkTest(LoginBase):
         SiteLogin.confirm(self.client.session["login_token"], first.id)
         self.client.get("/login/check/")
         self.assertEqual(self.who().id, second.id)
-        self.assertContains(self.client.get("/my/?lang=ru"), "уже принадлежит другому аккаунту с объявлениями. Напишите нам — объединим вручную. @support")
+        self.assertContains(
+            self.client.get("/my/?lang=ru"),
+            "уже принадлежит другому аккаунту с объявлениями. Напишите нам — объединим вручную. @support",
+        )
         self.assertEqual(TelegramUser.objects.count(), 2)
         # и в обратную сторону: вошедший через Telegram вводит почту второго аккаунта
         self.login(first)
@@ -393,7 +451,9 @@ class LinkTest(LoginBase):
     def test_account_rules(self):
         user, created = accounts.by_google("55", "a@example.com", "Анна", "en")
         self.assertTrue(created)
-        self.assertEqual(accounts.by_google("55", "changed@example.com")[0].id, user.id)  # аккаунт узнаём по номеру, не по почте
+        self.assertEqual(
+            accounts.by_google("55", "changed@example.com")[0].id, user.id
+        )  # аккаунт узнаём по номеру, не по почте
         self.assertEqual(accounts.by_email("a@example.com")[0].id, user.id)
         self.assertEqual(accounts.link(user, google_sub="77")[0], "has")
         other = TelegramUser.objects.create(telegram_id=8006, is_blocked=True)
@@ -423,7 +483,9 @@ class MailNoticeTest(LoginBase):
         self.assertTrue(Business.objects.get(id=salon.id).owner_notified)
         # новый отзыв
         author = TelegramUser.objects.create(telegram_id=8101, first_name="Иван")
-        Review.objects.create(business=salon, author=author, rating=5, text="Отлично <3", language="ru", owner_notified=False)
+        Review.objects.create(
+            business=salon, author=author, rating=5, text="Отлично <3", language="ru", owner_notified=False
+        )
         async_to_sync(worker.notify_owners_about_reviews)(Postman(bot))
         self.assertIn("Новый отзыв о «Салон «Весна»»", django_mail.outbox[1].subject)
         self.assertIn("Отлично <3", django_mail.outbox[1].body)  # в тексте письма — без кодов разметки
@@ -432,7 +494,10 @@ class MailNoticeTest(LoginBase):
 
     def test_expiry_reminder_by_email_gives_a_link_instead_of_a_button(self):
         owner = TelegramUser.objects.create(email="hr@example.com", language="ru")
-        job_category = Category.objects.filter(group__kind="job").first() or Category.objects.filter(parent__group__kind="job").first()
+        job_category = (
+            Category.objects.filter(group__kind="job").first()
+            or Category.objects.filter(parent__group__kind="job").first()
+        )
         job = Business(owner=owner, city=self.city, category=job_category, name="Оператор линии")
         job.set_description("Работа на заводе, смены по 8 часов", "ru")
         job.approve()
@@ -476,17 +541,27 @@ class MailNoticeTest(LoginBase):
                 return b'{"id": "1"}'
 
         def fake_open(request, timeout=None):
-            sent.update(url=request.full_url, headers=dict(request.header_items()), body=json.loads(request.data), method=request.get_method())
+            sent.update(
+                url=request.full_url,
+                headers=dict(request.header_items()),
+                body=json.loads(request.data),
+                method=request.get_method(),
+            )
             return Answer()
 
-        with self.settings(EMAIL_BACKEND="catalog.mail.ResendBackend", EMAIL_API_KEY="re_test"), \
-                mock.patch("catalog.mail.urllib.request.urlopen", fake_open):
+        with (
+            self.settings(EMAIL_BACKEND="catalog.mail.ResendBackend", EMAIL_API_KEY="re_test"),
+            mock.patch("catalog.mail.urllib.request.urlopen", fake_open),
+        ):
             self.assertTrue(mail.send("a@example.com", "Тема\nв две строки", "Текст", "<p>Текст</p>"))
         self.assertEqual((sent["url"], sent["method"]), ("https://api.resend.com/emails", "POST"))
         self.assertEqual(sent["headers"]["Authorization"], "Bearer re_test")
         self.assertTrue(sent["headers"]["User-agent"])  # без него сервис отвечает 403
         self.assertEqual(sent["body"]["from"], "Diasporain <login@example.test>")
-        self.assertEqual((sent["body"]["to"], sent["body"]["subject"], sent["body"]["text"]), (["a@example.com"], "Тема в две строки", "Текст"))
+        self.assertEqual(
+            (sent["body"]["to"], sent["body"]["subject"], sent["body"]["text"]),
+            (["a@example.com"], "Тема в две строки", "Текст"),
+        )
         self.assertIn("<p>Текст</p>", sent["body"]["html"])
 
 

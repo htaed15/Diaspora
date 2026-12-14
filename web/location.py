@@ -1,6 +1,7 @@
 """Выбранные страна и город. Берутся из адреса раздела (/c/parikmakhery/budapest/), из ?country= и ?city=
 (запоминаются в cookie) или из cookie. Один объект на запрос: им пользуются страницы, шапка (выбор места и каталог)
 и LocationMiddleware. Всё считается при первом обращении, поэтому страницы без шапки сайта (админка) запросов не делают."""
+
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -57,7 +58,8 @@ class Place:
         if city is None:
             found = list(
                 City.objects.filter(country__is_active=True, slug=slug, is_active=True)
-                .exclude(slug=OTHER_CITY_SLUG).select_related("country")
+                .exclude(slug=OTHER_CITY_SLUG)
+                .select_related("country")
             )
             # одноимённые города в разных странах: берём страну, где больше объявлений
             found.sort(key=lambda c: -self.country_counts.get(c.country_id, 0))
@@ -122,7 +124,9 @@ class Place:
         shown.sort(key=lambda c: -self.country_counts.get(c.id, 0))  # при равном числе порядок прежний
         return [
             {
-                "code": c.code, "name": c.get_name(self.lang), "active": c == self.country,
+                "code": c.code,
+                "name": c.get_name(self.lang),
+                "active": c == self.country,
                 "count": self.country_counts.get(c.id, 0),
             }
             for c in shown
@@ -144,7 +148,10 @@ class Place:
         if self.country is None:
             return []
         cities = [
-            c for c in self.country.cities.filter(is_active=True).exclude(slug=OTHER_CITY_SLUG).order_by("order", "name_uk")
+            c
+            for c in self.country.cities.filter(is_active=True)
+            .exclude(slug=OTHER_CITY_SLUG)
+            .order_by("order", "name_uk")
             if c.order < USER_CITY_ORDER or self._counts.get(c.id, 0)
         ]
         cities.sort(key=lambda c: -self._counts.get(c.id, 0))  # при равном числе порядок прежний

@@ -115,8 +115,17 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(TelegramUser)
 class TelegramUserAdmin(admin.ModelAdmin):
     list_display = (
-        "__str__", "telegram_id", "email", "with_google", "first_name", "language", "country", "city", "is_blocked",
-        "created_at", "last_seen_at",
+        "__str__",
+        "telegram_id",
+        "email",
+        "with_google",
+        "first_name",
+        "language",
+        "country",
+        "city",
+        "is_blocked",
+        "created_at",
+        "last_seen_at",
     )
     list_filter = ("language", "is_blocked", "country", "city")
     search_fields = ("username", "first_name", "email")
@@ -129,7 +138,9 @@ class TelegramUserAdmin(admin.ModelAdmin):
         return bool(obj.google_sub)
 
     def save_model(self, request, obj, form, change):
-        obj.email = (obj.email or "").strip().lower() or None  # пустая почта хранится как NULL: иначе не даст уникальность
+        obj.email = (
+            obj.email or ""
+        ).strip().lower() or None  # пустая почта хранится как NULL: иначе не даст уникальность
         super().save_model(request, obj, form, change)
 
 
@@ -160,11 +171,24 @@ class ReviewInline(admin.TabularInline):
 @admin.register(Business)
 class BusinessAdmin(admin.ModelAdmin):
     list_display = (
-        "name", "category", "city", "status", "is_partner", "is_verified", "verified_until", "rating_avg",
-        "rating_count", "views_count", "created_at",
+        "name",
+        "category",
+        "city",
+        "status",
+        "is_partner",
+        "is_verified",
+        "verified_until",
+        "rating_avg",
+        "rating_count",
+        "views_count",
+        "created_at",
     )
     list_filter = (
-        "status", "is_partner", "is_verified", "translation_status", "city",
+        "status",
+        "is_partner",
+        "is_verified",
+        "translation_status",
+        "city",
         ("category__parent", admin.RelatedOnlyFieldListFilter),
     )
     search_fields = ("name", "description_uk", "description_ru", "description_en", "phone", "address", "telegram")
@@ -172,8 +196,18 @@ class BusinessAdmin(admin.ModelAdmin):
     # подразделов почти 400 — выбор с поиском, а не длинный список
     autocomplete_fields = ("owner", "category", "extra_categories")
     readonly_fields = (
-        "created_at", "updated_at", "approved_at", "views_count", "announced", "owner_notified", "last_report_at",
-        "priority", "rating_avg", "rating_count", "geocoded_address", "subs_sent",
+        "created_at",
+        "updated_at",
+        "approved_at",
+        "views_count",
+        "announced",
+        "owner_notified",
+        "last_report_at",
+        "priority",
+        "rating_avg",
+        "rating_count",
+        "geocoded_address",
+        "subs_sent",
     )
     inlines = [BusinessPhotoInline, BusinessVideoInline, ReviewInline]
     actions = ["approve_selected", "reject_selected", "retranslate_selected", "hide_selected"]
@@ -186,8 +220,16 @@ class BusinessAdmin(admin.ModelAdmin):
             "Партнёрство и знак «Проверено»",
             {
                 "fields": (
-                    "is_partner", "partner_until", "partner_offer", "is_verified", "verified_at", "admin_review",
-                    "no_language_note", "priority", "rating_avg", "rating_count",
+                    "is_partner",
+                    "partner_until",
+                    "partner_offer",
+                    "is_verified",
+                    "verified_at",
+                    "admin_review",
+                    "no_language_note",
+                    "priority",
+                    "rating_avg",
+                    "rating_count",
                 ),
                 "description": "Партнёр — всегда вверху списка и выделен цветом; обязательно предложение для "
                 "клиентов платформы. «Проверено» — вы сами воспользовались услугой; нужен ваш отзыв.",
@@ -197,7 +239,10 @@ class BusinessAdmin(admin.ModelAdmin):
             "Описание",
             {"fields": ("source_language", "description_uk", "description_ru", "description_en", "translation_status")},
         ),
-        ("Контакты", {"fields": ("address", "phone", "messengers", "telegram", "instagram", "website", "languages", "hours")}),
+        (
+            "Контакты",
+            {"fields": ("address", "phone", "messengers", "telegram", "instagram", "website", "languages", "hours")},
+        ),
         (
             "Вакансия, событие, жильё, туристическое место",
             {
@@ -218,8 +263,15 @@ class BusinessAdmin(admin.ModelAdmin):
             "Служебное",
             {
                 "fields": (
-                    "announced", "owner_notified", "admin_notified", "subs_sent", "views_count", "last_report_at",
-                    "created_at", "updated_at", "approved_at",
+                    "announced",
+                    "owner_notified",
+                    "admin_notified",
+                    "subs_sent",
+                    "views_count",
+                    "last_report_at",
+                    "created_at",
+                    "updated_at",
+                    "approved_at",
                 )
             },
         ),
@@ -410,6 +462,7 @@ class ChannelPostAdmin(admin.ModelAdmin):
 
 # --- бот-помощник: подписки, напоминания, жалобы, заявки -----------------------------------------
 
+
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
     list_display = ("user", "group", "category", "city", "country", "created_at")
@@ -508,4 +561,3 @@ class SavedListingAdmin(admin.ModelAdmin):
     list_select_related = ("business", "user")
     autocomplete_fields = ("user", "business")
     readonly_fields = ("created_at",)
-

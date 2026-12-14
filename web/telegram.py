@@ -2,6 +2,7 @@
 
 Фото и видео хранятся в Telegram (file_id). Сайт скачивает файл через Bot API один раз,
 кладёт в MEDIA_ROOT/tg/ и дальше отдаёт как обычный файл (на сервере — через Caddy)."""
+
 import hashlib
 import hmac
 import json
@@ -145,4 +146,3 @@ def check_init_data(init_data, now=None):
         "username": str(user.get("username") or "")[:64],
         "language_code": str(user.get("language_code") or "")[:8],
     }
-

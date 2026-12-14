@@ -1,5 +1,6 @@
 """Поиск из любого чата: «@бот парикмахер Будапешт» — и в чат отправляется карточка объявления со ссылкой на сайт.
 Чтобы это работало, у бота в @BotFather должен быть включён inline-режим (/setinline)."""
+
 from aiogram import Bot, Router
 from aiogram.types import (
     InlineQuery,
@@ -12,8 +13,8 @@ from django.conf import settings
 
 from catalog.i18n import LANGS, normalize_lang
 
-from .. import notices, store
 from .. import keyboards as kb
+from .. import notices, store
 from ..texts import t
 from ..utils import escape
 

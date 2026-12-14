@@ -4,6 +4,7 @@
 
 Языковые версии — тот же адрес с ?lang=uk / ?lang=ru / ?lang=en; без параметра страница показывается
 на языке браузера (x-default)."""
+
 import json
 from urllib.parse import urlencode
 
@@ -121,17 +122,19 @@ def listing(request, obj, lang, description, images):
     if kind == kinds.BUSINESS:
         return _business(obj, url, description, images)
     if kind == kinds.PLACE:
-        return _clean({
-            "@context": "https://schema.org",
-            "@type": "TouristAttraction",
-            "name": obj.name,
-            "url": url,
-            "description": description[:500],
-            "image": images[:3],
-            "address": _address(obj),
-            "geo": _geo(obj),
-            "isAccessibleForFree": True if details.get("is_free") else None,
-        })
+        return _clean(
+            {
+                "@context": "https://schema.org",
+                "@type": "TouristAttraction",
+                "name": obj.name,
+                "url": url,
+                "description": description[:500],
+                "image": images[:3],
+                "address": _address(obj),
+                "geo": _geo(obj),
+                "isAccessibleForFree": True if details.get("is_free") else None,
+            }
+        )
     return None
 
 
@@ -145,61 +148,70 @@ def _job(obj, url, description, details):
         else:
             value["value"] = low or high
         salary = {"@type": "MonetaryAmount", "currency": details.get("salary_currency", "HUF"), "value": value}
-    return _clean({
-        "@context": "https://schema.org",
-        "@type": "JobPosting",
-        "title": obj.name,
-        "description": description or obj.name,
-        "datePosted": _iso(obj.approved_at),
-        "validThrough": _iso(obj.expires_at),
-        "employmentType": EMPLOYMENT.get(details.get("employment", "")),
-        "hiringOrganization": {"@type": "Organization", "name": details.get("employer") or obj.name},
-        "jobLocation": {"@type": "Place", "address": _address(obj)},
-        "baseSalary": salary,
-        "directApply": False,
-        "url": url,
-    })
+    return _clean(
+        {
+            "@context": "https://schema.org",
+            "@type": "JobPosting",
+            "title": obj.name,
+            "description": description or obj.name,
+            "datePosted": _iso(obj.approved_at),
+            "validThrough": _iso(obj.expires_at),
+            "employmentType": EMPLOYMENT.get(details.get("employment", "")),
+            "hiringOrganization": {"@type": "Organization", "name": details.get("employer") or obj.name},
+            "jobLocation": {"@type": "Place", "address": _address(obj)},
+            "baseSalary": salary,
+            "directApply": False,
+            "url": url,
+        }
+    )
 
 
 def _event(obj, url, description, details, images):
     offers = None
     if details.get("is_free"):
         offers = {"@type": "Offer", "price": 0, "priceCurrency": obj.country.currency, "url": url}
-    return _clean({
-        "@context": "https://schema.org",
-        "@type": "Event",
-        "name": obj.name,
-        "startDate": _iso(obj.starts_at),
-        "eventStatus": "https://schema.org/EventScheduled",
-        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-        "location": _clean({"@type": "Place", "name": obj.address or obj.city.name_en, "address": _address(obj)}),
-        "description": description[:1000],
-        "image": images[:3],
-        "isAccessibleForFree": True if details.get("is_free") else None,
-        "offers": offers,
-        "url": url,
-    })
+    return _clean(
+        {
+            "@context": "https://schema.org",
+            "@type": "Event",
+            "name": obj.name,
+            "startDate": _iso(obj.starts_at),
+            "eventStatus": "https://schema.org/EventScheduled",
+            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+            "location": _clean({"@type": "Place", "name": obj.address or obj.city.name_en, "address": _address(obj)}),
+            "description": description[:1000],
+            "image": images[:3],
+            "isAccessibleForFree": True if details.get("is_free") else None,
+            "offers": offers,
+            "url": url,
+        }
+    )
 
 
 def _business(obj, url, description, images):
     rating = None
     if obj.rating_count:
         rating = {
-            "@type": "AggregateRating", "ratingValue": round(obj.rating_avg, 1), "reviewCount": obj.rating_count,
-            "bestRating": 5, "worstRating": 1,
+            "@type": "AggregateRating",
+            "ratingValue": round(obj.rating_avg, 1),
+            "reviewCount": obj.rating_count,
+            "bestRating": 5,
+            "worstRating": 1,
         }
-    return _clean({
-        "@context": "https://schema.org",
-        "@type": "LocalBusiness",
-        "name": obj.name,
-        "url": url,
-        "description": description[:500],
-        "image": images[:3],
-        "telephone": obj.phone,
-        "address": _address(obj),
-        "geo": _geo(obj),
-        "aggregateRating": rating,
-    })
+    return _clean(
+        {
+            "@context": "https://schema.org",
+            "@type": "LocalBusiness",
+            "name": obj.name,
+            "url": url,
+            "description": description[:500],
+            "image": images[:3],
+            "telephone": obj.phone,
+            "address": _address(obj),
+            "geo": _geo(obj),
+            "aggregateRating": rating,
+        }
+    )
 
 
 def site(request):

@@ -1,4 +1,5 @@
 """Перевод описаний через Anthropic Messages API (aiohttp уже есть в зависимостях aiogram)."""
+
 import json
 import logging
 

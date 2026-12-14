@@ -1,4 +1,5 @@
 """Общие запросы каталога для бота и сайта."""
+
 from django.db.models import Count, Q
 from django.utils import timezone
 
