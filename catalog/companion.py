@@ -392,7 +392,9 @@ def due_review_requests(limit=20):
     qs = (
         ContactClick.objects.filter(asked_at__isnull=True, created_at__lte=now - REVIEW_ASK_AFTER)
         .select_related("user", "business", *[f"business__{name}" for name in _RELATED])
-        .order_by("created_at")[:200]
+        # id — второй ключ: у обращений с одним временем порядок иначе случайный (PostgreSQL),
+        # а от порядка зависит, о каком из двух мастеров человека спросят сегодня
+        .order_by("created_at", "id")[:200]
     )
     result = []
     for click in qs:
