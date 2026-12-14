@@ -33,7 +33,9 @@ core/      Django settings (everything configured through .env)
 catalog/   models, admin, accounts, seed data, shared queries
 web/       public site: home, sections, search, listing pages, owner dashboard, SEO
 bot/       Telegram bot (aiogram 3) and the background worker
-deploy/    server helpers; Caddyfile and docker-compose.yml in the root
+deploy/    server setup script; Caddyfile and docker-compose.yml in the root
+scripts/   Windows helpers: setup, update, deploy, backup, server logs
+docs/      roadmap, run and deployment guides
 ```
 
 Production runs as Docker Compose services: `db` (PostgreSQL), `migrate` (checks that migrations are committed, applies them and seeds categories, countries and places), `web` (Gunicorn), `bot`, `worker` and `caddy`. Nightly `pg_dump` backups and media copies are scheduled on the server by the deploy script (cron), and `backup.bat` pulls a copy of both to a workstation.
@@ -60,4 +62,4 @@ python manage.py runbot             # Telegram bot (needs TELEGRAM_BOT_TOKEN)
 python manage.py runworker          # background worker
 ```
 
-Windows users can use the `.bat` helpers described in [README.ru.md](README.ru.md).
+On Windows the same steps are wrapped in `.bat` helpers in `scripts/windows/` — see [docs/run-windows.ru.md](docs/run-windows.ru.md) and [docs/deploy-server.ru.md](docs/deploy-server.ru.md) (both in Russian).
