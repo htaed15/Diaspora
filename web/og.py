@@ -148,7 +148,7 @@ def render_site(card):
     ordered = by_length[:1] + by_length[2:] + by_length[1:2]
     places = [(-232, "c"), (-118, "l"), (-118, "r"), (0, "l"), (0, "r"), (118, "l"), (118, "r"), (232, "c")]
     left_edge, right_edge = 652, WIDTH - 32
-    for text, (shift, side) in zip(ordered, places):
+    for text, (shift, side) in zip(ordered, places, strict=False):
         width = draw.textlength(text, font=pill_font) / s + 46
         gap = 62 if shift == 0 else 14  # в среднем ряду между плашками стоит знак
         if side == "c":

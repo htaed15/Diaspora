@@ -55,11 +55,11 @@ class TranslatedName(models.Model):
     class Meta:
         abstract = True
 
-    def get_name(self, lang="uk"):
-        return localized(self, "name", lang)
-
     def __str__(self):
         return self.name_ru or self.name_uk or self.name_en
+
+    def get_name(self, lang="uk"):
+        return localized(self, "name", lang)
 
 
 class Country(TranslatedName):
@@ -189,12 +189,12 @@ class Category(TranslatedName):
         verbose_name_plural = "Категории"
         ordering = ["order", "name_uk"]
 
-    def label(self, lang="uk"):
-        return self.get_name(lang)  # смайлики в названиях разделов не показываем ни на сайте, ни в боте
-
     def __str__(self):
         base = super().__str__()
         return f"{self.parent} › {base}" if self.parent_id else base
+
+    def label(self, lang="uk"):
+        return self.get_name(lang)  # смайлики в названиях разделов не показываем ни на сайте, ни в боте
 
 
 class TelegramUser(models.Model):

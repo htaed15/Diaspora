@@ -86,7 +86,8 @@ def page(body_html):
         'max-width:520px;margin:0 auto;padding:24px 16px">'
         f'<p style="font-size:18px;font-weight:bold;color:#2563eb;margin:0 0 16px">{brand}</p>'
         f"{body_html}"
-        f'<p style="font-size:13px;color:#6b7280;margin:24px 0 0;border-top:1px solid #e5e7eb;padding-top:12px">{footer}</p>'
+        '<p style="font-size:13px;color:#6b7280;margin:24px 0 0;border-top:1px solid #e5e7eb;padding-top:12px">'
+        f"{footer}</p>"
         "</div>"
     )
 

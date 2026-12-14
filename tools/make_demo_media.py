@@ -435,7 +435,14 @@ def rgb(hex_color):
 def gradient(c1, c2):
     a, b = rgb(c1), rgb(c2)
     small = Image.new("RGB", (2, 2))
-    small.putdata([a, tuple((x + y) // 2 for x, y in zip(a, b)), tuple((x + y) // 2 for x, y in zip(a, b)), b])
+    small.putdata(
+        [
+            a,
+            tuple((x + y) // 2 for x, y in zip(a, b, strict=False)),
+            tuple((x + y) // 2 for x, y in zip(a, b, strict=False)),
+            b,
+        ]
+    )
     return small.resize((W, H), Image.BICUBIC)
 
 
@@ -472,7 +479,7 @@ def cover(key):
     paste_center(img, emoji(main, 250), W / 2, H / 2)
     # два маленьких значка в белых кружках по бокам
     chars = split_emoji(small)
-    for char, (cx, cy) in zip(chars, ((W / 2 - 330, H / 2 + 150), (W / 2 + 330, H / 2 - 150))):
+    for char, (cx, cy) in zip(chars, ((W / 2 - 330, H / 2 + 150), (W / 2 + 330, H / 2 - 150)), strict=False):
         ImageDraw.Draw(img).ellipse((cx - 85, cy - 85, cx + 85, cy + 85), fill=(255, 255, 255, 235))
         paste_center(img, emoji(char, 100), cx, cy)
     return img.convert("RGB")

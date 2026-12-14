@@ -4,6 +4,7 @@
 Здесь только работа с базой (синхронные функции). Ими пользуются бот и воркер (через bot/store.py) и сайт.
 Тексты сообщений живут в bot/texts.py и web/texts.py — сюда они приходят уже готовыми."""
 
+import contextlib
 import re
 from datetime import timedelta
 
@@ -49,7 +50,8 @@ def _lang(user):
 
 
 def brief(business, lang, limit=220):
-    """Коротко об объявлении — для сообщений бота: название, раздел, город, главное (зарплата, дата, цена), начало описания."""
+    """Коротко об объявлении — для сообщений бота: название, раздел, город, главное (зарплата, дата, цена), начало
+    описания."""
     text = " ".join(business.get_description(lang).split())
     if len(text) > limit:
         text = text[:limit].rsplit(" ", 1)[0] + "…"
@@ -132,7 +134,8 @@ _SUB_PAYLOAD = re.compile(r"^sub_([gc])(\d{1,9})_(\d{1,9})_([A-Za-z]{2})$")
 
 
 def subscribe_payload(target, target_id, city_id, country_code):
-    """Параметр ссылки t.me/<бот>?start=…: sub_g3_0_HU — надраздел 3, вся Венгрия; sub_c12_5_HU — категория 12, город 5."""
+    """Параметр ссылки t.me/<бот>?start=…: sub_g3_0_HU — надраздел 3, вся Венгрия; sub_c12_5_HU — категория 12, город
+    5."""
     return f"sub_{target}{target_id}_{city_id or 0}_{country_code}"
 
 
@@ -374,10 +377,8 @@ def record_contact_click(user_id, business_id):
         return False
     if Review.objects.filter(business=business, author_id=user_id).exists():
         return False
-    try:
+    with contextlib.suppress(IntegrityError):
         ContactClick.objects.get_or_create(user_id=user_id, business=business)
-    except IntegrityError:
-        pass
     return True
 
 

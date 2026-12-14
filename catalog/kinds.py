@@ -301,7 +301,7 @@ def label(lang, kind, name):
 def clean_details(kind, data):
     """Оставляет в details только поля этого типа и только заполненные; даты — строкой ГГГГ-ММ-ДД."""
     result = {}
-    for name, field_type, _options in FIELDS.get(kind, []):
+    for name, _field_type, _options in FIELDS.get(kind, []):
         value = data.get(name)
         if isinstance(value, date):
             value = value.isoformat()

@@ -5,6 +5,8 @@ owner.py — «Мои объявления», subs.py — подписки и н
 admin.py — жалобы и сводка для админа, inline.py — поиск из любого чата.
 Уведомления и рассылки отправляет воркер. Полный бот с каталогом в чате возвращается строкой BOT_MODE=full в .env."""
 
+import contextlib
+
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -51,12 +53,10 @@ async def set_menu_button(bot: Bot, chat_id: int, lang: str):
     url = app_url()
     if not url:
         return
-    try:
+    with contextlib.suppress(TelegramAPIError):  # кнопка — удобство; без неё всё работает
         await bot.set_chat_menu_button(
             chat_id=chat_id, menu_button=MenuButtonWebApp(text=t(lang, "menu_button"), web_app=WebAppInfo(url=url))
         )
-    except TelegramAPIError:
-        pass  # кнопка — удобство; без неё всё работает
 
 
 @router.message(CommandStart())

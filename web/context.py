@@ -15,7 +15,8 @@ from .texts import all_texts, tr
 
 
 def _assets_version():
-    """Метка для ссылок на site.css и site.js: после обновления сайта браузер берёт свежие файлы, а не старые из памяти."""
+    """Метка для ссылок на site.css и site.js: после обновления сайта браузер берёт свежие файлы, а не старые из
+    памяти."""
     folder = Path(__file__).resolve().parent / "static" / "web"
     try:
         return str(int(max((folder / name).stat().st_mtime for name in ("site.css", "site.js", "form.js"))))

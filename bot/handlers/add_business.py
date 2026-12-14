@@ -1,6 +1,7 @@
 """Анкета «Добавить заведение»: 11 шагов (фото и видео — на одном) → предпросмотр → заявка админам."""
 
 import asyncio
+import contextlib
 from collections import defaultdict
 
 from aiogram import Bot, F, Router
@@ -223,10 +224,8 @@ async def on_served_language(callback: CallbackQuery, callback_data: kb.ServedCb
             selected.append(callback_data.code)
         await state.update_data(languages=selected)
     await callback.answer()
-    try:
+    with contextlib.suppress(TelegramBadRequest):  # «message is not modified» при двойном нажатии
         await callback.message.edit_reply_markup(reply_markup=kb.served_languages(selected, user.lang))
-    except TelegramBadRequest:  # «message is not modified» при двойном нажатии
-        pass
 
 
 @router.message(AddForm.hours, F.text)

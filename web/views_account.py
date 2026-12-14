@@ -1,6 +1,7 @@
 """Вход через Telegram, отзывы на сайте и кабинет предпринимателя.
 Вход по почте и через Google — в views_login."""
 
+import contextlib
 import logging
 import re
 import time
@@ -380,10 +381,8 @@ def save_toggle(request, pk):
     business = get_object_or_404(queries.published(), pk=pk)
     deleted, _ = SavedListing.objects.filter(user=request.tg_user, business=business).delete()
     if not deleted:
-        try:
+        with contextlib.suppress(IntegrityError):  # двойное нажатие
             SavedListing.objects.create(user=request.tg_user, business=business)
-        except IntegrityError:  # двойное нажатие
-            pass
         messages.success(request, tr(lang, "saved_ok"))
     return redirect(f"/b/{pk}/")
 
@@ -501,7 +500,7 @@ def _expiry_info(business, lang):
     info["expired"] = business.is_expired()
     day = date_format(timezone.localtime(business.expires_at), "j E")
     info["can_renew"] = kind in kinds.EXPIRING
-    if not info["expired"]:
+    if not info["expired"]:  # noqa: SIM108 — три исхода читаются лучше веткой, чем вложенным условным выражением
         key = "cabinet_expires"
     else:  # событие продлить нельзя — у него меняют дату
         key = "cabinet_expired" if info["can_renew"] else "cabinet_event_over"
