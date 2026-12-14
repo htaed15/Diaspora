@@ -221,8 +221,14 @@ class EmailLoginTest(LoginBase):
             self.assertContains(response, "Вход по почте сейчас недоступен")
 
     def test_mail_failure_is_reported_and_not_counted(self):
-        with mock.patch("catalog.mail.EmailMultiAlternatives.send", side_effect=mail.MailError("503")):
+        with (
+            mock.patch("catalog.mail.EmailMultiAlternatives.send", side_effect=mail.MailError("503")),
+            self.assertLogs("catalog.mail", level="ERROR") as logs,
+        ):
             response = self.ask_code(QUERY_STRING="lang=ru")
+        # сбой почты уходит в журнал ошибок с трассировкой, но без адреса человека
+        self.assertIn("MailError: 503", logs.output[0])
+        self.assertNotIn("olena@gmail.com", logs.output[0])
         self.assertContains(response, "Не удалось отправить письмо")
         self.assertContains(response, 'value="olena@gmail.com"')  # адрес не нужно вводить заново
         self.assertEqual(EmailLogin.objects.count(), 0)
