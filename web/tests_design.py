@@ -8,7 +8,9 @@ from django.test import SimpleTestCase, TestCase
 
 from catalog.models import Business
 
-CSS = Path(__file__).resolve().parent / "static" / "web" / "site.css"
+WEB = Path(__file__).resolve().parent
+CSS = WEB / "static" / "web" / "site.css"
+BASE = WEB / "templates" / "web" / "base.html"
 AA = 4.5  # обычный текст, WCAG 2.1, критерий 1.4.3
 
 # (текст, фон) — пары переменных, которые в стилях действительно встречаются вместе
@@ -28,6 +30,7 @@ TEXT_ON = [
     ("link", "surface"),
     ("link", "brand-soft"),
     ("link", "partner-bg"),
+    ("link", "warn-bg"),
     ("on-brand", "brand"),
     ("on-brand", "brand-dark"),
     ("on-brand", "cta"),
@@ -61,6 +64,11 @@ def variables(block):
     return dict(re.findall(r"--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;", block))
 
 
+def declarations(block):
+    """Все объявления блока: переменные и свойства вместе, {имя: значение}."""
+    return {name: " ".join(value.split()) for name, value in re.findall(r"([a-z-]+):\s*([^;]+);", block)}
+
+
 def root_blocks(css):
     """Блоки с переменными: [(селектор, текст блока)] в порядке появления в файле."""
     return [(selector.strip(), body) for selector, body in re.findall(r"(:root[^{]*)\{([^}]*)\}", css)]
@@ -73,6 +81,8 @@ class PaletteTest(SimpleTestCase):
         cls.css = CSS.read_text(encoding="utf-8")
         cls.blocks = root_blocks(cls.css)
         cls.light = variables(cls.blocks[0][1])
+        # тёмных блоков два: по настройке системы и по атрибуту data-theme (тема Telegram в Mini App)
+        cls.dark_blocks = [(selector, body) for selector, body in cls.blocks[1:] if "--bg" in body]
 
     def assert_readable(self, palette, theme):
         for text, background in TEXT_ON:
@@ -83,11 +93,50 @@ class PaletteTest(SimpleTestCase):
     def test_light_palette_passes_aa(self):
         self.assert_readable(self.light, "light")
 
+    def test_dark_palette_passes_aa(self):
+        self.assertEqual(len(self.dark_blocks), 2)
+        for selector, body in self.dark_blocks:
+            self.assert_readable({**self.light, **variables(body)}, selector)
+
+    def test_both_dark_blocks_are_the_same(self):
+        (system, by_system), (chosen, by_attribute) = self.dark_blocks
+        self.assertIn('not([data-theme="light"])', system)
+        self.assertEqual(chosen, ':root[data-theme="dark"]')
+        self.assertEqual(declarations(by_system), declarations(by_attribute))
+        self.assertEqual(declarations(by_system)["color-scheme"], "dark")
+
+    def test_browser_bar_matches_the_header(self):
+        # шапка стоит на --surface; тот же цвет получает панель браузера на телефоне
+        page = BASE.read_text(encoding="utf-8")
+        colours = dict(
+            re.findall(
+                r'<meta name="theme-color" content="(#[0-9a-f]{6})" media="\(prefers-color-scheme: (\w+)\)">', page
+            )
+        )
+        dark = {**self.light, **variables(self.dark_blocks[0][1])}
+        self.assertEqual(colours, {self.light["surface"]: "light", dark["surface"]: "dark"})
+
     def test_colours_live_in_variables(self):
         # вне блоков :root цвет задаётся только переменной; исключение — просмотр фото и точки на карте,
         # они одинаковы в обеих темах (чёрная подложка, белые значки)
         rest = re.sub(r":root[^{]*\{[^}]*\}", "", self.css)
         self.assertEqual(set(re.findall(r"#[0-9a-fA-F]{3,8}\b", rest)), {"#000", "#fff"})
+
+
+class ThemeTest(TestCase):
+    def test_page_follows_the_system_and_telegram(self):
+        response = self.client.get("/about/")
+        self.assertContains(response, '<meta name="color-scheme" content="light dark">')
+        # тема Telegram ставится до отрисовки; встроенный скрипт разрешён только с nonce
+        html = response.content.decode()
+        script = re.search(r'<script nonce="([^"]+)">try\{var t=sessionStorage.getItem\("theme"\)', html)
+        self.assertIsNotNone(script)
+        self.assertIn(f"'nonce-{script.group(1)}'", response.headers["Content-Security-Policy"])
+        self.assertLess(html.index("sessionStorage.getItem"), html.index('rel="stylesheet"'))
+
+    def test_mini_app_remembers_the_telegram_theme(self):
+        response = self.client.get("/app/")
+        self.assertContains(response, 'window.sessionStorage.setItem("theme", tg.colorScheme)')
 
 
 class RatingForScreenReaderTest(TestCase):

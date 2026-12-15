@@ -26,6 +26,11 @@
     if (window.self !== window.top || !tg || !tg.initData) { fallback(); return; }
     tg.ready();
     tg.expand();
+    // сайт внутри Telegram выглядит как сам Telegram: тёмный или светлый, какой бы ни была тема телефона
+    if (tg.colorScheme === "dark" || tg.colorScheme === "light") {
+      document.documentElement.setAttribute("data-theme", tg.colorScheme);
+      try { window.sessionStorage.setItem("theme", tg.colorScheme); } catch (error) { /* без хранилища останется тема системы */ }
+    }
     var body = new URLSearchParams(new FormData(document.getElementById("app-form")));
     body.set("init_data", tg.initData);
     fetch("/app/login/", {method: "POST", body: body, credentials: "same-origin"})

@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# светлая и тёмная тема — по настройке системы; цвет панели браузера совпадает с шапкой (--surface в site.css) #}
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#181d25" media="(prefers-color-scheme: dark)">
   <title>{% block title %}{{ brand }} — {{ T.hero_title }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{% if seo_description %}{{ seo_description }}{% else %}{{ T.hero_sub }}{% endif %}{% endblock %}">
   {# адрес страницы без фильтров и её версии на трёх языках (?lang=); без параметра — язык браузера #}
@@ -21,6 +25,8 @@
   {% block meta %}{% endblock %}
   {% if ld_json %}<script type="application/ld+json" nonce="{{ csp_nonce }}">{{ ld_json|safe }}</script>{% endif %}
   <link rel="icon" type="image/svg+xml" href="{% static 'web/favicon.svg' %}">
+  {# в Mini App тему выбирает Telegram: app.html запоминает её на время сеанса, а здесь она ставится до отрисовки, чтобы страница не мигала #}
+  <script nonce="{{ csp_nonce }}">try{var t=sessionStorage.getItem("theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'web/site.css' %}?v={{ assets_v }}">
   <script src="{% static 'web/site.js' %}?v={{ assets_v }}" defer></script>
   {% block head %}{% endblock %}
