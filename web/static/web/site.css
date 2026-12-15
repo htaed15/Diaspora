@@ -1,4 +1,9 @@
 /* Diasporain — сайт-каталог. Один файл стилей, без сборки. */
+
+/* Inter: два начертания по 30 КБ, собраны из web/fonts/ скриптом scripts/build_fonts.py.
+   Пока шрифт грузится, текст показан системным (swap). Полужирный файл отвечает и за 700–800. */
+@font-face { font-family: "Inter"; src: url("fonts/inter-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-600.woff2") format("woff2"); font-weight: 600 800; font-style: normal; font-display: swap; }
 :root {
   /* поверхности и текст */
   --bg: #f6f7f9;
@@ -52,7 +57,7 @@
   --space-8: 32px;
   --map-filter: none;
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 /* Тёмная тема: по настройке системы. В Mini App тему задаёт Telegram — атрибут data-theme на <html>
    (base.html, app.html). Два блока ниже обязаны совпадать: это проверяет web/tests_design.py. */

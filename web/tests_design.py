@@ -127,6 +127,24 @@ class PaletteTest(SimpleTestCase):
         self.assertEqual(set(re.findall(r"#[0-9a-fA-F]{3,8}\b", rest)), {"#000", "#fff"})
 
 
+class FontTest(TestCase):
+    def test_site_fonts_are_light_and_preloaded(self):
+        css = CSS.read_text(encoding="utf-8")
+        files = re.findall(
+            r'@font-face \{[^}]*url\("(fonts/[a-z0-9-]+\.woff2)"\) format\("woff2"\)[^}]*font-display: swap', css
+        )
+        self.assertEqual(files, ["fonts/inter-400.woff2", "fonts/inter-600.woff2"])
+        html = self.client.get("/about/").content.decode()
+        for name in files:
+            data = (CSS.parent / name).read_bytes()
+            self.assertEqual(data[:4], b"wOF2", name)
+            self.assertLess(len(data), 40_000, name)  # полный файл весит 600 КБ — на сайт идёт только нужное
+            # без crossorigin браузер скачал бы шрифт дважды: раз по preload и раз по site.css
+            preload = f'<link rel="preload" href="/static/web/{name}" as="font" type="font/woff2" crossorigin>'
+            self.assertIn(preload, html)
+            self.assertLess(html.index(preload), html.index('rel="stylesheet"'))
+
+
 class ThemeTest(TestCase):
     def test_page_follows_the_system_and_telegram(self):
         response = self.client.get("/about/")
