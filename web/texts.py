@@ -408,6 +408,17 @@ TEXTS = {
         "en": "The form fields depend on it. Listing is free.",
     },
     "cabinet_edit": {"uk": "Редагувати", "ru": "Редактировать", "en": "Edit"},
+    # подсказки владельцу в кабинете: чего объявлению не хватает
+    "hint_add_photo": {
+        "uk": "Додайте фото — з ним оголошення помітніше у списку.",
+        "ru": "Добавьте фото — с ним объявление заметнее в списке.",
+        "en": "Add a photo — it makes the listing stand out in the list.",
+    },
+    "hint_describe": {
+        "uk": "Розкажіть докладніше: за словами з опису оголошення знаходять у пошуку.",
+        "ru": "Расскажите подробнее: по словам из описания объявление находят в поиске.",
+        "en": "Tell more: people find the listing by the words in its description.",
+    },
     "cabinet_open": {"uk": "Відкрити", "ru": "Открыть", "en": "Open"},
     "cabinet_hide": {"uk": "Приховати", "ru": "Скрыть", "en": "Hide"},
     "cabinet_show": {"uk": "Показати знову", "ru": "Показать снова", "en": "Show again"},
