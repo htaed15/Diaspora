@@ -1013,6 +1013,60 @@ class PlacesImportTest(TestCase):
                 name, author, license_name = place.photo
                 self.assertTrue(name and author and license_name)
 
+    def test_every_place_has_names_in_russian_and_english(self):
+        from catalog.places_hu import NAMES, PLACES
+
+        self.assertEqual(set(NAMES), {place.key for place in PLACES})
+        for place in PLACES:
+            russian, english = NAMES[place.key]
+            with self.subTest(place.key):
+                self.assertTrue(russian and english)
+                self.assertLessEqual(max(len(russian), len(english)), 150)
+                self.assertNotRegex(english, "[а-яА-ЯёЁіїєґІЇЄҐ]")  # английское название — без кириллицы
+                self.assertNotRegex(russian, "[іїєґІЇЄҐ]")  # русское — без украинских букв
+
+    def test_places_are_named_from_the_list_in_three_languages(self):
+        self.run_import("--no-photos")
+        bastion = self.places().get(details__place_key="fishermens")
+        self.assertEqual(
+            (bastion.name_uk, bastion.name_ru, bastion.name_en),
+            (
+                "Рибальський бастіон (Halászbástya)",
+                "Рыбацкий бастион (Halászbástya)",
+                "Fisherman's Bastion (Halászbástya)",
+            ),
+        )
+        self.assertFalse(self.places().filter(name_en="").exists())
+        self.assertFalse(self.places().filter(name_ru="").exists())
+        self.assertContains(
+            self.client.get(f"/b/{bastion.id}/?lang=en"), "<h1>Fisherman&#x27;s Bastion (Halászbástya)</h1>"
+        )
+        self.assertContains(self.client.get(f"/b/{bastion.id}/?lang=ru"), "<h1>Рыбацкий бастион (Halászbástya)</h1>")
+
+    def test_list_names_fill_gaps_and_replace_other_names_only_when_the_list_changes(self):
+        from catalog.models import BotState
+
+        self.run_import("--no-photos")
+        bastion = self.places().get(details__place_key="fishermens")
+        # пустое поле заполняется при каждом запуске; исправленное админом остаётся
+        Business.objects.filter(pk=bastion.pk).update(name_ru="", name_en="The Bastion")
+        self.run_import("--no-photos")
+        bastion.refresh_from_db()
+        self.assertEqual((bastion.name_ru, bastion.name_en), ("Рыбацкий бастион (Halászbástya)", "The Bastion"))
+
+        # список названий обновился — его названия ставятся заново
+        BotState.set("places_names_version", "0")
+        self.run_import("--no-photos")
+        bastion.refresh_from_db()
+        self.assertEqual(bastion.name_en, "Fisherman's Bastion (Halászbástya)")
+
+        # место, переименованное в админке, команда не трогает
+        Business.objects.filter(pk=bastion.pk).update(name="Бастіон", name_en="Bastion")
+        BotState.set("places_names_version", "0")
+        self.run_import("--no-photos")
+        bastion.refresh_from_db()
+        self.assertEqual((bastion.name, bastion.name_en), ("Бастіон", "Bastion"))
+
     def test_import_creates_quiet_listings_with_photos(self):
         from catalog.places_hu import PLACES
         from catalog.services import USER_CITY_ORDER

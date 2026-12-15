@@ -861,6 +861,44 @@ class NameTranslationTest(TestCase):
         run(worker.process_name_translations, working)  # пауза кончилась
         self.assertEqual(self.names(business), (f"{self.NAME} (uk)", self.NAME, f"{self.NAME} (en)"))
 
+    def test_tourist_places_are_not_given_to_the_translator(self):
+        # их названия на трёх языках ставит import_places из готового списка
+        category = Category.objects.filter(parent__group__kind="place").first()
+        place = Business(city=self.budapest, category=category, name="Рибальський бастіон (Halászbástya)")
+        place.set_description("Оглядовий майданчик над Дунаєм", "uk")
+        place.approve()
+        place.save()
+        translator = FakeTranslator()
+        run(worker.process_name_translations, translator)
+        self.assertEqual(translator.name_calls, 0)
+        self.assertEqual(self.names(place), ("", "", ""))
+
+    def test_answer_without_text_keeps_the_name_and_does_not_hold_the_queue(self):
+        class Silent(FakeTranslator):
+            async def translate_name(self, name, source, target):
+                self.name_calls += 1
+                self.last_error = "пустой ответ"
+                return ""
+
+        first, second = self.listing(), self.listing()
+        silent = Silent()
+        with self.assertLogs("bot.worker", level="WARNING") as logs:
+            run(worker.process_name_translations, silent)
+        self.assertIn("оставлено как написано", logs.output[0])
+        self.assertEqual(self.names(first), (self.NAME, self.NAME, self.NAME))
+        self.assertEqual(self.names(second), (self.NAME, self.NAME, self.NAME))
+        self.assertEqual(silent.name_calls, 4)
+        self.assertEqual(BotState.get(worker.NAME_RETRY_KEY), "")  # паузы нет: запросы проходят
+
+    def test_restarted_worker_does_not_wait_for_the_pause_to_end(self):
+        business = self.listing()
+        with self.assertLogs("bot.worker", level="WARNING"):
+            run(worker.process_name_translations, FakeTranslator(error="HTTP 529: overloaded"))
+        self.assertTrue(BotState.get(worker.NAME_RETRY_KEY))
+        run(worker._resume_names)
+        run(worker.process_name_translations, FakeTranslator())
+        self.assertEqual(self.names(business), (f"{self.NAME} (uk)", self.NAME, f"{self.NAME} (en)"))
+
     def test_name_changed_while_it_was_translated_gets_no_stale_translation(self):
         business = self.listing()
         run(worker._save_names, business.id, "Прежнее название", {"en": "Former name"})
