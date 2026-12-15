@@ -148,6 +148,7 @@ def _group_url(kind, city_part):
 
 
 HOME_STATS_SECONDS = 5 * 60
+SIMILAR_ON_PAGE = 4  # похожих объявлений под страницей объявления
 
 
 def home_stats(country):
@@ -480,6 +481,8 @@ def business(request, pk):
         # что уйдёт в «Поделиться» вместе со ссылкой: «Название — раздел, город»
         "share_text": f"{obj.name} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
         "reviews": reviews,
+        # куда пойти дальше, если это объявление не подошло: тот же подраздел в городе, затем раздел
+        "similar": similar_listings(obj, lang, limit=SIMILAR_ON_PAGE),
         # в боте карточку можно открыть, только когда он работает полностью (BOT_MODE=full)
         "open_in_bot_url": telegram.bot_link(f"biz_{obj.id}") if settings.BOT_MODE == "full" else "",
         "reviews_count": tr(lang, "reviews_count", count=obj.rating_count),

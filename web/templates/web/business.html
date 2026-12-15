@@ -128,6 +128,12 @@
       </aside>
     </div>
   </article>
+  {% if similar %}
+  <section class="block">
+    <h2>{{ T.similar_title }}</h2>
+    <div class="grid">{% for it in similar %}{% include "web/_card.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
 </div>
 {% if point %}
 {{ point|json_script:"point-data" }}
