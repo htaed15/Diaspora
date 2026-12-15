@@ -1,5 +1,5 @@
 """Фоновый воркер (команда runworker). Раз в WORKER_INTERVAL_SECONDS:
-1) переводит описания одобренных заведений;
+1) переводит описания и названия одобренных объявлений;
 2) сообщает владельцам о решении модерации, новых отзывах и конце срока показа;
 3) ставит в очередь посты о новых заведениях и еженедельный дайджест;
 4) отправляет очередь постов в каналы;
@@ -88,6 +88,40 @@ def _requeue_failed_translations(force=False):
     failed = Business.objects.filter(status=Status.APPROVED, translation_status=TranslationStatus.FAILED)
     ids = [b.id for b in failed if b.source_description() and b.missing_languages()]
     return Business.objects.filter(id__in=ids).update(translation_status=TranslationStatus.PENDING)
+
+
+# отметка в BotState: до какого времени не переводим названия после неудачи
+NAME_RETRY_KEY = "name_translation_retry_at"
+NAME_RETRY_PAUSE = timedelta(hours=1)
+
+
+@sync_to_async
+def _pending_names(limit=10):
+    """Опубликованные объявления, у которых название ещё не на всех языках сайта.
+    Пусто, пока после неудачи идёт пауза."""
+    retry_at = BotState.get(NAME_RETRY_KEY)
+    if retry_at and timezone.now() < datetime.fromisoformat(retry_at):
+        return []
+    qs = Business.objects.filter(status=Status.APPROVED).filter(
+        models.Q(name_uk="") | models.Q(name_ru="") | models.Q(name_en="")
+    )
+    return [
+        (b.id, b.source_language, b.name, b.missing_name_languages()) for b in qs.order_by("approved_at", "id")[:limit]
+    ]
+
+
+@sync_to_async
+def _save_names(business_id, source_name, names):
+    """Записывает названия по языкам. update, а не save: остальные поля не трогаем; условие по названию —
+    если владелец успел его изменить, старый перевод не пишем."""
+    Business.objects.filter(id=business_id, name=source_name).update(
+        **{f"name_{lang}": text for lang, text in names.items()}
+    )
+
+
+@sync_to_async
+def _pause_names():
+    BotState.set(NAME_RETRY_KEY, (timezone.now() + NAME_RETRY_PAUSE).isoformat())
 
 
 @sync_to_async
@@ -193,7 +227,7 @@ def _queue_digest_if_due(bot_link):
             lines = [t(lang, "digest_title"), ""]
             for business in week:
                 lines.append(
-                    f"• <b>{escape(business.name)}</b> — {escape(business.category.get_name(lang))}, "
+                    f"• <b>{escape(business.get_name(lang))}</b> — {escape(business.category.get_name(lang))}, "
                     f"{escape(business.city.get_name(lang))}"
                 )
             footer = t(lang, "digest_footer", bot_link=bot_link)
@@ -255,6 +289,23 @@ async def process_translations(translator):
         await _save_translations(business_id, translations, complete)
         await _note_translation_result("" if complete else translator.last_error or "перевод не получен")
         logger.info("Перевод заведения #%s: %s", business_id, "готов" if complete else "не полностью")
+
+
+async def process_name_translations(translator):
+    """Названия объявлений на языках сайта. Язык оригинала получает название как есть, остальные — перевод
+    описательной части («Салон красоты» → «Beauty salon»); имена собственные переводчик не трогает.
+    После неудачи — пауза на час: с неверным ключом или без денег на счёте не стучимся в API на каждом проходе."""
+    for business_id, source, name, missing in await _pending_names():
+        names = {}
+        for target in missing:
+            names[target] = name if target == source else await translator.translate_name(name, source, target)
+            if not names[target]:
+                await _pause_names()
+                reason = translator.last_error or "перевод не получен"
+                logger.warning("Название объявления #%s не переведено (%s): %s", business_id, target, reason)
+                return
+        await _save_names(business_id, name, names)
+        logger.info("Название объявления #%s переведено", business_id)
 
 
 async def notify_owners(bot):
@@ -708,6 +759,7 @@ async def tick(bot, translator, bot_link):
     if translator.enabled:
         await _requeue_failed_translations()
         await process_translations(translator)
+        await process_name_translations(translator)
     else:
         await _skip_translations()
     await notify_owners(bot)

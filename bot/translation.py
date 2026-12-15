@@ -1,4 +1,4 @@
-"""Перевод описаний через Anthropic Messages API (aiohttp уже есть в зависимостях aiogram)."""
+"""Перевод описаний и названий через Anthropic Messages API (aiohttp уже есть в зависимостях aiogram)."""
 
 import json
 import logging
@@ -19,6 +19,16 @@ SYSTEM_PROMPT = (
     "Keep the line breaks and the tone. Reply with the translation only, without quotes or comments."
 )
 
+NAME_PROMPT = (
+    "You translate the names of listings in a directory of small businesses from {source} to {target}. "
+    "Translate only the descriptive words, for example «Салон красоты» → «Beauty salon». "
+    "Keep proper names, personal names, brand names and anything in quotation marks exactly as written: "
+    "do not translate or transliterate them, and keep the quotation marks. "
+    "If the whole name is a proper name, return it unchanged. "
+    "Reply with the name only, on one line, without comments."
+)
+NAME_LIMIT = 150  # как у поля названия
+
 
 class Translator:
     def __init__(self, api_key, model, timeout=60):
@@ -32,13 +42,24 @@ class Translator:
         return bool(self.api_key)
 
     async def translate(self, text, source, target):
-        """Перевод или None при ошибке. Ошибки пишутся в лог, исключения не пробрасываются."""
+        """Перевод описания или None при ошибке. Ошибки пишутся в лог, исключения не пробрасываются."""
         if not self.enabled or not text or source == target:
             return None
+        return await self._ask(SYSTEM_PROMPT, text, source, target, max_tokens=2000)
+
+    async def translate_name(self, name, source, target):
+        """Название объявления на другом языке или None при ошибке. Переводится только описательная
+        часть; имена собственные остаются как написаны (решение владельца от 15.12.2026)."""
+        if not self.enabled or not name or source == target:
+            return None
+        result = await self._ask(NAME_PROMPT, name, source, target, max_tokens=200)
+        return result.splitlines()[0].strip()[:NAME_LIMIT] if result else None
+
+    async def _ask(self, prompt, text, source, target, max_tokens):
         payload = {
             "model": self.model,
-            "max_tokens": 2000,
-            "system": SYSTEM_PROMPT.format(source=LANG_ENGLISH_NAMES[source], target=LANG_ENGLISH_NAMES[target]),
+            "max_tokens": max_tokens,
+            "system": prompt.format(source=LANG_ENGLISH_NAMES[source], target=LANG_ENGLISH_NAMES[target]),
             "messages": [{"role": "user", "content": text}],
         }
         headers = {
