@@ -121,13 +121,25 @@
 
 ## Этап 3 — README и документация (`docs/readme`)
 
-- [ ] 3.1 `README.md` на английском по заданной структуре: название и одна строка ценности, бейджи, ссылки; места под `docs/screenshots/*.png` (desktop-home, mobile-listing, cabinet, bot-moderation, mini-app); What it does; Architecture (Mermaid); Engineering highlights; Tech stack; Run locally; Tests; Deployment; Project status; License
-- [ ] 3.2 Engineering highlights — только найденное в коде, со ссылкой на файл. Кандидаты: вход через Telegram без пароля (`web/views_account.py`, `catalog/models.py: SiteLogin`), проверка initData (`web/telegram.py`), CSP с nonce (`core/settings.py: SECURE_CSP`), SEO (`web/seo.py`), форма с повторами и защитой от дублей (`web/static/web/form.js`), обработка фото (`catalog/photos.py`, `web/og.py`), автоперевод (`bot/translation.py`), вход через Google по OpenID Connect (`web/google.py`), проверка метки по стране (`web/pins.py`), тесты и CI
-- [ ] 3.3 Нынешний русский README → `README.ru.md`. Он написан как рабочая инструкция владельца (30 КБ) — перед публикацией вычитать, нет ли лишнего для посторонних.
-- [ ] 3.4 `docs/ARCHITECTURE.md`: почему бот — помощник сайта (`BOT_MODE` auth/full), вход, воркер и переводы, дерево каталога
+**Сделан 14.12.2026, Pull Request №5.** Кода не касался: только документы и три картинки.
+
+Что сделано иначе, чем было записано:
+- 3.1: вместо пустых мест под скриншоты — три настоящих снимка (`docs/screenshots/`: главная, кабинет, объявление на телефоне). Сняты с сайта, запущенного локально на демо-данных (`seed_hu --demo`), а не с боевого: на них нет настоящих людей и заведений. Как переснять после смены дизайна — в `docs/screenshots/README.md`. Два снимка из Telegram (`bot-moderation.png`, `mini-app.png`) может сделать только владелец.
+- 3.2: каждое утверждение в «Engineering highlights» и в `docs/ARCHITECTURE.md` сверено с кодом; в `ARCHITECTURE.md` нет объяснений «почему так», которых нет в коде или в русском README.
+- 3.3: в `README.ru.md` правки точечные: убрано обращение «ты» в описании роли админа, два первых пункта «Что умеет» приведены к режиму по умолчанию (каталог и отзывы — на сайте, в боте — при `BOT_MODE=full`), добавлены ссылки на английский README, архитектуру и этот файл. Инструкции по запуску и деплою не переписывались.
+- 3.5 не сделан: ждёт ответа на вопрос 12. Пока файл остаётся русским, из английского README на него ведёт ссылка с пометкой «RU».
+
+- [x] 3.1 `README.md` на английском по заданной структуре: название и одна строка ценности, бейджи, ссылки; места под `docs/screenshots/*.png` (desktop-home, mobile-listing, cabinet, bot-moderation, mini-app); What it does; Architecture (Mermaid); Engineering highlights; Tech stack; Run locally; Tests; Deployment; Project status; License
+- [x] 3.2 Engineering highlights — только найденное в коде, со ссылкой на файл. Кандидаты: вход через Telegram без пароля (`web/views_account.py`, `catalog/models.py: SiteLogin`), проверка initData (`web/telegram.py`), CSP с nonce (`core/settings.py: SECURE_CSP`), SEO (`web/seo.py`), форма с повторами и защитой от дублей (`web/static/web/form.js`), обработка фото (`catalog/photos.py`, `web/og.py`), автоперевод (`bot/translation.py`), вход через Google по OpenID Connect (`web/google.py`), проверка метки по стране (`web/pins.py`), тесты и CI
+- [x] 3.3 Нынешний русский README → `README.ru.md`. Он написан как рабочая инструкция владельца (30 КБ) — перед публикацией вычитать, нет ли лишнего для посторонних.
+- [x] 3.4 `docs/ARCHITECTURE.md`: почему бот — помощник сайта (`BOT_MODE` auth/full), вход, воркер и переводы, дерево каталога
 - [ ] 3.5 Этот файл: перевести на английский или переименовать в `ROADMAP.ru.md` (вопрос 12)
 
-Риск: цифры в «Project status» быстро устаревают — ставить рядом дату.
+Владельцу после слияния:
+- В настройках репозитория на GitHub заполнить «About»: описание, адрес сайта и темы (текст — в описании Pull Request №5).
+- Снять в Telegram `bot-moderation.png` и `mini-app.png`, положить в `docs/screenshots/` — добавлю в README одной строкой.
+
+Риск: цифры в «Project status» быстро устаревают — рядом стоит дата (14.12.2026). Снимки устареют после этапа 5 — переснять.
 
 ## Этап 4 — контент и UX (`feat/ux-polish`)
 
@@ -166,6 +178,7 @@
 - [ ] 7.3 Разбить `catalog/models.py` (1057 строк) и `web/views_account.py` (869 строк) на пакеты. Старые импорты сохранить, `makemigrations --check` обязан молчать. Делать последним: конфликтует с любой параллельной правкой.
 - [ ] 7.4 mypy в мягком режиме на `catalog/` и `bot/`
 - [ ] 7.x (добавлено на этапе 2) Ускорить тесты на PostgreSQL: измерить, на что уходят 3,5 минуты (подозрение — 37 вызовов наполнения базы), и убрать лишнее
+- [ ] 7.x (добавлено на этапе 3) Пакетные запросы воркера (`catalog/companion.py`, `bot/worker.py`) сортируются по одному полю времени. Там, где от порядка зависит результат, добавить второй ключ `id` — как в `due_review_requests` (Pull Request №6)
 
 ## Найдено по дороге, в этапы не входит
 
@@ -211,3 +224,5 @@
 - 14.12.2026 — владелец слил Pull Request №2, обновил ноутбук и выложил на сервер: `deploy_check.bat` и `deploy.bat` из новой папки отработали, сайт, бот и воркер поднялись, миграции прошли. В журнале сервера найдена цепочка `/login/?next=/login/…` (см. «Найдено по дороге»).
 - 14.12.2026 — этап 2 сделан (Pull Request №3): CI из трёх заданий, тесты на PostgreSQL 16 и на Python 3.14, покрытие 76 % с порогом 75 %, 50 новых тестов, две ошибки исправлены в коде.
 - 14.12.2026 — решения владельца: цепочку ссылок на вход исправить (Pull Request №4); полный режим бота оставить и покрыть тестами на этапе 6.
+- 14.12.2026 — владелец слил Pull Request №3 и №4. Этап 3 сделан (Pull Request №5): английский README по структуре задания, `docs/ARCHITECTURE.md`, три снимка сайта, правки русского README.
+- 14.12.2026 — CI на PostgreSQL один раз уронил тест про просьбу об оценке: два обращения с одинаковым временем приходили в случайном порядке. Исправлено отдельным Pull Request №6 (второй ключ сортировки `id`).
