@@ -4,6 +4,7 @@
 from urllib.parse import urlencode, urlparse
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
@@ -146,6 +147,27 @@ def _group_url(kind, city_part):
 # --- страницы ---------------------------------------------------------------------------
 
 
+HOME_STATS_SECONDS = 5 * 60
+
+
+def home_stats(country):
+    """Числа под заголовком главной: сколько в стране объявлений, городов и разделов с объявлениями.
+    Считаются одним запросом и хранятся пять минут: главную открывают чаще, чем меняется каталог."""
+    key = f"home_stats:{country.id}"
+    stats = cache.get(key)
+    if stats is None:
+        rows = queries.published().filter(country=country).values_list("city_id", "category__parent_id", "category_id")
+        rows = list(rows)
+        stats = {
+            "listings": len(rows),
+            "cities": len({city for city, _section, _category in rows}),
+            # у подраздела раздел — его родитель, у объявления прямо в разделе — сама категория
+            "sections": len({section or category for _city, section, category in rows}),
+        }
+        cache.set(key, stats, HOME_STATS_SECONDS)
+    return stats
+
+
 def home(request):
     ctx = _base(request)
     lang = ctx["lang"]
@@ -178,6 +200,7 @@ def home(request):
         page=page,
         ad=_ad(ctx),
         total=qs.count(),
+        stats=home_stats(ctx["country"]),
         ld_json=seo.dump(seo.site(request)),
     )
     return render(request, "web/home.html", ctx)

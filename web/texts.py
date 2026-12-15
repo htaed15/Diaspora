@@ -39,6 +39,29 @@ TEXTS = {
         "en": "Partners with special offers",
     },
     "new_title": {"uk": "Нові в каталозі", "ru": "Новые в каталоге", "en": "New in the directory"},
+    # числа под заголовком главной — в форме «Объявлений: 12», чтобы не склонять
+    "stat_listings": {"uk": "Оголошень", "ru": "Объявлений", "en": "Listings"},
+    "stat_cities": {"uk": "Міст", "ru": "Городов", "en": "Cities"},
+    "stat_sections": {"uk": "Розділів", "ru": "Разделов", "en": "Sections"},
+    "how_title": {"uk": "Як це працює", "ru": "Как это работает", "en": "How it works"},
+    "how_1_title": {"uk": "Знайдіть", "ru": "Найдите", "en": "Find"},
+    "how_1_text": {
+        "uk": "Оберіть розділ і місто або скористайтеся пошуком.",
+        "ru": "Выберите раздел и город или воспользуйтесь поиском.",
+        "en": "Pick a section and a city, or use the search.",
+    },
+    "how_2_title": {"uk": "Зв'яжіться напряму", "ru": "Свяжитесь напрямую", "en": "Contact directly"},
+    "how_2_text": {
+        "uk": "Телефон, Telegram, WhatsApp — без посередників і без реєстрації.",
+        "ru": "Телефон, Telegram, WhatsApp — без посредников и без регистрации.",
+        "en": "Phone, Telegram, WhatsApp — no middlemen and no sign-up.",
+    },
+    "how_3_title": {"uk": "Залиште відгук", "ru": "Оставьте отзыв", "en": "Leave a review"},
+    "how_3_text": {
+        "uk": "Оцініть місце після візиту — це допоможе іншим.",
+        "ru": "Оцените место после визита — это поможет другим.",
+        "en": "Rate the place after your visit — it helps others.",
+    },
     "cta_title": {"uk": "У вас свій бізнес?", "ru": "У вас свой бизнес?", "en": "Own a business?"},
     "cta_text": {
         "uk": "Додайте його в каталог безкоштовно — за 3 хвилини, просто на сайті. Так само — вакансію, подію чи оголошення про житло.",

@@ -58,6 +58,7 @@ h2 { font-size: 1.3rem; }
 .search { display: flex; gap: 8px; max-width: 640px; background: #fff; padding: 6px; border-radius: 14px; box-shadow: var(--shadow); }
 .search input { flex: 1; border: 0; padding: 10px 12px; font: inherit; outline: none; min-width: 0; }
 .hero .chips { margin-top: 18px; }
+.hero__stats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 0; padding: 0; list-style: none; font-size: .95rem; opacity: .92; }
 .hero .chip { background: rgba(255, 255, 255, .14); color: #fff; border-color: transparent; }
 .hero .chip.is-active { background: #fff; color: var(--brand); }
 
@@ -103,6 +104,13 @@ h2 { font-size: 1.3rem; }
 /* призыв для бизнеса */
 .cta { margin: 40px 0; padding: 28px; border-radius: var(--radius); background: #14213d; color: #fff; display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .cta p { margin: 0; opacity: .85; max-width: 620px; }
+
+/* главная: «Как это работает» */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.step { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; counter-increment: step; }
+.step::before { content: counter(step); display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; }
+.step h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.step p { margin: 0; color: var(--muted); }
 
 /* списки */
 .crumbs { margin: 20px 0 8px; font-size: .9rem; color: var(--muted); }

@@ -5,11 +5,13 @@ import tempfile
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from catalog import queries
 from catalog.models import Ad, Business, BusinessPhoto, Category, CategoryGroup, City, Review, SiteLogin, TelegramUser
 
 NBSP = "\u00a0"  # суммы пишутся с неразрывными пробелами: «350 000 Ft»
@@ -47,6 +49,42 @@ class SiteTest(TestCase):
         # объявления добавляются на сайте; бот нужен только для входа, поэтому ссылок на него нет
         self.assertContains(response, 'href="/my/new/"')
         self.assertNotContains(response, "t.me/test_bot")
+
+    def test_home_counts_listings_cities_and_sections(self):
+        cache.clear()
+        live = list(queries.published().select_related("category"))
+        listings = len(live)
+        cities = len({b.city_id for b in live})
+        sections = len({b.category.parent_id or b.category_id for b in live})
+        self.assertGreater(listings, cities)  # иначе тест не отличил бы одно число от другого
+        response = self.client.get("/")
+        self.assertEqual(response.context["stats"], {"listings": listings, "cities": cities, "sections": sections})
+        self.assertContains(response, f"Объявлений: <b>{listings}</b>")
+        self.assertContains(response, f"Городов: <b>{cities}</b>")
+        self.assertContains(response, f"Разделов: <b>{sections}</b>")
+
+        # числа считаются раз в пять минут: снятое объявление уходит из них не сразу
+        Business.objects.filter(pk=self.cafe.pk).update(status=Business.Status.HIDDEN)
+        self.assertEqual(self.client.get("/").context["stats"]["listings"], listings)
+        cache.clear()
+        self.assertEqual(self.client.get("/").context["stats"]["listings"], listings - 1)
+
+    def test_home_without_listings_shows_no_counters(self):
+        cache.clear()
+        Business.objects.update(status=Business.Status.HIDDEN)
+        response = self.client.get("/")
+        self.assertNotContains(response, "hero__stats")
+        self.assertNotContains(response, "Объявлений:")
+
+    def test_home_explains_how_it_works_in_three_languages(self):
+        for lang, title, step in (
+            ("uk", "Як це працює", "Зв&#x27;яжіться напряму"),
+            ("ru", "Как это работает", "Свяжитесь напрямую"),
+            ("en", "How it works", "Contact directly"),
+        ):
+            response = self.client.get(f"/?lang={lang}")
+            self.assertContains(response, title)
+            self.assertContains(response, step)
 
     def test_bot_links_only_in_full_mode(self):
         url = f"/b/{self.cafe.id}/"
