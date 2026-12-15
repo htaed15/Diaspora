@@ -93,6 +93,7 @@ def _requeue_failed_translations(force=False):
 # отметка в BotState: до какого времени не переводим названия после неудачи
 NAME_RETRY_KEY = "name_translation_retry_at"
 NAME_RETRY_PAUSE = timedelta(hours=1)
+_IS_PLACE = models.Q(category__group__kind=kinds.PLACE) | models.Q(category__parent__group__kind=kinds.PLACE)
 
 
 @sync_to_async
@@ -102,8 +103,13 @@ def _pending_names(limit=10):
     retry_at = BotState.get(NAME_RETRY_KEY)
     if retry_at and timezone.now() < datetime.fromisoformat(retry_at):
         return []
-    qs = Business.objects.filter(status=Status.APPROVED).filter(
-        models.Q(name_uk="") | models.Q(name_ru="") | models.Q(name_en="")
+    qs = (
+        Business.objects.filter(status=Status.APPROVED)
+        .filter(models.Q(name_uk="") | models.Q(name_ru="") | models.Q(name_en=""))
+        # Туристические места переводчику не даём: правило «имена собственные не трогать» превращает
+        # названия достопримечательностей в смесь языков. У мест из списка названия на трёх языках заданы
+        # в catalog/places_hu.py (их ставит import_places), у добавленных вручную их вписывает админ.
+        .exclude(_IS_PLACE)
     )
     return [
         (b.id, b.source_language, b.name, b.missing_name_languages()) for b in qs.order_by("approved_at", "id")[:limit]
@@ -122,6 +128,14 @@ def _save_names(business_id, source_name, names):
 @sync_to_async
 def _pause_names():
     BotState.set(NAME_RETRY_KEY, (timezone.now() + NAME_RETRY_PAUSE).isoformat())
+
+
+@sync_to_async
+def _resume_names():
+    """Воркер запустили заново — обычно после исправления (ключ, деньги на счёте, новая версия):
+    паузу после неудачи снимаем, чтобы не ждать её конца."""
+    if BotState.get(NAME_RETRY_KEY):
+        BotState.set(NAME_RETRY_KEY, "")
 
 
 @sync_to_async
@@ -294,16 +308,29 @@ async def process_translations(translator):
 async def process_name_translations(translator):
     """Названия объявлений на языках сайта. Язык оригинала получает название как есть, остальные — перевод
     описательной части («Салон красоты» → «Beauty salon»); имена собственные переводчик не трогает.
-    После неудачи — пауза на час: с неверным ключом или без денег на счёте не стучимся в API на каждом проходе."""
+    Запрос не удался (ключ, сеть, деньги на счёте) — пауза на час: это касается всех объявлений, и стучаться
+    в API на каждом проходе незачем. Модель ответила без текста — название остаётся как написано, идём дальше:
+    одно объявление не должно держать очередь."""
     for business_id, source, name, missing in await _pending_names():
         names = {}
         for target in missing:
-            names[target] = name if target == source else await translator.translate_name(name, source, target)
-            if not names[target]:
+            if target == source:
+                names[target] = name
+                continue
+            translated = await translator.translate_name(name, source, target)
+            if translated is None:
                 await _pause_names()
                 reason = translator.last_error or "перевод не получен"
                 logger.warning("Название объявления #%s не переведено (%s): %s", business_id, target, reason)
                 return
+            if not translated:
+                logger.warning(
+                    "Название объявления #%s (%s): %s — оставлено как написано",
+                    business_id,
+                    target,
+                    translator.last_error or "нет текста",
+                )
+            names[target] = translated or name
         await _save_names(business_id, name, names)
         logger.info("Название объявления #%s переведено", business_id)
 
@@ -850,6 +877,7 @@ async def run(bot, translator, interval):
         requeued = await _requeue_failed_translations(force=True)
         if requeued:
             logger.info("Повторный перевод: в очереди объявлений — %s", requeued)
+        await _resume_names()
     while True:
         try:
             await tick(bot, translator, bot_link)
