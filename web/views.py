@@ -432,6 +432,7 @@ def business(request, pk):
         {
             "id": r.id,
             "stars": _stars(r.rating),
+            "rating": r.rating,  # число — для тех, кто слушает страницу, а не смотрит на звёзды
             "author": r.author_name(),
             "text": r.text,
             "date": r.created_at,

@@ -6,7 +6,7 @@
   --field: #ffffff;
   --text: #1c2430;
   --text-soft: #3a4452;
-  --muted: #6b7686;
+  --muted: #5d6878;
   --line: #e3e7ed;
   --media: #e9edf3;
   --media-text: #b5bfcc;
@@ -126,7 +126,7 @@ h2 { font-size: 1.3rem; }
 .card__text { margin: 6px 0 0; color: var(--text-soft); font-size: .93rem; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill); font-size: .78rem; font-weight: 700; }
 .badge--partner { background: var(--partner); color: var(--on-partner); }
-.badge--verified { background: var(--verified-bg); color: var(--verified); }
+.badge--verified { background: var(--verified-bg); color: var(--verified-text); }
 .rating { margin: 2px 0; font-size: .92rem; }
 .rating__stars { color: var(--star); letter-spacing: 1px; }
 .rating--big { font-size: 1.05rem; }
@@ -228,7 +228,7 @@ h2 { font-size: 1.3rem; }
 .my-item__actions form { margin: 0; }
 .my-item__actions .btn { width: 100%; }
 .status { display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill); font-size: .8rem; font-weight: 700; background: var(--bg); }
-.status--approved { background: var(--verified-bg); color: var(--verified); }
+.status--approved { background: var(--verified-bg); color: var(--verified-text); }
 .status--pending { background: var(--warn-bg); color: var(--partner-text); }
 .status--rejected { background: var(--danger-bg); color: var(--danger); }
 
@@ -511,7 +511,7 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .gone .page-title { margin-top: 0; }
 .gone__reason { font-size: 1.05rem; margin: 6px 0 16px; }
 .page-head__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.save-btn.is-saved { color: var(--partner); border-color: var(--partner); }
+.save-btn.is-saved { color: var(--partner-text); border-color: var(--partner); }
 .review__reply { margin: 8px 0 0 14px; padding: 8px 12px; border-left: 3px solid var(--link); background: var(--bg); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .review__reply p { margin: 4px 0 0; }
 .reply-form { margin-top: 6px; font-size: .92rem; }
