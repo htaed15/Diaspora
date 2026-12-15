@@ -24,12 +24,13 @@ from django.utils import timezone
 
 from catalog import photos as photo_tools
 from catalog.models import BotState, Business, BusinessPhoto, Category, City, Country
-from catalog.places_hu import ALIASES, NEW_CITIES, PLACES
+from catalog.places_hu import ALIASES, NAMES, NAMES_VERSION, NEW_CITIES, PLACES
 from catalog.services import USER_CITY_ORDER
 
 logger = logging.getLogger(__name__)
 
 STATE_PREFIX = "places_hu:"  # BotState: «listing» — место добавлено, «photo» — и фото скачано
+NAMES_STATE = "places_names_version"  # какая версия списка названий уже стоит в базе
 PHOTO_WIDTH = 1280  # такую ширину Викисклад отдаёт готовой (стандартный размер миниатюр)
 DOWNLOAD_TIMEOUT = 30
 MAX_PHOTO_BYTES = 15 * 1024 * 1024
@@ -84,6 +85,8 @@ class Command(BaseCommand):
             self.stdout.write("Страны HU нет — сначала seed_hu")
             return
         created = downloaded = 0
+        # Список названий обновили (или ставим его впервые) — он перезаписывает то, что стоит в базе
+        self.fresh_names = BotState.get(NAMES_STATE) != NAMES_VERSION
         for place in PLACES:
             try:
                 result = self._place(country, place, photos)
@@ -93,6 +96,7 @@ class Command(BaseCommand):
                 continue
             created += result.startswith("created")
             downloaded += result.endswith("photo")
+        BotState.set(NAMES_STATE, NAMES_VERSION)
         self.stdout.write(
             self.style.SUCCESS(f"Места: добавлено {created}, фото скачано {downloaded}, всего в списке {len(PLACES)}")
         )
@@ -111,6 +115,7 @@ class Command(BaseCommand):
             done = "created"
             BotState.set(STATE_PREFIX + place.key, "listing")
             state = "listing"
+        self._set_names(business, place)
         if photos and state != "photo":
             if business.photos.exists():
                 BotState.set(STATE_PREFIX + place.key, "photo")  # фото уже есть — например, поставил админ
@@ -135,6 +140,22 @@ class Command(BaseCommand):
         )
 
     @transaction.atomic
+    def _set_names(self, business, place):
+        """Название места на трёх языках — из списка (places_hu.NAMES), а не от переводчика.
+        Пустые поля заполняются всегда; заполненные перезаписываются один раз, когда список обновился.
+        Место, которое переименовали в админке, не трогаем: его названия ведёт админ."""
+        if business.name != place.name:
+            return
+        russian, english = NAMES[place.key]
+        wanted = {"name_uk": place.name, "name_ru": russian, "name_en": english}
+        changed = {
+            field: value
+            for field, value in wanted.items()
+            if getattr(business, field) != value and (self.fresh_names or not getattr(business, field))
+        }
+        if changed:
+            Business.objects.filter(pk=business.pk).update(**changed)
+
     def _create(self, country, place):
         category = Category.objects.filter(slug=place.category, parent__isnull=False).first()
         if category is None:

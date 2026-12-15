@@ -1400,3 +1400,114 @@ ALIASES = {
     "balatonfured": "Балатонфюред; Балатон",
     "siofok": "Шиофок; Балатон",
 }
+
+
+# Название места по-русски и по-английски — так же, как украинское: перевод и венгерское название в скобках.
+# Переводчику названия достопримечательностей не отдаём (он оставляет имена собственные как есть, и выходит
+# смесь языков): import_places ставит эти названия в Business.name_ru и name_en, украинское — в name_uk.
+NAMES = {
+    "parliament": ("Здание парламента (Országház)", "Hungarian Parliament Building (Országház)"),
+    "andrassy": ("Проспект Андраши (Andrássy út)", "Andrássy Avenue (Andrássy út)"),
+    "castle-district": ("Будайский замковый квартал (Budai Várnegyed)", "Buda Castle District (Budai Várnegyed)"),
+    "gresham": ("Дворец Грешем (Gresham-palota)", "Gresham Palace (Gresham-palota)"),
+    "varkert": ("Варкерт Базар (Várkert Bazár)", "Castle Garden Bazaar (Várkert Bazár)"),
+    "sandor": ("Дворец Шандора (Sándor-palota)", "Sándor Palace (Sándor-palota)"),
+    "vaci-utca": ("Улица Ваци (Váci utca)", "Váci Street (Váci utca)"),
+    "academy": (
+        "Здание Венгерской академии наук (MTA székház)",
+        "Hungarian Academy of Sciences building (MTA székház)",
+    ),
+    "postal-savings": (
+        "Почтово-сберегательная касса (Postatakarékpénztár)",
+        "Postal Savings Bank (Postatakarékpénztár)",
+    ),
+    "gellert-statue": (
+        "Памятник святому Геллерту (Szent Gellért-szobor)",
+        "St. Gellért Monument (Szent Gellért-szobor)",
+    ),
+    "buda-castle": (
+        "Будайский замок — Королевский дворец (Budavári Palota)",
+        "Buda Castle — the Royal Palace (Budavári Palota)",
+    ),
+    "vajdahunyad": ("Замок Вайдахуняд (Vajdahunyad vára)", "Vajdahunyad Castle (Vajdahunyad vára)"),
+    "visegrad-citadel": ("Вишеградская крепость (Visegrádi Fellegvár)", "Visegrád Citadel (Visegrádi Fellegvár)"),
+    "visegrad-palace": ("Королевский дворец в Вишеграде (Királyi palota)", "Royal Palace of Visegrád (Királyi palota)"),
+    "tata-castle": (
+        "Замок Тата и Старое озеро (Tatai vár, Öreg-tó)",
+        "Tata Castle and the Old Lake (Tatai vár, Öreg-tó)",
+    ),
+    "monostor": ("Крепость Моностор (Monostori erőd)", "Fort Monostor (Monostori erőd)"),
+    "esterhazy-fertod": ("Дворец Эстерхази (Esterházy-kastély)", "Esterházy Palace (Esterházy-kastély)"),
+    "szechenyi-nagycenk": (
+        "Дворец Сечени в Надьценке (Széchenyi-kastély)",
+        "Széchenyi Mansion in Nagycenk (Széchenyi-kastély)",
+    ),
+    "szigliget": ("Замок Сиглигет (Szigligeti vár)", "Szigliget Castle (Szigligeti vár)"),
+    "sumeg": ("Замок Шюмег (Sümegi vár)", "Sümeg Castle (Sümegi vár)"),
+    "kinizsi": ("Замок Кинижи (Kinizsi-vár)", "Kinizsi Castle (Kinizsi-vár)"),
+    "basilica": ("Базилика Святого Иштвана (Szent István-bazilika)", "St. Stephen's Basilica (Szent István-bazilika)"),
+    "matthias": ("Церковь Матьяша (Mátyás-templom)", "Matthias Church (Mátyás-templom)"),
+    "dohany": (
+        "Большая синагога на улице Дохань (Dohány utcai zsinagóga)",
+        "Dohány Street Synagogue (Dohány utcai zsinagóga)",
+    ),
+    "cave-church": ("Пещерная церковь на горе Геллерт (Sziklatemplom)", "Gellért Hill Cave Church (Sziklatemplom)"),
+    "st-anne": ("Церковь Святой Анны (Szent Anna-templom)", "St. Anne's Church (Szent Anna-templom)"),
+    "vac-cathedral": ("Кафедральный собор в Ваце (Váci székesegyház)", "Vác Cathedral (Váci székesegyház)"),
+    "fehervar-cathedral": (
+        "Собор Святого Иштвана (Szent István-székesegyház)",
+        "St. Stephen's Cathedral (Szent István-székesegyház)",
+    ),
+    "chain-bridge": ("Цепной мост Сечени (Széchenyi lánchíd)", "Széchenyi Chain Bridge (Széchenyi lánchíd)"),
+    "liberty-bridge": ("Мост Свободы (Szabadság híd)", "Liberty Bridge (Szabadság híd)"),
+    "elisabeth-bridge": ("Мост Елизаветы (Erzsébet híd)", "Elisabeth Bridge (Erzsébet híd)"),
+    "margaret-bridge": ("Мост Маргит (Margit híd)", "Margaret Bridge (Margit híd)"),
+    "heroes-square": ("Площадь Героев (Hősök tere)", "Heroes' Square (Hősök tere)"),
+    "fishermens": ("Рыбацкий бастион (Halászbástya)", "Fisherman's Bastion (Halászbástya)"),
+    "citadella": ("Цитадель на горе Геллерт (Citadella)", "Citadel on Gellért Hill (Citadella)"),
+    "budapest-eye": ("Колесо обозрения Budapest Eye", "Budapest Eye Ferris wheel"),
+    "labyrinth": ("Лабиринт Будайской крепости (Budavári Labirintus)", "Buda Castle Labyrinth (Budavári Labirintus)"),
+    "national-museum": (
+        "Венгерский национальный музей (Magyar Nemzeti Múzeum)",
+        "Hungarian National Museum (Magyar Nemzeti Múzeum)",
+    ),
+    "fine-arts": (
+        "Музей изобразительных искусств (Szépművészeti Múzeum)",
+        "Museum of Fine Arts (Szépművészeti Múzeum)",
+    ),
+    "ethnography": ("Этнографический музей (Néprajzi Múzeum)", "Museum of Ethnography (Néprajzi Múzeum)"),
+    "history-museum": (
+        "Музей истории Будапешта — Замковый музей (Vármúzeum)",
+        "Budapest History Museum — Castle Museum (Vármúzeum)",
+    ),
+    "terror": ("Дом террора (Terror Háza)", "House of Terror (Terror Háza)"),
+    "aquincum": (
+        "Аквинкум — музей и руины римского города (Aquincum)",
+        "Aquincum — museum and ruins of a Roman town",
+    ),
+    "national-theatre": ("Национальный театр (Nemzeti Színház)", "National Theatre (Nemzeti Színház)"),
+    "szechenyi-bath": ("Купальня Сечени (Széchenyi fürdő)", "Széchenyi Thermal Bath (Széchenyi fürdő)"),
+    "lukacs": ("Купальня Лукач (Lukács fürdő)", "Lukács Thermal Bath (Lukács fürdő)"),
+    "rudas": ("Купальня Рудаш (Rudas fürdő)", "Rudas Thermal Bath (Rudas fürdő)"),
+    "veli-bej": ("Купальня Вели Бей (Veli Bej fürdő)", "Veli Bej Bath (Veli Bej fürdő)"),
+    "dandar": ("Купальня Дандар (Dandár fürdő)", "Dandár Thermal Bath (Dandár fürdő)"),
+    "dagaly": ("Купальня Дагай (Dagály fürdő)", "Dagály Thermal Bath (Dagály fürdő)"),
+    "aquaworld": ("Аквапарк Aquaworld", "Aquaworld water park"),
+    "palatinus": (
+        "Купальня Палатинус на острове Маргит (Palatinus strand)",
+        "Palatinus Baths on Margaret Island (Palatinus strand)",
+    ),
+    "city-park": ("Городской парк Варошлигет (Városliget)", "City Park (Városliget)"),
+    "japanese-garden": ("Японский сад на острове Маргит (Japánkert)", "Japanese Garden on Margaret Island (Japánkert)"),
+    "normafa": ("Нормафа (Normafa)", "Normafa"),
+    "palvolgyi": ("Пещера Пальвёлдь (Pál-völgyi-barlang)", "Pálvölgyi Cave (Pál-völgyi-barlang)"),
+    "szemlohegyi": ("Пещера Семлёхедь (Szemlő-hegyi-barlang)", "Szemlőhegyi Cave (Szemlő-hegyi-barlang)"),
+    "matyas-hegyi": ("Пещера Матьяш-хедь (Mátyás-hegyi-barlang)", "Mátyáshegyi Cave (Mátyás-hegyi-barlang)"),
+    "tapolca-cave": ("Озёрная пещера в Тапольце (Tavasbarlang)", "Tapolca Lake Cave (Tavasbarlang)"),
+    "margaret-island": ("Остров Маргит (Margitsziget)", "Margaret Island (Margitsziget)"),
+    "balatonfured": ("Балатонфюред — курорт на Балатоне", "Balatonfüred — a resort on Lake Balaton"),
+    "siofok": ("Шиофок — курорт на Балатоне", "Siófok — a resort on Lake Balaton"),
+}
+# Увеличить, когда названия в NAMES меняются: import_places один раз перезапишет ими названия мест —
+# и те, что успел вписать переводчик или админ. Между такими обновлениями он заполняет только пустые.
+NAMES_VERSION = "1"
