@@ -169,6 +169,17 @@ A map pin must lie inside the listing's country. The exact answer comes from Ope
 
 Caddy serves `/media/` directly from a volume shared with the application.
 
+## Interface: one stylesheet, two themes
+
+There is no frontend framework and no build step: [`site.css`](../web/static/web/site.css), `site.js` and `form.js` are served as written.
+
+- **Tokens.** Colours, corner radii, shadows and the spacing step are CSS variables in `:root`. Outside the palette the stylesheet names no colour except black and white for the photo viewer and the map markers, and a test keeps it that way. `--brand` is a fill under white text, `--link` is text on a surface: the two are the same blue in the light theme and different in the dark one.
+- **Dark theme.** The second palette applies on `prefers-color-scheme: dark`. Inside the Telegram Mini App the theme of Telegram wins over the theme of the phone: `/app/` stores `tg.colorScheme` in `sessionStorage`, and a one-line script in `<head>` (with the CSP nonce) puts it on `<html data-theme>` before the first paint. The palette is therefore written twice, under the media query and under the attribute; a test checks that the two copies are identical.
+- **Contrast.** [`web/tests_design.py`](../web/tests_design.py) reads the palette from the stylesheet and checks every text/background pair the styles use against WCAG AA (4.5) in both themes.
+- **Icons.** The eight catalog groups have line icons in one inline SVG sprite ([`_icons.html`](../web/templates/web/_icons.html)); pages reference them with `<use>`. A group without a drawing gets a spare icon, and a test names the group.
+- **Fonts.** Inter is self-hosted in two woff2 files of about 30 KB, cut from the full files by [`scripts/build_fonts.py`](../scripts/build_fonts.py) to Latin with Hungarian letters, Cyrillic and punctuation. They are preloaded and declared with `font-display: swap`.
+- **Phones.** The sticky header is two rows; things to tap are at least 44 px tall; on a listing the call and messenger buttons stay at the bottom of the screen and are counted by the same handler as the contacts block.
+
 ## Security
 
 - **Content-Security-Policy** with per-request nonces for the site; a softer policy for the Django admin; `frame-ancestors 'none'` everywhere except the Mini App page ([`core/settings.py`](../core/settings.py), [`web/middleware.py`](../web/middleware.py)).
@@ -187,7 +198,7 @@ The image is built on the server from the uploaded sources ([`Dockerfile`](../Do
 
 ## Testing
 
-About 340 tests, all runnable without a network: Telegram, the translation API, Google and OpenStreetMap are replaced with prepared answers.
+About 370 tests, all runnable without a network: Telegram, the translation API, Google and OpenStreetMap are replaced with prepared answers.
 
 - **Site** — Django's test client against real templates and a seeded catalog ([`web/tests.py`](../web/tests.py), `tests_site.py`, `tests_countries.py`, `tests_login.py`, `tests_telegram.py`).
 - **Bot** — handlers are called directly with a recording fake bot; a second set of tests feeds real Telegram updates through the aiogram dispatcher to check routing ([`bot/tests_companion.py`](../bot/tests_companion.py), [`bot/tests_routing.py`](../bot/tests_routing.py)).
