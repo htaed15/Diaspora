@@ -143,11 +143,21 @@ jobs:
       - name: Lighthouse
         run: |
           mkdir -p pages/lighthouse
-          while read -r name url; do
-            npx --yes lighthouse@12 "$url" --quiet \
+          measure() {
+            npx --yes lighthouse@12 "$2" --quiet \
               --chrome-flags="--headless=new --no-sandbox" \
               --only-categories=performance,accessibility,best-practices,seo \
-              --output=json --output=html --output-path="pages/lighthouse/$name" < /dev/null
+              --output=json --output=html --output-path="pages/lighthouse/$1" < /dev/null
+          }
+          scored() {
+            python -c "import json, sys; sys.exit(json.load(open(sys.argv[1]))['categories']['performance']['score'] is None)" \
+              "pages/lighthouse/$1.report.json"
+          }
+          # Now and then Lighthouse records no largest paint and gives no performance score:
+          # one more attempt, and if the score is still missing the table says why.
+          while read -r name url; do
+            measure "$name" "$url"
+            scored "$name" || measure "$name" "$url"
           done < pages/urls.txt
       # Fails when accessibility drops below 95; the other scores are shown, not enforced.
       - name: Lighthouse scores on the run page
