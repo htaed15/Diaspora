@@ -25,8 +25,9 @@
   {% block meta %}{% endblock %}
   {% if ld_json %}<script type="application/ld+json" nonce="{{ csp_nonce }}">{{ ld_json|safe }}</script>{% endif %}
   <link rel="icon" type="image/svg+xml" href="{% static 'web/favicon.svg' %}">
-  {# в Mini App тему выбирает Telegram: app.html запоминает её на время сеанса, а здесь она ставится до отрисовки, чтобы страница не мигала #}
-  <script nonce="{{ csp_nonce }}">try{var t=sessionStorage.getItem("theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>
+  {# тема: свой выбор из кабинета (site.js кладёт его в localStorage), иначе тема Telegram в Mini App (app.html), иначе системная. #}
+  {# Ставится до отрисовки, чтобы страница не мигала; встроенный скрипт разрешён только с nonce. #}
+  <script nonce="{{ csp_nonce }}">try{var l=localStorage.getItem("theme"),t=l==="dark"||l==="light"?l:sessionStorage.getItem("theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>
   {# шрифты нужны первому же экрану: браузер начинает качать их вместе со стилями, а не после разбора site.css #}
   <link rel="preload" href="{% static 'web/fonts/inter-400.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{% static 'web/fonts/inter-600.woff2' %}" as="font" type="font/woff2" crossorigin>

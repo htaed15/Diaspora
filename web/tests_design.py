@@ -151,14 +151,33 @@ class ThemeTest(TestCase):
         self.assertContains(response, '<meta name="color-scheme" content="light dark">')
         # тема Telegram ставится до отрисовки; встроенный скрипт разрешён только с nonce
         html = response.content.decode()
-        script = re.search(r'<script nonce="([^"]+)">try\{var t=sessionStorage.getItem\("theme"\)', html)
+        script = re.search(r'<script nonce="([^"]+)">try\{var l=localStorage.getItem\("theme"\)', html)
         self.assertIsNotNone(script)
         self.assertIn(f"'nonce-{script.group(1)}'", response.headers["Content-Security-Policy"])
         self.assertLess(html.index("sessionStorage.getItem"), html.index('rel="stylesheet"'))
+        # свой выбор из кабинета важнее темы Telegram: сначала читается он
+        self.assertLess(html.index('localStorage.getItem("theme")'), html.index('sessionStorage.getItem("theme")'))
 
     def test_mini_app_remembers_the_telegram_theme(self):
         response = self.client.get("/app/")
         self.assertContains(response, 'window.sessionStorage.setItem("theme", tg.colorScheme)')
+        # тема Telegram не перебивает ту, что человек выбрал сам
+        self.assertContains(response, 'if (own !== "dark" && own !== "light") {')
+
+    def test_dashboard_offers_three_themes(self):
+        user = TelegramUser.objects.create(telegram_id=6303, first_name="Ира", language="ru")
+        session = self.client.session
+        session["tg_user_id"] = user.id
+        session.save()
+        html = self.client.get("/my/?lang=ru").content.decode()
+        # выбор хранит браузер, поэтому до запуска site.js блок скрыт
+        self.assertIn('<section class="block" id="appearance" data-theme-switch hidden>', html)
+        choices = re.findall(r'data-theme-choice="(\w+)" aria-pressed="(\w+)">([^<]+)</button>', html)
+        self.assertEqual(
+            choices, [("auto", "true", "Как в системе"), ("light", "false", "Светлая"), ("dark", "false", "Тёмная")]
+        )
+        # тем, кто не вошёл, переключатель не показывается: у них тема системы
+        self.assertNotIn("data-theme-switch", self.client.get("/about/").content.decode())
 
 
 class RatingForScreenReaderTest(TestCase):

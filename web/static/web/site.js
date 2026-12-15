@@ -228,3 +228,63 @@
     });
   });
 })();
+
+// Тема оформления. Сама по себе — как в системе (в Mini App — как в Telegram). Выбор в кабинете
+// запоминает браузер; до отрисовки его применяет однострочный скрипт в <head> (base.html).
+(function () {
+  var root = document.documentElement;
+
+  function read(storage) {
+    try {
+      var value = window[storage].getItem("theme");
+      return value === "dark" || value === "light" ? value : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // Панель браузера на телефоне красится под шапку. Пока тема «как в системе», работают оба цвета,
+  // светлый и тёмный; при выбранной теме оба получают её цвет.
+  function paintBrowserBar() {
+    var forced = root.getAttribute("data-theme");
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    var colours = {};
+    metas.forEach(function (meta) {
+      if (!meta.hasAttribute("data-own")) { meta.setAttribute("data-own", meta.getAttribute("content")); }
+      var dark = (meta.getAttribute("media") || "").indexOf("dark") !== -1;
+      colours[dark ? "dark" : "light"] = meta.getAttribute("data-own");
+    });
+    metas.forEach(function (meta) { meta.setAttribute("content", colours[forced] || meta.getAttribute("data-own")); });
+  }
+
+  function choose(choice) {
+    try {
+      if (choice === "auto") { window.localStorage.removeItem("theme"); } else { window.localStorage.setItem("theme", choice); }
+    } catch (error) { /* без хранилища выбор продержится до ухода со страницы */ }
+    var theme = choice === "auto" ? read("sessionStorage") : choice;
+    if (theme) { root.setAttribute("data-theme", theme); } else { root.removeAttribute("data-theme"); }
+    paintBrowserBar();
+  }
+
+  paintBrowserBar();
+
+  document.querySelectorAll("[data-theme-switch]").forEach(function (box) {
+    var buttons = box.querySelectorAll("[data-theme-choice]");
+
+    function mark(current) {
+      buttons.forEach(function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-theme-choice") === current ? "true" : "false");
+      });
+    }
+
+    mark(read("localStorage") || "auto");
+    buttons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var choice = button.getAttribute("data-theme-choice");
+        choose(choice);
+        mark(choice);
+      });
+    });
+    box.hidden = false;
+  });
+})();

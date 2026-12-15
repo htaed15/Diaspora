@@ -109,6 +109,17 @@
     <p class="muted">{% if mail_enabled %}{{ T.methods_note }}{% else %}{{ T.methods_note_tg }}{% endif %}</p>
   </section>
 
+  {# оформление: как в системе, светлое или тёмное. Выбор хранит браузер (site.js), поэтому без скриптов блок скрыт #}
+  <section class="block" id="appearance" data-theme-switch hidden>
+    <div class="row-head"><h2>{{ T.theme_title }}</h2></div>
+    <div class="segmented" role="group" aria-label="{{ T.theme_title }}">
+      <button class="segmented__btn" type="button" data-theme-choice="auto" aria-pressed="true">{{ T.theme_auto }}</button>
+      <button class="segmented__btn" type="button" data-theme-choice="light" aria-pressed="false">{{ T.theme_light }}</button>
+      <button class="segmented__btn" type="button" data-theme-choice="dark" aria-pressed="false">{{ T.theme_dark }}</button>
+    </div>
+    <p class="muted">{{ T.theme_note }}</p>
+  </section>
+
   {% if saved %}
   <section class="block">
     <div class="row-head"><h2>{{ T.saved_title }}</h2>{% if saved_more %}<a class="row-head__all" href="/saved/">{{ T.see_all }} →</a>{% endif %}</div>
