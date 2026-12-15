@@ -137,6 +137,18 @@ class TranslatorTest(SimpleTestCase):
         self.assertIn("do not translate or transliterate", call.json["system"])
         self.assertEqual(call.json["messages"], [{"role": "user", "content": "Салон красоты «Оксана»"}])
 
+    def test_answer_cut_off_before_any_text_is_told_apart_from_a_failed_request(self):
+        # Модель, которая размышляет по умолчанию, может истратить лимит на размышление: текста в ответе нет.
+        cut = Reply(data={"content": [{"type": "thinking", "thinking": ""}], "stop_reason": "max_tokens"})
+        session, calls = http(cut)
+        translator = Translator("key", "claude-test")
+        with session:
+            self.assertEqual(run(translator.translate_name, "Салон красоты", "ru", "en"), "")  # не None
+            self.assertIsNone(run(translator.translate, "Стрижки", "ru", "en"))
+        self.assertEqual(translator.last_error, "ответ оборван по лимиту max_tokens")
+        # запас на ответ одинаковый для описаний и названий: с лимитом в 200 названия не переводились
+        self.assertEqual([call.json["max_tokens"] for call in calls], [2000, 2000])
+
     def test_name_translation_fails_quietly_and_skips_idle_cases(self):
         session, _calls = http(Reply(status=500, text="oops"))
         translator = Translator("key", "claude-test")

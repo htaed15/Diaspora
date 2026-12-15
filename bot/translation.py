@@ -29,6 +29,12 @@ NAME_PROMPT = (
 )
 NAME_LIMIT = 150  # как у поля названия
 
+# Запас на ответ. У моделей, которые размышляют по умолчанию (Claude Haiku 5.5 и новее), размышление
+# входит в max_tokens: с лимитом в 200 ответ обрывался раньше, чем в нём появлялся текст.
+MAX_TOKENS = 2000
+EMPTY_ANSWER = "пустой ответ"
+CUT_ANSWER = "ответ оборван по лимиту max_tokens"
+
 
 class Translator:
     def __init__(self, api_key, model, timeout=60):
@@ -45,20 +51,24 @@ class Translator:
         """Перевод описания или None при ошибке. Ошибки пишутся в лог, исключения не пробрасываются."""
         if not self.enabled or not text or source == target:
             return None
-        return await self._ask(SYSTEM_PROMPT, text, source, target, max_tokens=2000)
+        return await self._ask(SYSTEM_PROMPT, text, source, target) or None
 
     async def translate_name(self, name, source, target):
-        """Название объявления на другом языке или None при ошибке. Переводится только описательная
-        часть; имена собственные остаются как написаны (решение владельца от 15.12.2026)."""
+        """Название объявления на другом языке. Переводится только описательная часть; имена собственные
+        остаются как написаны (решение владельца от 15.12.2026).
+        Возвращает перевод; "" — модель ответила, но текста не дала; None — запрос не удался."""
         if not self.enabled or not name or source == target:
             return None
-        result = await self._ask(NAME_PROMPT, name, source, target, max_tokens=200)
-        return result.splitlines()[0].strip()[:NAME_LIMIT] if result else None
+        result = await self._ask(NAME_PROMPT, name, source, target)
+        if not result:
+            return result
+        return result.splitlines()[0].strip()[:NAME_LIMIT]
 
-    async def _ask(self, prompt, text, source, target, max_tokens):
+    async def _ask(self, prompt, text, source, target):
+        """Текст ответа; "" — ответ пришёл без текста; None — запрос не удался (причина в last_error)."""
         payload = {
             "model": self.model,
-            "max_tokens": max_tokens,
+            "max_tokens": MAX_TOKENS,
             "system": prompt.format(source=LANG_ENGLISH_NAMES[source], target=LANG_ENGLISH_NAMES[target]),
             "messages": [{"role": "user", "content": text}],
         }
@@ -85,8 +95,11 @@ class Translator:
             return None
         parts = [block.get("text", "") for block in data.get("content", []) if block.get("type") == "text"]
         result = "".join(parts).strip()
-        self.last_error = "" if result else "пустой ответ"
-        return result or None
+        if result:
+            self.last_error = ""
+        else:
+            self.last_error = CUT_ANSWER if data.get("stop_reason") == "max_tokens" else EMPTY_ANSWER
+        return result
 
 
 def _error_message(body):
