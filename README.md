@@ -34,7 +34,7 @@ The screenshots show the site running locally with the demo data from `python ma
 - **Three languages.** Interface in Ukrainian, Russian and English. Listing descriptions and names are translated automatically in the background; in a name only the descriptive part is translated, proper names stay as written.
 - **Countries.** 43 European countries and 271 cities are seeded; the catalog shows only countries that have listings, and a map pin must lie inside the listing's country.
 - **SEO.** Clean city URLs, canonical and `hreflang` links, schema.org markup, a multilingual sitemap, generated Open Graph images.
-- **Interface.** Light and dark theme (the system setting, or Telegram's theme inside the Mini App), line icons for the catalog groups, a contact bar that stays at the bottom of a listing on phones, self-hosted Inter in two 30 KB files. No frontend framework and no build step: one stylesheet, two scripts.
+- **Interface.** Light and dark theme (the system setting, Telegram's theme inside the Mini App, or the visitor's own choice in the dashboard), line icons for the catalog groups, a contact bar that stays at the bottom of a listing on phones, self-hosted Inter in two 30 KB files. No frontend framework and no build step: one stylesheet, two scripts.
 
 ## Architecture
 
@@ -154,7 +154,7 @@ As of 15 December 2026:
 
 - Live at [diasporain.com](https://diasporain.com) since November 2026, with Hungary as the first country.
 - Sign-in through Telegram is the main path. Google and email sign-in are implemented and covered by tests; each is switched on by adding its keys to the server configuration.
-- 366 tests, 77 % branch coverage, CI on every pull request.
+- 368 tests, 77 % branch coverage, CI on every pull request.
 - Next, in order: bot onboarding, tests for the bot's full mode. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
 
 ## License
