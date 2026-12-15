@@ -21,6 +21,22 @@
 </section>
 
 <div class="wrap">
+  {% if catalog_menu.groups %}
+  {# надразделы каталога плитками: то же, что в кнопке «Каталог», но сразу на виду; пустой надраздел приглушён #}
+  <section class="block">
+    <h2>{{ T.catalog }}</h2>
+    <ul class="tiles">
+      {% for g in catalog_menu.groups %}{% if g.slug %}
+      <li><a class="tile{% if not g.count %} is-empty{% endif %}" href="/g/{{ g.slug }}/{{ place.city_part }}">
+        <svg class="icon tile__icon" aria-hidden="true"><use href="#i-{{ g.icon }}"/></svg>
+        <span class="tile__name">{{ g.label }}</span>
+        {% if g.count %}<span class="tile__count">{{ g.count }}</span>{% endif %}
+      </a></li>
+      {% endif %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% include "web/_ad.html" %}
 
   {% if partners %}

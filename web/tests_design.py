@@ -7,11 +7,14 @@ from pathlib import Path
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from catalog.models import Business, TelegramUser
+from catalog.models import Business, CategoryGroup, TelegramUser
+
+from .context import GROUP_ICONS
 
 WEB = Path(__file__).resolve().parent
 CSS = WEB / "static" / "web" / "site.css"
 BASE = WEB / "templates" / "web" / "base.html"
+ICONS = WEB / "templates" / "web" / "_icons.html"
 AA = 4.5  # обычный текст, WCAG 2.1, критерий 1.4.3
 
 # (текст, фон) — пары переменных, которые в стилях действительно встречаются вместе
@@ -159,6 +162,31 @@ class LayoutTest(TestCase):
     def setUpTestData(cls):
         call_command("seed_hu", "--demo", verbosity=0)
         cls.cafe = Business.objects.get(name="Демо: Кафе «Варенична»")
+
+    def test_every_catalogue_group_has_its_own_icon(self):
+        drawn = set(re.findall(r'<symbol id="i-([a-z]+)"', ICONS.read_text(encoding="utf-8")))
+        self.assertEqual(drawn, GROUP_ICONS | {"other"})
+        # новый надраздел в seed_data без рисунка получил бы запасной значок — пусть об этом скажет тест
+        self.assertEqual(set(CategoryGroup.objects.values_list("slug", flat=True)) - GROUP_ICONS, set())
+
+    def test_home_shows_groups_as_tiles(self):
+        response = self.client.get("/")
+        groups = [g for g in response.context["catalog_menu"].groups if g["slug"]]
+        self.assertTrue(groups)
+        html = response.content.decode()
+        tiles = re.findall(r'<a class="tile( is-empty)?" href="/g/([a-z-]+)/">', html)
+        self.assertEqual([slug for _, slug in tiles], [g["slug"] for g in groups])
+        # пустой надраздел приглушён, а не спрятан (решение владельца от 15.12.2026)
+        self.assertEqual({slug for empty, slug in tiles if empty}, {g["slug"] for g in groups if not g["count"]})
+        for g in groups:
+            # значок стоит и в плитке, и в кнопке «Каталог»
+            self.assertEqual(html.count(f'<use href="#i-{g["icon"]}"/>'), 2, g["slug"])
+
+    def test_group_without_a_drawing_gets_the_spare_icon(self):
+        group = CategoryGroup.objects.get(slug="venues")
+        CategoryGroup.objects.filter(pk=group.pk).update(slug="bazaar")
+        groups = {g["slug"]: g["icon"] for g in self.client.get("/").context["catalog_menu"].groups}
+        self.assertEqual(groups["bazaar"], "other")
 
     def test_header_starts_with_skip_link_and_keeps_the_map_by_the_catalogue(self):
         html = self.client.get("/about/?lang=en").content.decode()

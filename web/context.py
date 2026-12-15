@@ -78,6 +78,10 @@ def site(request):
     }
 
 
+# Надразделы, для которых нарисован значок (web/templates/web/_icons.html); остальным достаётся «other».
+GROUP_ICONS = frozenset({"venues", "masters", "services", "transport", "places", "events", "jobs", "housing"})
+
+
 class CatalogMenu:
     """Каталог для кнопки «Каталог»: надразделы → разделы → подкатегории с числом заведений
     в выбранных стране и городе. Считается при первом обращении из шаблона."""
@@ -129,6 +133,7 @@ class CatalogMenu:
                 result.append(
                     {
                         "slug": g.slug,
+                        "icon": g.slug if g.slug in GROUP_ICONS else "other",
                         "label": g.get_name(self.lang),
                         "count": sum(x["count"] for x in sections),
                         "sections": sections,
@@ -140,6 +145,7 @@ class CatalogMenu:
             result.append(
                 {
                     "slug": "",
+                    "icon": "other",
                     "label": tr(self.lang, "cat_other"),
                     "count": sum(x["count"] for x in loose),
                     "sections": loose,

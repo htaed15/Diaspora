@@ -22,7 +22,8 @@
       {% for g in groups %}
       <li class="cat__group{% if g.slug and g.slug == cur_group %} is-current is-open{% endif %}" data-cat-item data-has-subs>
         <a class="cat__group-link{% if not g.count %} is-empty{% endif %}" data-cat-link href="{% if not g.slug %}#{% elif map_mode %}/map/?g={{ g.slug }}{% else %}/g/{{ g.slug }}/{{ place.city_part }}{% endif %}">
-          <span>{{ g.label }}</span>{% if not map_mode and g.count %}<span class="cat__count">{{ g.count }}</span>{% endif %}
+          <svg class="icon cat__group-icon" aria-hidden="true"><use href="#i-{{ g.icon }}"/></svg>
+          <span class="cat__group-name">{{ g.label }}</span>{% if not map_mode and g.count %}<span class="cat__count">{{ g.count }}</span>{% endif %}
         </a>
         <div class="cat__subs">
           {% if g.slug %}
