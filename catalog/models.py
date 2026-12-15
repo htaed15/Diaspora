@@ -281,6 +281,11 @@ class Business(models.Model):
     )
 
     name = models.CharField("Название", max_length=150)
+    # Название на языках сайта: заполняет воркер. Переводится только описательная часть
+    # («Салон красоты» → «Beauty salon»), имена собственные остаются как написаны.
+    name_uk = models.CharField("Название (UA)", max_length=150, blank=True)
+    name_ru = models.CharField("Название (RU)", max_length=150, blank=True)
+    name_en = models.CharField("Название (EN)", max_length=150, blank=True)
     description_uk = models.TextField("Описание (UA)", blank=True)
     description_ru = models.TextField("Описание (RU)", blank=True)
     description_en = models.TextField("Описание (EN)", blank=True)
@@ -457,6 +462,20 @@ class Business(models.Model):
         return self.expires_at is not None and self.expires_at <= (now or timezone.now())
 
     # --- описание на трёх языках ---
+
+    def get_name(self, lang):
+        """Название на языке читателя; пока перевода нет — так, как его написал автор."""
+        return getattr(self, f"name_{lang}", "") or self.name
+
+    def set_name(self, text):
+        """Название от владельца. Если оно изменилось, прежние переводы к нему больше не подходят."""
+        if text != self.name:
+            for code in LANGS:
+                setattr(self, f"name_{code}", "")
+        self.name = text
+
+    def missing_name_languages(self):
+        return [code for code in LANGS if not getattr(self, f"name_{code}", "")]
 
     def get_description(self, lang):
         return localized(self, "description", lang)

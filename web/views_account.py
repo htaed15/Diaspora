@@ -288,6 +288,21 @@ def review_submit(request, pk):
 # --- кабинет -------------------------------------------------------------------------
 
 
+SHORT_DESCRIPTION = 120  # знаков: описание короче — просим рассказать подробнее
+
+
+def _improve_hints(business, photos, lang):
+    """Чем владелец может улучшить объявление, которое показывается или ждёт проверки: фото и описание."""
+    if business.status not in (Business.Status.APPROVED, Business.Status.PENDING):
+        return []
+    hints = []
+    if not photos:
+        hints.append(tr(lang, "hint_add_photo"))
+    if len(business.source_description().strip()) < SHORT_DESCRIPTION:
+        hints.append(tr(lang, "hint_describe"))
+    return hints
+
+
 @login_required
 def cabinet(request):
     lang = request.site_lang
@@ -308,6 +323,7 @@ def cabinet(request):
                 "category": business.category.get_name(lang),
                 "city": business.city.get_name(lang),
                 "views": tr(lang, "cabinet_views", count=business.views_count),
+                "hints": _improve_hints(business, photos, lang),
                 **_expiry_info(business, lang),
                 "reason": tr(lang, "cabinet_reason", reason=business.reject_reason)
                 if business.status == Business.Status.REJECTED and business.reject_reason
@@ -851,7 +867,7 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
     with transaction.atomic():
         if business is None:
             business = Business(owner=request.tg_user)
-        business.name = data["name"]
+        business.set_name(data["name"])  # новое название — прежние переводы сбрасываются
         business.category_id = data["category"]
         city = City.objects.select_related("country").get(pk=data["city"])
         if data["city_name"]:  # выбран «Другой город» и вписано название

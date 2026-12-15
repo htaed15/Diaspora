@@ -4,6 +4,7 @@ import io
 import json
 import urllib.error
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
@@ -400,6 +401,24 @@ class BusinessFlowTest(TestCase):
 
     def test_description_fallback(self):
         self.assertEqual(self.business.get_description("en"), "Стрижки и окрашивание, запись в Telegram")
+
+    def test_name_is_shown_in_the_reader_language_once_translated(self):
+        original = self.business.name
+        self.assertEqual(self.business.get_name("en"), original)  # перевода ещё нет — как написал автор
+        self.business.name_en = "Beauty salon «Оксана»"
+        self.assertEqual(self.business.get_name("en"), "Beauty salon «Оксана»")
+        self.assertEqual(self.business.get_name("uk"), original)
+        self.assertEqual(self.business.get_name("de"), original)  # такого языка на сайте нет
+        self.assertEqual(self.business.missing_name_languages(), ["uk", "ru"])
+
+    def test_new_name_clears_its_translations(self):
+        self.business.name_en, self.business.name_uk = "Beauty salon", "Салон краси"
+        self.business.set_name(self.business.name)  # название то же — переводы остаются
+        self.assertEqual((self.business.name_en, self.business.name_uk), ("Beauty salon", "Салон краси"))
+        self.business.set_name("Барбершоп «Борода»")
+        self.assertEqual(
+            (self.business.name, self.business.name_en, self.business.name_uk), ("Барбершоп «Борода»", "", "")
+        )
 
     def test_new_description_clears_translations(self):
         self.business.description_en = "Haircuts"
@@ -989,6 +1008,58 @@ class TranslationNoticeTest(TestCase):
     def test_no_notice_when_everything_is_translated(self):
         Business.objects.update(translation_status=Business.TranslationStatus.DONE)
         self.assertEqual(self.notices(), [])
+
+
+class NameTranslationAdminTest(TestCase):
+    """Переводы названия в админке: сбрасываются вместе со старым названием, правятся руками, заказываются заново."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", verbosity=0)
+        cls.admin_user = get_user_model().objects.create_superuser("root", "root@example.test", "pass")
+        cls.business = Business(
+            city=City.objects.get(slug="budapest"),
+            category=Category.objects.get(slug="hairdressers"),
+            name="Салон красоты «Оксана»",
+            name_uk="Салон краси «Оксана»",
+            name_en="Beauty salon «Оксана»",
+        )
+        cls.business.set_description("Стрижки", "ru")
+        cls.business.approve()
+        cls.business.save()
+
+    def setUp(self):
+        self.admin = django_admin.site._registry[Business]
+        self.request = RequestFactory().post("/")
+        self.request.user = self.admin_user
+        self.request.session = {}
+        self.request._messages = FallbackStorage(self.request)
+
+    def save(self, changed, **values):
+        business = Business.objects.get(pk=self.business.pk)
+        for field, value in values.items():
+            setattr(business, field, value)
+        self.admin.save_model(self.request, business, SimpleNamespace(changed_data=changed), change=True)
+        business.refresh_from_db()
+        return business.name_uk, business.name_en
+
+    def test_new_name_drops_the_translations_of_the_old_one(self):
+        self.assertEqual(self.save(["name"], name="Барбершоп «Борода»"), ("", ""))
+
+    def test_translations_edited_together_with_the_name_are_kept(self):
+        saved = self.save(["name", "name_en"], name="Барбершоп «Борода»", name_en="Barbershop «Борода»")
+        self.assertEqual(saved, ("Салон краси «Оксана»", "Barbershop «Борода»"))
+
+    def test_other_edits_leave_the_translations_alone(self):
+        self.assertEqual(
+            self.save(["phone"], phone="+36 30 111 2233"), ("Салон краси «Оксана»", "Beauty salon «Оксана»")
+        )
+
+    def test_action_queues_the_names_for_translation_again(self):
+        self.admin.retranslate_names_selected(self.request, Business.objects.filter(pk=self.business.pk))
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.missing_name_languages(), ["uk", "ru", "en"])
+        self.assertEqual([str(message) for message in self.request._messages], ["Названий в очереди на перевод: 1"])
 
 
 @override_settings(PROJECT_NAME="Diasporain", SITE_URL="https://example.test")

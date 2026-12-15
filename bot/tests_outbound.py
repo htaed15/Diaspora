@@ -125,6 +125,32 @@ class TranslatorTest(SimpleTestCase):
                     self.assertIsNone(self.translate(translator))
                 self.assertEqual(translator.last_error, reason)
 
+    def test_name_is_translated_with_its_own_instruction(self):
+        session, calls = http(text_answer("Beauty salon «Оксана»\n(the name in quotes is kept)"))
+        translator = Translator("key-123", "claude-test")
+        with session:
+            translated = run(translator.translate_name, "Салон красоты «Оксана»", "ru", "en")
+        self.assertEqual(translated, "Beauty salon «Оксана»")  # только первая строка ответа
+        (call,) = calls
+        self.assertIn("from Russian to English", call.json["system"])
+        self.assertIn("Keep proper names", call.json["system"])
+        self.assertIn("do not translate or transliterate", call.json["system"])
+        self.assertEqual(call.json["messages"], [{"role": "user", "content": "Салон красоты «Оксана»"}])
+
+    def test_name_translation_fails_quietly_and_skips_idle_cases(self):
+        session, _calls = http(Reply(status=500, text="oops"))
+        translator = Translator("key", "claude-test")
+        with session, self.assertLogs("bot.translation", level="WARNING"):
+            self.assertIsNone(run(translator.translate_name, "Салон", "ru", "en"))
+        self.assertEqual(translator.last_error, "HTTP 500: oops")
+
+        session, calls = http(text_answer("Salon"))
+        with session:
+            self.assertIsNone(run(translator.translate_name, "Салон", "ru", "ru"))
+            self.assertIsNone(run(translator.translate_name, "", "ru", "en"))
+            self.assertIsNone(run(Translator("", "claude-test").translate_name, "Салон", "ru", "en"))
+        self.assertEqual(calls, [])
+
     def test_empty_answer_is_a_failure_and_a_good_one_clears_it(self):
         translator = Translator("key", "claude-test")
         session, _calls = http(Reply(data={"content": []}))

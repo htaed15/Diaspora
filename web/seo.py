@@ -115,18 +115,19 @@ def listing(request, obj, lang, description, images):
     kind = obj.kind
     details = obj.details or {}
     images = [site_base(request) + i if i.startswith("/") else i for i in images]
+    name = obj.get_name(lang)  # название — на языке страницы, как и описание
     if kind == kinds.JOB:
-        return _job(obj, url, description, details)
+        return _job(obj, url, name, description, details)
     if kind == kinds.EVENT and obj.starts_at:
-        return _event(obj, url, description, details, images)
+        return _event(obj, url, name, description, details, images)
     if kind == kinds.BUSINESS:
-        return _business(obj, url, description, images)
+        return _business(obj, url, name, description, images)
     if kind == kinds.PLACE:
         return _clean(
             {
                 "@context": "https://schema.org",
                 "@type": "TouristAttraction",
-                "name": obj.name,
+                "name": name,
                 "url": url,
                 "description": description[:500],
                 "image": images[:3],
@@ -138,7 +139,7 @@ def listing(request, obj, lang, description, images):
     return None
 
 
-def _job(obj, url, description, details):
+def _job(obj, url, name, description, details):
     salary = None
     low, high = details.get("salary_from"), details.get("salary_to")
     if low or high:
@@ -152,12 +153,12 @@ def _job(obj, url, description, details):
         {
             "@context": "https://schema.org",
             "@type": "JobPosting",
-            "title": obj.name,
-            "description": description or obj.name,
+            "title": name,
+            "description": description or name,
             "datePosted": _iso(obj.approved_at),
             "validThrough": _iso(obj.expires_at),
             "employmentType": EMPLOYMENT.get(details.get("employment", "")),
-            "hiringOrganization": {"@type": "Organization", "name": details.get("employer") or obj.name},
+            "hiringOrganization": {"@type": "Organization", "name": details.get("employer") or name},
             "jobLocation": {"@type": "Place", "address": _address(obj)},
             "baseSalary": salary,
             "directApply": False,
@@ -166,7 +167,7 @@ def _job(obj, url, description, details):
     )
 
 
-def _event(obj, url, description, details, images):
+def _event(obj, url, name, description, details, images):
     offers = None
     if details.get("is_free"):
         offers = {"@type": "Offer", "price": 0, "priceCurrency": obj.country.currency, "url": url}
@@ -174,7 +175,7 @@ def _event(obj, url, description, details, images):
         {
             "@context": "https://schema.org",
             "@type": "Event",
-            "name": obj.name,
+            "name": name,
             "startDate": _iso(obj.starts_at),
             "eventStatus": "https://schema.org/EventScheduled",
             "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
@@ -188,7 +189,7 @@ def _event(obj, url, description, details, images):
     )
 
 
-def _business(obj, url, description, images):
+def _business(obj, url, name, description, images):
     rating = None
     if obj.rating_count:
         rating = {
@@ -202,7 +203,7 @@ def _business(obj, url, description, images):
         {
             "@context": "https://schema.org",
             "@type": "LocalBusiness",
-            "name": obj.name,
+            "name": name,
             "url": url,
             "description": description[:500],
             "image": images[:3],

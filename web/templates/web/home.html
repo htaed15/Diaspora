@@ -10,6 +10,13 @@
       <input type="search" name="q" placeholder="{{ T.search_placeholder }}" aria-label="{{ T.btn_search }}" required minlength="2">
       <button class="btn" type="submit">{{ T.btn_search }}</button>
     </form>
+    {% if stats.listings %}
+    <ul class="hero__stats">
+      <li>{{ T.stat_listings }}: <b>{{ stats.listings }}</b></li>
+      <li>{{ T.stat_cities }}: <b>{{ stats.cities }}</b></li>
+      <li>{{ T.stat_sections }}: <b>{{ stats.sections }}</b></li>
+    </ul>
+    {% endif %}
   </div>
 </section>
 
@@ -58,6 +65,15 @@
     {% endif %}
   </section>
   {% endif %}
+
+  <section class="block">
+    <h2>{{ T.how_title }}</h2>
+    <ol class="steps">
+      <li class="step"><h3>{{ T.how_1_title }}</h3><p>{{ T.how_1_text }}</p></li>
+      <li class="step"><h3>{{ T.how_2_title }}</h3><p>{{ T.how_2_text }}</p></li>
+      <li class="step"><h3>{{ T.how_3_title }}</h3><p>{{ T.how_3_text }}</p></li>
+    </ol>
+  </section>
 
   <section class="cta">
     <div>

@@ -5,11 +5,15 @@ import tempfile
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from catalog import queries
 from catalog.models import Ad, Business, BusinessPhoto, Category, CategoryGroup, City, Review, SiteLogin, TelegramUser
 
 NBSP = "\u00a0"  # суммы пишутся с неразрывными пробелами: «350 000 Ft»
@@ -47,6 +51,50 @@ class SiteTest(TestCase):
         # объявления добавляются на сайте; бот нужен только для входа, поэтому ссылок на него нет
         self.assertContains(response, 'href="/my/new/"')
         self.assertNotContains(response, "t.me/test_bot")
+
+    def test_empty_section_stays_open_and_invites_to_be_the_first(self):
+        # решение владельца от 15.12.2026: пустые разделы не прячем — приглашаем добавить объявление первым
+        response = self.client.get("/c/sport/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["items"], [])
+        self.assertContains(response, "Добавьте свою страницу первым")
+        self.assertContains(response, 'href="/my/new/?kind=business"')
+
+    def test_home_counts_listings_cities_and_sections(self):
+        cache.clear()
+        live = list(queries.published().select_related("category"))
+        listings = len(live)
+        cities = len({b.city_id for b in live})
+        sections = len({b.category.parent_id or b.category_id for b in live})
+        self.assertGreater(listings, cities)  # иначе тест не отличил бы одно число от другого
+        response = self.client.get("/")
+        self.assertEqual(response.context["stats"], {"listings": listings, "cities": cities, "sections": sections})
+        self.assertContains(response, f"Объявлений: <b>{listings}</b>")
+        self.assertContains(response, f"Городов: <b>{cities}</b>")
+        self.assertContains(response, f"Разделов: <b>{sections}</b>")
+
+        # числа считаются раз в пять минут: снятое объявление уходит из них не сразу
+        Business.objects.filter(pk=self.cafe.pk).update(status=Business.Status.HIDDEN)
+        self.assertEqual(self.client.get("/").context["stats"]["listings"], listings)
+        cache.clear()
+        self.assertEqual(self.client.get("/").context["stats"]["listings"], listings - 1)
+
+    def test_home_without_listings_shows_no_counters(self):
+        cache.clear()
+        Business.objects.update(status=Business.Status.HIDDEN)
+        response = self.client.get("/")
+        self.assertNotContains(response, "hero__stats")
+        self.assertNotContains(response, "Объявлений:")
+
+    def test_home_explains_how_it_works_in_three_languages(self):
+        for lang, title, step in (
+            ("uk", "Як це працює", "Зв&#x27;яжіться напряму"),
+            ("ru", "Как это работает", "Свяжитесь напрямую"),
+            ("en", "How it works", "Contact directly"),
+        ):
+            response = self.client.get(f"/?lang={lang}")
+            self.assertContains(response, title)
+            self.assertContains(response, step)
 
     def test_bot_links_only_in_full_mode(self):
         url = f"/b/{self.cafe.id}/"
@@ -317,6 +365,64 @@ class AccountTest(TestCase):
         self.assertFalse(review.owner_notified)  # уведомление владельцу отправит воркер
         self.assertContains(self.client.get(f"/b/{self.salon.id}/"), "Отлично подстригли")
 
+    def neighbour(self, name, description="Стрижки", owner=None):
+        """Ещё одно опубликованное объявление в том же подразделе и городе, что и салон."""
+        business = Business(city=self.salon.city, category=self.salon.category, name=name, owner=owner)
+        business.set_description(description, "ru")
+        business.approve()
+        business.save()
+        return business
+
+    def test_listing_page_offers_similar_listings(self):
+        twin = self.neighbour("Салон по соседству")
+        response = self.client.get(f"/b/{self.salon.id}/")
+        similar = [it["id"] for it in response.context["similar"]]
+        self.assertIn(twin.id, similar)  # тот же подраздел в том же городе — в первую очередь
+        self.assertNotIn(self.salon.id, similar)
+        self.assertLessEqual(len(similar), 4)
+        self.assertContains(response, "Похожие объявления")
+        self.assertContains(response, f'href="/b/{twin.id}/"')
+
+        # скрытое объявление в похожие не попадает
+        Business.objects.filter(pk=twin.pk).update(status=Business.Status.HIDDEN)
+        self.assertNotIn(twin.id, [it["id"] for it in self.client.get(f"/b/{self.salon.id}/").context["similar"]])
+
+    def test_similar_listings_cost_no_query_per_card(self):
+        url = f"/b/{self.salon.id}/"
+        Business.objects.exclude(pk=self.salon.pk).update(status=Business.Status.HIDDEN)
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as alone:
+            self.assertEqual(self.client.get(url).context["similar"], [])
+        for number in range(4):
+            self.neighbour(f"Сосед {number}")
+        with CaptureQueriesContext(connection) as crowded:
+            self.assertEqual(len(self.client.get(url).context["similar"]), 4)
+        # Без похожих подбор проходит все три шага (подраздел в городе, раздел, надраздел). С четырьмя
+        # соседями хватает первого шага и одного запроса за их фото — запросов не больше, чем было.
+        # Запрос на каждую карточку дал бы здесь прирост.
+        extra = [q["sql"][:150] for q in crowded.captured_queries[len(alone) :]]
+        self.assertLessEqual(len(crowded), len(alone), extra)
+
+    def test_cabinet_hints_at_missing_photo_and_short_description(self):
+        self.salon.set_description("Стрижки, окрашивание, укладки и уход за волосами. " * 4, "ru")
+        self.salon.save()
+        bare = self.neighbour("Без фото", owner=self.owner)
+        hidden = self.neighbour("Скрытое", owner=self.owner)
+        Business.objects.filter(pk=hidden.pk).update(status=Business.Status.HIDDEN)
+        self.login(self.owner)
+        response = self.client.get("/my/")
+        hints = {it["b"].id: it["hints"] for it in response.context["items"]}
+        self.assertEqual(hints[self.salon.id], [])  # фото есть, описание подробное
+        self.assertEqual(
+            hints[bare.id],
+            [
+                "Добавьте фото — с ним объявление заметнее в списке.",
+                "Расскажите подробнее: по словам из описания объявление находят в поиске.",
+            ],
+        )
+        self.assertEqual(hints[hidden.id], [])  # скрытому объявлению советы не нужны
+        self.assertContains(response, f'объявление заметнее в списке. <a href="/my/{bare.id}/edit/">Редактировать</a>')
+
     def test_owner_cannot_review_on_site(self):
         self.login(self.owner)
         self.assertNotContains(self.client.get(f"/b/{self.salon.id}/"), 'name="rating"')
@@ -345,6 +451,33 @@ class AccountTest(TestCase):
         response = self.client.post("/my/new/", self.form_data(phone="", telegram=""))
         self.assertContains(response, "Нужен хотя бы один контакт")
         self.assertFalse(Business.objects.filter(name="Барбершоп Тест").exists())
+
+    def test_translated_name_is_shown_and_found_in_the_reader_language(self):
+        Business.objects.filter(pk=self.salon.pk).update(
+            name_en="Demo: Coiffure «Оксана»", name_ru="Демо: Цирюльня «Оксана»"
+        )
+        url = f"/b/{self.salon.id}/"
+        english = self.client.get(url + "?lang=en")
+        self.assertContains(english, "<h1>Demo: Coiffure «Оксана»</h1>")
+        self.assertContains(english, "<title>Demo: Coiffure «Оксана» — ")
+        self.assertIn('"name":"Demo: Coiffure «Оксана»"', english.context["ld_json"])
+        # украинского перевода нет — название как написал автор
+        self.assertContains(self.client.get(url + "?lang=uk"), "<h1>Демо: Перукарня «Оксана»</h1>")
+
+        # в поиске объявление находится по любому варианту названия, а показывается на языке читателя
+        self.assertContains(self.client.get("/search/?q=Coiffure&lang=en"), "Demo: Coiffure «Оксана»")
+        self.assertContains(self.client.get("/search/?q=Coiffure&lang=ru"), "Демо: Цирюльня «Оксана»")
+        self.assertContains(self.client.get("/search/?q=Цирюльня&lang=uk"), "Демо: Перукарня «Оксана»")
+
+    def test_renaming_a_listing_drops_the_translations_of_the_old_name(self):
+        Business.objects.filter(pk=self.salon.pk).update(name_en="Demo: Coiffure «Оксана»", name_uk="Старий переклад")
+        self.login(self.owner)
+        data = self.form_data(name="Перукарня Оксана", category=self.salon.category_id, consent="")
+        self.assertRedirects(
+            self.client.post(f"/my/{self.salon.id}/edit/", data), "/my/", fetch_redirect_response=False
+        )
+        self.salon.refresh_from_db()
+        self.assertEqual((self.salon.name, self.salon.name_en, self.salon.name_uk), ("Перукарня Оксана", "", ""))
 
     def test_owner_edit_goes_to_moderation(self):
         self.login(self.owner)

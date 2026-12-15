@@ -104,7 +104,7 @@ Google and email sign-in are switched on by configuration: without their keys in
 
 [`bot/worker.py`](../bot/worker.py) is one loop. Every `WORKER_INTERVAL_SECONDS` (30 by default) it:
 
-1. translates the descriptions of newly approved listings;
+1. translates the descriptions and names of published listings;
 2. tells owners about moderation results, new reviews and listings about to expire;
 3. queues posts about new listings and a weekly digest for the country's Telegram channels, then sends the queue;
 4. sends new listings to section subscribers, event reminders and rating requests;
@@ -125,7 +125,9 @@ The platform has three languages: Ukrainian, Russian and English ([`catalog/i18n
 - **Names of categories, cities and countries** are stored in three columns (`name_uk`, `name_ru`, `name_en`).
 - **Listing descriptions** are written by the owner in one language. `source_language` remembers which one; the other two columns are filled in by the worker through the Anthropic Messages API ([`bot/translation.py`](../bot/translation.py)). When the owner edits the description, the old translations are dropped and the listing is queued for translation again when it is published.
 
-Reading a field always goes through `localized(obj, field, lang)`: the requested language first, then the others. A listing that is not translated yet is shown in its original language, never empty.
+- **Listing names** are kept as the owner wrote them (`name`) next to three optional columns (`name_uk`, `name_ru`, `name_en`) that the worker fills in. Only the descriptive part is translated — «Салон красоты „Оксана“» becomes «Beauty salon „Оксана“» — and proper names stay as written and are not transliterated; the prompt says so. `Business.get_name(lang)` returns the translation or, while there is none, the original. An admin can correct a translation and the worker will not overwrite it; renaming a listing drops the translations of the old name; search matches every variant. Owners and admins always see the original name.
+
+Reading a description always goes through `localized(obj, field, lang)`: the requested language first, then the others. A listing that is not translated yet is shown in its original language, never empty.
 
 The translator is optional. Without an API key listings stay in their original language. A failed translation is marked `failed` with the reason shown in the admin panel and retried once a day.
 
@@ -185,7 +187,7 @@ The image is built on the server from the uploaded sources ([`Dockerfile`](../Do
 
 ## Testing
 
-About 320 tests, all runnable without a network: Telegram, the translation API, Google and OpenStreetMap are replaced with prepared answers.
+About 340 tests, all runnable without a network: Telegram, the translation API, Google and OpenStreetMap are replaced with prepared answers.
 
 - **Site** — Django's test client against real templates and a seeded catalog ([`web/tests.py`](../web/tests.py), `tests_site.py`, `tests_countries.py`, `tests_login.py`, `tests_telegram.py`).
 - **Bot** — handlers are called directly with a recording fake bot; a second set of tests feeds real Telegram updates through the aiogram dispatcher to check routing ([`bot/tests_companion.py`](../bot/tests_companion.py), [`bot/tests_routing.py`](../bot/tests_routing.py)).

@@ -317,7 +317,7 @@ def add_event_reminder(user_id, business_id, lang):
     business = queries.published().filter(id=business_id).select_related(*_RELATED).first()
     if not business or business.kind != kinds.EVENT:
         return "none", None
-    info = {"name": business.name, "when": kinds.when_text(business, lang), "path": f"/b/{business.id}/"}
+    info = {"name": business.get_name(lang), "when": kinds.when_text(business, lang), "path": f"/b/{business.id}/"}
     if not business.starts_at:
         return "nodate", info
     now = timezone.now()
@@ -353,7 +353,7 @@ def due_event_reminders(limit=30):
                 "chat_id": reminder.user.telegram_id,
                 "lang": lang,
                 "blocked": reminder.user.is_blocked,
-                "name": reminder.business.name,
+                "name": reminder.business.get_name(lang),
                 "when": kinds.when_text(reminder.business, lang),
                 "address": reminder.business.address,
                 "city": reminder.business.city.get_name(lang),
@@ -413,7 +413,7 @@ def due_review_requests(limit=20):
                 "chat_id": user.telegram_id,
                 "lang": lang,
                 "business_id": business.id,
-                "name": business.name,
+                "name": business.get_name(lang),
                 "category": business.category.get_name(lang),
                 "path": f"/b/{business.id}/",
             }

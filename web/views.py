@@ -4,6 +4,7 @@
 from urllib.parse import urlencode, urlparse
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
@@ -99,7 +100,7 @@ def _item(business, lang):
     return {
         "id": business.id,
         "url": f"/b/{business.id}/",
-        "name": business.name,
+        "name": business.get_name(lang),
         "category": business.category.get_name(lang),
         "city": business.city.get_name(lang),
         # главное про вакансию, событие, жильё или место: зарплата, дата, цена
@@ -146,6 +147,28 @@ def _group_url(kind, city_part):
 # --- страницы ---------------------------------------------------------------------------
 
 
+HOME_STATS_SECONDS = 5 * 60
+SIMILAR_ON_PAGE = 4  # похожих объявлений под страницей объявления
+
+
+def home_stats(country):
+    """Числа под заголовком главной: сколько в стране объявлений, городов и разделов с объявлениями.
+    Считаются одним запросом и хранятся пять минут: главную открывают чаще, чем меняется каталог."""
+    key = f"home_stats:{country.id}"
+    stats = cache.get(key)
+    if stats is None:
+        rows = queries.published().filter(country=country).values_list("city_id", "category__parent_id", "category_id")
+        rows = list(rows)
+        stats = {
+            "listings": len(rows),
+            "cities": len({city for city, _section, _category in rows}),
+            # у подраздела раздел — его родитель, у объявления прямо в разделе — сама категория
+            "sections": len({section or category for _city, section, category in rows}),
+        }
+        cache.set(key, stats, HOME_STATS_SECONDS)
+    return stats
+
+
 def home(request):
     ctx = _base(request)
     lang = ctx["lang"]
@@ -178,6 +201,7 @@ def home(request):
         page=page,
         ad=_ad(ctx),
         total=qs.count(),
+        stats=home_stats(ctx["country"]),
         ld_json=seo.dump(seo.site(request)),
     )
     return render(request, "web/home.html", ctx)
@@ -455,8 +479,10 @@ def business(request, pk):
         # «WhatsApp» и «Viber» — если владелец отметил их у своего номера
         "messenger_links": obj.messenger_links(),
         # что уйдёт в «Поделиться» вместе со ссылкой: «Название — раздел, город»
-        "share_text": f"{obj.name} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
+        "share_text": f"{obj.get_name(lang)} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
         "reviews": reviews,
+        # куда пойти дальше, если это объявление не подошло: тот же подраздел в городе, затем раздел
+        "similar": similar_listings(obj, lang, limit=SIMILAR_ON_PAGE),
         # в боте карточку можно открыть, только когда он работает полностью (BOT_MODE=full)
         "open_in_bot_url": telegram.bot_link(f"biz_{obj.id}") if settings.BOT_MODE == "full" else "",
         "reviews_count": tr(lang, "reviews_count", count=obj.rating_count),
@@ -472,13 +498,13 @@ def business(request, pk):
         else (absolute(request, f"/b/{obj.id}/og.jpg?lang={lang}") if og.available() else ""),
         "complain_reasons": [(code, tr(lang, f"complain_{code}")) for code in COMPLAIN_REASONS],
         "complain_login_url": "/login/?" + urlencode({"next": f"/b/{obj.id}/"}),
-        "point": {"lat": obj.latitude, "lng": obj.longitude, "name": obj.name}
+        "point": {"lat": obj.latitude, "lng": obj.longitude, "name": obj.get_name(lang)}
         if obj.latitude is not None and obj.longitude is not None
         else None,
     }
     description = ctx["description"]
     ctx["ld_json"] = seo.dump(
-        seo.breadcrumbs(request, ctx["crumbs"], current=obj.name),
+        seo.breadcrumbs(request, ctx["crumbs"], current=obj.get_name(lang)),
         seo.listing(request, obj, lang, description, ctx["photos"]),
     )
     return render(request, "web/business.html", ctx)
@@ -538,6 +564,7 @@ def _gone(request, obj):
         "web/gone.html",
         {
             "b": obj,
+            "listing_name": obj.get_name(lang),
             "reason": tr(lang, reason),
             "items": similar_listings(obj, lang),
             "section_url": f"/c/{section.slug}/",
@@ -593,7 +620,7 @@ def og_card(obj, lang):
         rating = f"★ {obj.rating_avg:.1f} · " + tr(lang, "reviews_count", count=obj.rating_count)
     return {
         "brand": brand,
-        "title": obj.name,
+        "title": obj.get_name(lang),
         "subtitle": " · ".join(dict.fromkeys(p for p in parts if p)),
         "fact": kinds.card_fact(obj, obj.kind, lang),
         "badges": badges,
@@ -693,7 +720,7 @@ def map_view(request):
         {
             "lat": b.latitude,
             "lng": b.longitude,
-            "name": b.name,
+            "name": b.get_name(lang),
             "url": f"/b/{b.id}/",
             "category": b.category.get_name(lang),
             "partner": b.partner_active(),

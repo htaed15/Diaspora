@@ -191,7 +191,18 @@ class BusinessAdmin(admin.ModelAdmin):
         "city",
         ("category__parent", admin.RelatedOnlyFieldListFilter),
     )
-    search_fields = ("name", "description_uk", "description_ru", "description_en", "phone", "address", "telegram")
+    search_fields = (
+        "name",
+        "name_uk",
+        "name_ru",
+        "name_en",
+        "description_uk",
+        "description_ru",
+        "description_en",
+        "phone",
+        "address",
+        "telegram",
+    )
     list_select_related = ("category", "category__parent", "city")
     # подразделов почти 400 — выбор с поиском, а не длинный список
     autocomplete_fields = ("owner", "category", "extra_categories")
@@ -210,7 +221,13 @@ class BusinessAdmin(admin.ModelAdmin):
         "subs_sent",
     )
     inlines = [BusinessPhotoInline, BusinessVideoInline, ReviewInline]
-    actions = ["approve_selected", "reject_selected", "retranslate_selected", "hide_selected"]
+    actions = [
+        "approve_selected",
+        "reject_selected",
+        "retranslate_selected",
+        "retranslate_names_selected",
+        "hide_selected",
+    ]
     fieldsets = (
         (
             "Основное",
@@ -233,6 +250,15 @@ class BusinessAdmin(admin.ModelAdmin):
                 ),
                 "description": "Партнёр — всегда вверху списка и выделен цветом; обязательно предложение для "
                 "клиентов платформы. «Проверено» — вы сами воспользовались услугой; нужен ваш отзыв.",
+            },
+        ),
+        (
+            "Название на языках сайта",
+            {
+                "fields": ("name_uk", "name_ru", "name_en"),
+                "description": "Заполняет воркер: переводит описательную часть («Салон красоты» → «Beauty salon»), "
+                "имена собственные оставляет как написаны. Неудачный перевод можно исправить здесь — воркер его "
+                "не перезапишет. Пустое поле воркер заполнит снова. При смене названия переводы сбрасываются.",
             },
         ),
         (
@@ -285,7 +311,13 @@ class BusinessAdmin(admin.ModelAdmin):
         until = obj.verified_at + timedelta(days=365)
         return f"{until:%d.%m.%Y}" + (" — истёк" if until < timezone.localdate() else "")
 
+    NAME_TRANSLATIONS = ("name_uk", "name_ru", "name_en")
+
     def save_model(self, request, obj, form, change):
+        # Название изменили, а переводы не трогали — они от прежнего названия: сбрасываем, воркер переведёт заново
+        if "name" in form.changed_data and not set(self.NAME_TRANSLATIONS) & set(form.changed_data):
+            for field in self.NAME_TRANSLATIONS:
+                setattr(obj, field, "")
         # Статус, выставленный вручную в форме, проходит через ту же логику, что и кнопки в боте.
         if "status" in form.changed_data:
             if obj.status == Business.Status.APPROVED:
@@ -378,6 +410,11 @@ class BusinessAdmin(admin.ModelAdmin):
             business.save()
             count += 1
         self.message_user(request, f"Поставлено в очередь на перевод: {count}", messages.SUCCESS)
+
+    @admin.action(description="Перевести название заново")
+    def retranslate_names_selected(self, request, queryset):
+        count = queryset.update(name_uk="", name_ru="", name_en="")
+        self.message_user(request, f"Названий в очереди на перевод: {count}", messages.SUCCESS)
 
     @admin.action(description="Скрыть из каталога")
     def hide_selected(self, request, queryset):

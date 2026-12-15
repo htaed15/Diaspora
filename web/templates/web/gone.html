@@ -1,11 +1,11 @@
 {% extends "web/base.html" %}
-{% block title %}{{ b.name }} — {{ brand }}{% endblock %}
+{% block title %}{{ listing_name }} — {{ brand }}{% endblock %}
 {% block content %}
 {# Объявление было в каталоге, но сейчас его нет: закрыто, истекло, скрыто или на повторной проверке. #}
 <div class="wrap">
   <nav class="crumbs"><a href="/">{{ brand }}</a>{% for c in crumbs %} › <a href="{{ c.url }}">{{ c.label }}</a>{% endfor %}</nav>
   <div class="gone">
-    <h1 class="page-title">{{ b.name }}</h1>
+    <h1 class="page-title">{{ listing_name }}</h1>
     <p class="gone__reason">{{ reason }}</p>
     <a class="btn btn--ghost" href="{{ section_url }}">{{ T.gone_back }}: {{ section_name }}</a>
   </div>
