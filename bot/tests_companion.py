@@ -2,11 +2,14 @@
 а вместо сообщений, кнопок и самого бота — простые записывающие заглушки.
 Запуск: python manage.py test bot"""
 
+import re
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from asgiref.sync import async_to_sync
+from django.conf import settings
 from django.core.management import call_command
 from django.db import connections
 from django.test import TestCase, override_settings
@@ -903,6 +906,106 @@ class NameTranslationTest(TestCase):
         business = self.listing()
         run(worker._save_names, business.id, "Прежнее название", {"en": "Former name"})
         self.assertEqual(self.names(business), ("", "", ""))
+
+
+class TranslatedOnceTest(TestCase):
+    """Перевод по API делается один раз — когда объявление опубликовано — и хранится в базе.
+    Страницы сайта читают готовый текст; сколько бы раз их ни открывали, переводчик не вызывается."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", verbosity=0)
+        cls.budapest = City.objects.get(slug="budapest")
+
+    def created(self):
+        """Объявление, как его создаёт автор на сайте: текст на одном языке и отправка."""
+        category = Category.objects.get(slug="hairdressers")
+        business = Business(city=self.budapest, category=category, name="Салон красоты")
+        business.set_description("Стрижки и окрашивание", "ru")
+        business.submit()
+        business.save()
+        return business
+
+    def work(self, translator, passes=1):
+        for _ in range(passes):
+            run(worker.process_translations, translator)
+            run(worker.process_name_translations, translator)
+
+    @override_settings(PREMODERATION=False)
+    def test_new_listing_is_translated_once_and_pages_read_the_stored_text(self):
+        business = self.created()
+        translator = FakeTranslator()
+        self.work(translator)
+        # два других языка сайта: по одному запросу на описание и на название
+        self.assertEqual((translator.calls, translator.name_calls), (2, 2))
+        business.refresh_from_db()
+        self.assertEqual(business.translation_status, "done")
+        self.assertEqual(business.description_uk, "[uk] Стрижки и окрашивание")
+        self.assertEqual(business.description_en, "[en] Стрижки и окрашивание")
+        self.assertEqual(business.name_en, "Салон красоты (en)")
+
+        # воркер проходит снова и снова, страницу открывают на всех языках — новых запросов нет
+        self.work(translator, passes=3)
+        for lang in ("uk", "ru", "en"):
+            for _ in range(2):
+                self.assertEqual(self.client.get(f"/b/{business.id}/?lang={lang}").status_code, 200)
+        page = self.client.get(f"/b/{business.id}/?lang=en")
+        self.assertContains(page, "[en] Стрижки и окрашивание")
+        self.assertContains(page, "Салон красоты (en)")
+        self.assertEqual((translator.calls, translator.name_calls), (2, 2))
+
+    @override_settings(PREMODERATION=True)
+    def test_listing_waiting_for_the_moderator_is_not_translated_yet(self):
+        business = self.created()
+        self.assertEqual(business.status, "pending")
+        translator = FakeTranslator()
+        self.work(translator, passes=2)
+        # отклонённое объявление так и не будет стоить ни одного запроса
+        self.assertEqual((translator.calls, translator.name_calls), (0, 0))
+
+        business.approve()
+        business.save()
+        self.work(translator, passes=2)
+        self.assertEqual((translator.calls, translator.name_calls), (2, 2))
+
+    @override_settings(PREMODERATION=False)
+    def test_changed_text_is_translated_once_more_and_no_further(self):
+        business = self.created()
+        translator = FakeTranslator()
+        self.work(translator)
+        business.refresh_from_db()
+        business.set_description("Стрижки, окрашивание и укладка", "ru")
+        business.set_name("Салон «Оксана»")
+        business.submit()
+        business.save()
+        self.work(translator, passes=3)
+        self.assertEqual((translator.calls, translator.name_calls), (4, 4))
+        business.refresh_from_db()
+        self.assertEqual(business.description_en, "[en] Стрижки, окрашивание и укладка")
+        self.assertEqual(business.name_en, "Салон «Оксана» (en)")
+
+    @override_settings(PREMODERATION=False)
+    def test_saving_without_changing_the_text_asks_for_nothing(self):
+        business = self.created()
+        translator = FakeTranslator()
+        self.work(translator)
+        business.refresh_from_db()
+        business.phone = "+36 30 123 4567"  # владелец поправил телефон, текст прежний
+        business.submit()
+        business.save()
+        self.work(translator, passes=2)
+        self.assertEqual((translator.calls, translator.name_calls), (2, 2))
+
+    def test_only_the_worker_knows_the_translation_api(self):
+        # ни страницы сайта, ни модели, ни админка к переводчику не обращаются: он создаётся в bot/app.py
+        # и передаётся воркеру, так что открытая страница не может стоить запроса
+        root = Path(settings.BASE_DIR)
+        for folder in ("web", "catalog", "core"):
+            for path in sorted((root / folder).rglob("*.py")):
+                source = path.read_text(encoding="utf-8")
+                self.assertIsNone(
+                    re.search(r"bot\.translation|from bot import[^\n]*translation|\bTranslator\(", source), path
+                )
 
 
 class StaleConnectionsTest(TestCase):
