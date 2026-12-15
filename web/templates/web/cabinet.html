@@ -9,7 +9,11 @@
       <a class="btn" href="/my/new/">+ {{ T.cabinet_add }}</a>
     </div>
   </div>
-  <p class="muted">{{ logged_in_as }}</p>
+  {# выход — здесь, рядом с именем аккаунта, а не в подвале каждой страницы #}
+  <div class="account-line">
+    <p class="muted">{{ logged_in_as }}</p>
+    <form action="/logout/" method="post">{% csrf_token %}<button class="btn btn--ghost btn--small" type="submit">{{ T.nav_logout }}</button></form>
+  </div>
   {% if need_telegram %}
   {# письма сайт не отправляет: без Telegram владельцу не узнать об отзыве или о конце срока показа #}
   <p class="message message--warn">{{ T.methods_need_tg }} <a href="/my/link/telegram/">{{ T.link_tg_title }}</a></p>

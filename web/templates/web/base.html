@@ -84,9 +84,6 @@
         <a href="/rules/">{{ T.rules_title }}</a>
         {% if bot_url %}<a href="{{ bot_url }}">Telegram</a>{% endif %}
         <a href="{{ privacy_url }}">{{ T.footer_privacy }}</a>
-        {% if site_user %}
-        <form class="inline-form" action="/logout/" method="post">{% csrf_token %}<button class="link-button" type="submit">{{ T.nav_logout }}</button></form>
-        {% endif %}
       </div>
     </div>
   </footer>

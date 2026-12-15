@@ -228,6 +228,26 @@ class LayoutTest(TestCase):
             '<span class="hide-sm">Мой кабинет</span><span class="show-sm">Кабинет</span>',
         )
 
+    def test_sign_out_lives_in_the_dashboard(self):
+        user = TelegramUser.objects.create(telegram_id=6302, first_name="Ира", language="ru")
+        session = self.client.session
+        session["tg_user_id"] = user.id
+        session.save()
+        # в подвале каждой страницы кнопки больше нет
+        self.assertNotContains(self.client.get("/about/?lang=ru"), "/logout/")
+        dashboard = self.client.get("/my/?lang=ru").content.decode()
+        line = dashboard[
+            dashboard.index('<div class="account-line">') : dashboard.index(
+                'class="my-list"' if 'class="my-list"' in dashboard else 'class="empty"'
+            )
+        ]
+        self.assertIn("Вы вошли как Ира", line)
+        self.assertIn('<form action="/logout/" method="post">', line)
+        self.assertIn("csrfmiddlewaretoken", line)
+        self.assertIn('type="submit">Выйти</button>', line)
+        self.assertRedirects(self.client.post("/logout/"), "/", fetch_redirect_response=False)
+        self.assertEqual(self.client.get("/my/").status_code, 302)
+
     def test_contact_bar_holds_call_and_messengers(self):
         Business.objects.filter(pk=self.cafe.pk).update(
             phone="+36 30 123 4567", telegram="varenychna", messengers=["whatsapp", "viber"]
