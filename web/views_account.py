@@ -867,7 +867,7 @@ def _save(request, form, business, photos, videos, remove_photos, remove_videos)
     with transaction.atomic():
         if business is None:
             business = Business(owner=request.tg_user)
-        business.name = data["name"]
+        business.set_name(data["name"])  # новое название — прежние переводы сбрасываются
         business.category_id = data["category"]
         city = City.objects.select_related("country").get(pk=data["city"])
         if data["city_name"]:  # выбран «Другой город» и вписано название

@@ -333,7 +333,7 @@ def card_fields(business, lang, description=None):
         text = "\n".join(f"{row['label']}: {row['value']}" for row in rows) + "\n\n" + text
     return {
         "lang": lang,
-        "name": business.name,
+        "name": business.get_name(lang),
         # основной подраздел и дополнительные: «Маникюр и педикюр, Брови и ресницы»
         "category": ", ".join(c.get_name(lang) for c in business.all_categories()),
         "city": business.city.get_name(lang),
@@ -584,7 +584,9 @@ def update_field(bid, owner_id, field_name, value, lang):
         business.telegram = value.get("telegram", "")
         business.instagram = value.get("instagram", "")
         business.website = value.get("website", "")
-    elif field_name in {"name", "address", "phone", "hours"}:
+    elif field_name == "name":
+        business.set_name(value)  # новое название — прежние переводы сбрасываются
+    elif field_name in {"address", "phone", "hours"}:
         setattr(business, field_name, value)
     else:
         return False

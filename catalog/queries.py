@@ -52,6 +52,9 @@ def text_search(qs, query):
     for variant in {query, query.lower(), query.capitalize()}:
         condition |= (
             Q(name__icontains=variant)
+            | Q(name_uk__icontains=variant)
+            | Q(name_ru__icontains=variant)
+            | Q(name_en__icontains=variant)
             | Q(description_uk__icontains=variant)
             | Q(description_ru__icontains=variant)
             | Q(description_en__icontains=variant)

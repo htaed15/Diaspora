@@ -1,7 +1,7 @@
 {% extends "web/base.html" %}
-{% block title %}{{ b.name }} — {{ item.category }}, {{ item.city }} | {{ brand }}{% endblock %}
+{% block title %}{{ item.name }} — {{ item.category }}, {{ item.city }} | {{ brand }}{% endblock %}
 {% block description %}{{ meta_description|truncatechars:155 }}{% endblock %}
-{% block og_title %}{{ b.name }} — {{ item.category }}, {{ item.city }}{% endblock %}
+{% block og_title %}{{ item.name }} — {{ item.category }}, {{ item.city }}{% endblock %}
 {% block og_description %}{% if item.fact %}{{ item.fact }}. {% endif %}{{ meta_description|truncatechars:200 }}{% endblock %}
 {# превью ссылки: первое фото, а у объявления без фото — картинка с названием, разделом и городом #}
 {% block og_image %}{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}{% endblock %}
@@ -16,7 +16,7 @@
         {% if item.is_partner %}<span class="badge badge--partner">{{ T.badge_partner }}</span>{% endif %}
         {% if item.is_verified %}<span class="badge badge--verified" title="{{ T.verified_hint }}">{{ T.badge_verified }}</span>{% endif %}
       </div>
-      <h1>{{ b.name }}</h1>
+      <h1>{{ item.name }}</h1>
       <p class="card__meta">{{ categories_label|default:item.category }} · {{ item.city }}</p>
       {% if b.rating_count %}<p class="rating rating--big"><span class="rating__stars">{{ item.stars }}</span> {{ item.rating_avg }} <span class="muted">· {{ reviews_count }}</span></p>{% endif %}
     </header>
@@ -24,7 +24,7 @@
     {% if photos or videos %}
     <div class="gallery">
       {# фото и видео открываются поверх страницы и листаются вместе (site.js); без JavaScript — в этой же вкладке #}
-      {% for src in photos %}<a href="{{ src }}" data-lightbox><img src="{{ src }}" alt="{{ b.name }}" loading="lazy"></a>{% endfor %}
+      {% for src in photos %}<a href="{{ src }}" data-lightbox><img src="{{ src }}" alt="{{ item.name }}" loading="lazy"></a>{% endfor %}
       {% for src in videos %}<a class="gallery__video" href="{{ src }}" data-lightbox data-video aria-label="{{ T.video }}"><video src="{{ src }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video><span class="gallery__play" aria-hidden="true"></span></a>{% endfor %}
     </div>
     {% if photo_credits %}<p class="gallery__credit">{{ T.photo_credit }} {% for credit, url in photo_credits %}{% if url %}<a href="{{ url }}" target="_blank" rel="noopener nofollow">{{ credit }}</a>{% else %}{{ credit }}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}

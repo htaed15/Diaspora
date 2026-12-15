@@ -100,7 +100,7 @@ def _item(business, lang):
     return {
         "id": business.id,
         "url": f"/b/{business.id}/",
-        "name": business.name,
+        "name": business.get_name(lang),
         "category": business.category.get_name(lang),
         "city": business.city.get_name(lang),
         # главное про вакансию, событие, жильё или место: зарплата, дата, цена
@@ -479,7 +479,7 @@ def business(request, pk):
         # «WhatsApp» и «Viber» — если владелец отметил их у своего номера
         "messenger_links": obj.messenger_links(),
         # что уйдёт в «Поделиться» вместе со ссылкой: «Название — раздел, город»
-        "share_text": f"{obj.name} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
+        "share_text": f"{obj.get_name(lang)} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
         "reviews": reviews,
         # куда пойти дальше, если это объявление не подошло: тот же подраздел в городе, затем раздел
         "similar": similar_listings(obj, lang, limit=SIMILAR_ON_PAGE),
@@ -498,13 +498,13 @@ def business(request, pk):
         else (absolute(request, f"/b/{obj.id}/og.jpg?lang={lang}") if og.available() else ""),
         "complain_reasons": [(code, tr(lang, f"complain_{code}")) for code in COMPLAIN_REASONS],
         "complain_login_url": "/login/?" + urlencode({"next": f"/b/{obj.id}/"}),
-        "point": {"lat": obj.latitude, "lng": obj.longitude, "name": obj.name}
+        "point": {"lat": obj.latitude, "lng": obj.longitude, "name": obj.get_name(lang)}
         if obj.latitude is not None and obj.longitude is not None
         else None,
     }
     description = ctx["description"]
     ctx["ld_json"] = seo.dump(
-        seo.breadcrumbs(request, ctx["crumbs"], current=obj.name),
+        seo.breadcrumbs(request, ctx["crumbs"], current=obj.get_name(lang)),
         seo.listing(request, obj, lang, description, ctx["photos"]),
     )
     return render(request, "web/business.html", ctx)
@@ -564,6 +564,7 @@ def _gone(request, obj):
         "web/gone.html",
         {
             "b": obj,
+            "listing_name": obj.get_name(lang),
             "reason": tr(lang, reason),
             "items": similar_listings(obj, lang),
             "section_url": f"/c/{section.slug}/",
@@ -619,7 +620,7 @@ def og_card(obj, lang):
         rating = f"★ {obj.rating_avg:.1f} · " + tr(lang, "reviews_count", count=obj.rating_count)
     return {
         "brand": brand,
-        "title": obj.name,
+        "title": obj.get_name(lang),
         "subtitle": " · ".join(dict.fromkeys(p for p in parts if p)),
         "fact": kinds.card_fact(obj, obj.kind, lang),
         "badges": badges,
@@ -719,7 +720,7 @@ def map_view(request):
         {
             "lat": b.latitude,
             "lng": b.longitude,
-            "name": b.name,
+            "name": b.get_name(lang),
             "url": f"/b/{b.id}/",
             "category": b.category.get_name(lang),
             "partner": b.partner_active(),
