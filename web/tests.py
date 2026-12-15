@@ -52,6 +52,14 @@ class SiteTest(TestCase):
         self.assertContains(response, 'href="/my/new/"')
         self.assertNotContains(response, "t.me/test_bot")
 
+    def test_empty_section_stays_open_and_invites_to_be_the_first(self):
+        # решение владельца от 15.12.2026: пустые разделы не прячем — приглашаем добавить объявление первым
+        response = self.client.get("/c/sport/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["items"], [])
+        self.assertContains(response, "Добавьте свою страницу первым")
+        self.assertContains(response, 'href="/my/new/?kind=business"')
+
     def test_home_counts_listings_cities_and_sections(self):
         cache.clear()
         live = list(queries.published().select_related("category"))
