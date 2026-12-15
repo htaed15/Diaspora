@@ -32,12 +32,15 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+  {# первая остановка клавиши Tab: мимо шапки и каталога сразу к содержимому #}
+  <a class="skip" href="#main">{{ T.skip_to_content }}</a>
   <header class="topbar">
     <div class="wrap topbar__row">
       <a class="logo" href="/"><span class="logo__mark" aria-hidden="true">◎</span>{{ brand }}</a>
       <div class="topbar__tools">
         {% include "web/_cities.html" %}
         {% include "web/_catalog.html" with cur=cat_current cur_group=cat_group group_page=cat_group_page %}
+        <a class="topbar__link" href="/map/">{{ T.nav_map }}</a>
       </div>
       {% block header_search %}
       <form class="topbar__search" action="/search/" method="get" role="search">
@@ -45,13 +48,12 @@
       </form>
       {% endblock %}
       <nav class="topbar__nav">
-        <a class="topbar__link" href="/map/">{{ T.nav_map }}</a>
         <a class="topbar__link hide-sm" href="/for-business/">{{ T.nav_for_business }}</a>
         <div class="langs">
           {% for l in lang_links %}<a href="{{ l.url }}" class="{% if l.active %}is-active{% endif %}" hreflang="{{ l.code }}">{{ l.code|upper }}</a>{% endfor %}
         </div>
         {% if site_user %}
-          <a class="btn btn--small" href="/my/">{{ T.nav_cabinet }}</a>
+          <a class="btn btn--small" href="/my/"><span class="hide-sm">{{ T.nav_cabinet }}</span><span class="show-sm">{{ T.nav_cabinet_short }}</span></a>
         {% else %}
           <a class="btn btn--small btn--ghost" href="{{ nav_login_url }}">{{ T.nav_login }}</a>
         {% endif %}
@@ -65,7 +67,7 @@
   </div>
   {% endif %}
 
-  <main>{% block content %}{% endblock %}</main>
+  <main id="main">{% block content %}{% endblock %}</main>
 
   <footer class="footer">
     <div class="wrap footer__row">

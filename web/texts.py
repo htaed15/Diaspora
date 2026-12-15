@@ -177,6 +177,8 @@ TEXTS = {
     "nav_login": {"uk": "Увійти", "ru": "Войти", "en": "Sign in"},
     "nav_logout": {"uk": "Вийти", "ru": "Выйти", "en": "Sign out"},
     "nav_cabinet": {"uk": "Мій кабінет", "ru": "Мой кабинет", "en": "My account"},
+    "nav_cabinet_short": {"uk": "Кабінет", "ru": "Кабинет", "en": "Account"},  # в шапке на телефоне
+    "skip_to_content": {"uk": "Перейти до вмісту", "ru": "Перейти к содержимому", "en": "Skip to content"},
     "login_title": {"uk": "Вхід", "ru": "Вход", "en": "Sign in"},
     "login_tg_title": {"uk": "Через Telegram", "ru": "Через Telegram", "en": "With Telegram"},
     "login_text": {

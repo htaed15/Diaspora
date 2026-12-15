@@ -134,6 +134,12 @@ input[type=checkbox], input[type=radio] { accent-color: var(--brand); }
 ::placeholder { color: var(--muted); opacity: 1; }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
 h2 { font-size: 1.3rem; }
+/* клавиатура: видимая рамка у того, что в фокусе, и ссылка «к содержимому» перед шапкой */
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.skip { position: absolute; left: var(--space-2); top: -80px; z-index: 100; padding: 10px 14px; border-radius: var(--radius-md);
+  background: var(--surface); color: var(--link); font-weight: 600; box-shadow: var(--shadow-pop); }
+.skip:focus { top: var(--space-2); }
+.show-sm { display: none; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--space-4); }
 .muted { color: var(--muted); }
 
@@ -169,6 +175,8 @@ h2 { font-size: 1.3rem; }
 .hero__sub { max-width: 640px; opacity: .92; margin: 0 0 22px; }
 .search { display: flex; gap: 8px; max-width: 640px; background: var(--field); padding: 6px; border-radius: var(--radius); box-shadow: var(--shadow); }
 .search input { flex: 1; border: 0; padding: 10px 12px; font: inherit; outline: none; min-width: 0; background: transparent; }
+.search:focus-within { outline: 2px solid var(--on-brand); outline-offset: 2px; }  /* рамку поля поиска держит обёртка */
+.hero :focus-visible, .cta :focus-visible { outline-color: var(--on-brand); }
 .hero .chips { margin-top: 18px; }
 .hero__stats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 0; padding: 0; list-style: none; font-size: .95rem; opacity: .92; }
 .hero .chip { background: rgba(255, 255, 255, .14); color: var(--on-brand); border-color: transparent; }
@@ -375,7 +383,11 @@ h2 { font-size: 1.3rem; }
 
 @media (max-width: 760px) {
   .hide-sm { display: none; }
-  .topbar__row { flex-wrap: wrap; gap: 8px 12px; padding: 8px 0; }
+  .show-sm { display: inline; }
+  /* шапка в две строки: логотип, языки и вход; ниже — город, каталог и карта */
+  .topbar__row { flex-wrap: wrap; gap: var(--space-1) 10px; padding: 6px 0; min-height: 0; }
+  .logo { font-size: 1.1rem; min-height: 44px; }
+  .topbar__nav { gap: 6px; }
   .my-item { grid-template-columns: 72px 1fr; }
   .my-item__media { width: 72px; height: 56px; }
   .my-item__actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
@@ -403,6 +415,7 @@ h2 { font-size: 1.3rem; }
 .loc__empty { margin: 8px 10px; color: var(--muted); }
 /* в шапке каталог и выбор места стоят рядом */
 .topbar__tools { display: flex; align-items: center; gap: 8px; }
+.topbar__tools .topbar__link { margin-left: var(--space-1); }
 .topbar .loc { margin: 0; }
 .topbar .loc__button { padding: 8px 14px; white-space: nowrap; }
 .topbar .loc__panel { top: calc(100% + 10px); }
@@ -412,6 +425,9 @@ h2 { font-size: 1.3rem; }
 @media (max-width: 760px) {
   /* на телефоне каталог и место — отдельной строкой под логотипом, панели во всю ширину */
   .topbar__tools { order: 3; flex-basis: 100%; }
+  .topbar__tools .topbar__link { margin-left: auto; padding: 0 6px; }
+  .topbar .loc__country, .topbar .loc__sep { display: none; }
+  .topbar .loc__button strong { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
   .topbar .loc { position: static; }
   .topbar .loc__panel { top: calc(100% + 1px); left: 16px; right: 16px; width: auto; border-radius: 0 0 var(--radius) var(--radius); }
   .loc__panel { grid-template-columns: 1fr; }
@@ -482,7 +498,7 @@ h2 { font-size: 1.3rem; }
 }
 @media (max-width: 760px) {
   /* панель каталога не выходит за экран телефона (шапка занимает две строки) */
-  .cat__groups { max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px); }
+  .cat__groups { max-height: calc(100vh - 130px); max-height: calc(100dvh - 130px); }
   .cat--inline .cat__groups { max-height: 60vh; }
 }
 .footer__links { margin: 0; }
@@ -632,3 +648,18 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .methods__form input { flex: 1 1 180px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); font: inherit; background: var(--field); }
 .message--warn { background: var(--warn-bg); color: var(--warn-text); }
 .message--warn a { font-weight: 600; white-space: nowrap; }
+
+/* телефон: всё, на что нажимают, — не меньше 44 px в высоту (чипы — 40) */
+@media (max-width: 760px) {
+  .btn--small, .loc__button, .cat__button { min-height: 44px; }
+  .langs a, .topbar__link:not(.hide-sm), .footer__links a, .footer__links .link-button, .row-head__all, .filters__reset {
+    display: inline-flex; align-items: center; min-height: 44px; }
+  .langs a { padding: 0 10px; }
+  .footer__links { gap: 0 var(--space-4); }
+  .chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 40px; }
+  .cat__subs a, .loc__list a { padding-top: 10px; padding-bottom: 10px; }
+  .complain summary, .reply-form summary { padding: 10px 0; }
+  .star-input label { padding: 6px 4px; }
+  .check { min-height: 44px; }
+  .checks, .subcats .checks { row-gap: 0; }
+}

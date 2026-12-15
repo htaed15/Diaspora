@@ -1,4 +1,5 @@
-"""Оформление сайта: палитра из site.css проходит контраст WCAG AA, оценки понятны без зрения."""
+"""Оформление сайта: палитра из site.css проходит контраст WCAG AA в обеих темах, значки надразделов,
+шапка и панель контактов на телефоне, подписи для тех, кто слушает страницу, а не смотрит на неё."""
 
 import re
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from catalog.models import Business
+from catalog.models import Business, TelegramUser
 
 WEB = Path(__file__).resolve().parent
 CSS = WEB / "static" / "web" / "site.css"
@@ -151,3 +152,32 @@ class RatingForScreenReaderTest(TestCase):
         self.assertContains(response, 'class="rating__stars" role="img" aria-label="5/5"')
         # в шапке объявления рядом со звёздами стоит число, сами звёзды читать не нужно
         self.assertContains(response, 'class="rating__stars" aria-hidden="true"')
+
+
+class LayoutTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", "--demo", verbosity=0)
+        cls.cafe = Business.objects.get(name="Демо: Кафе «Варенична»")
+
+    def test_header_starts_with_skip_link_and_keeps_the_map_by_the_catalogue(self):
+        html = self.client.get("/about/?lang=en").content.decode()
+        self.assertLess(
+            html.index('<a class="skip" href="#main">Skip to content</a>'), html.index('<header class="topbar">')
+        )
+        self.assertIn('<main id="main">', html)
+        header = html[html.index('<header class="topbar">') : html.index("</header>")]
+        self.assertEqual(header.count('href="/map/"'), 1)
+        # «Карта» — рядом с каталогом: на телефоне это вторая строка шапки, и первая не переносится
+        tools = header[header.index('class="topbar__tools"') : header.index('class="topbar__nav"')]
+        self.assertIn('<a class="topbar__link" href="/map/">Map</a>', tools)
+
+    def test_account_button_is_short_on_a_phone(self):
+        user = TelegramUser.objects.create(telegram_id=6301, first_name="Ира", language="ru")
+        session = self.client.session
+        session["tg_user_id"] = user.id
+        session.save()
+        self.assertContains(
+            self.client.get("/about/?lang=ru"),
+            '<span class="hide-sm">Мой кабинет</span><span class="show-sm">Кабинет</span>',
+        )
