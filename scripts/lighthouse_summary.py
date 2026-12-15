@@ -15,20 +15,28 @@ MIN_ACCESSIBILITY = 95
 
 
 def main(folder):
-    rows, failed = [], []
+    rows, failed, notes = [], [], []
     for report in sorted(Path(folder).glob("*.report.json")):
         data = json.loads(report.read_text(encoding="utf-8"))
-        scores = {name: round((data["categories"][name]["score"] or 0) * 100) for name in CATEGORIES}
         name = report.name.removesuffix(".report.json")
-        rows.append(f"| {name} | " + " | ".join(str(scores[c]) for c in CATEGORIES) + " |")
-        if scores["accessibility"] < MIN_ACCESSIBILITY:
+        # оценки нет, если Lighthouse не смог снять один из показателей, — тогда в таблице прочерк и причина ниже
+        scores = {c: data["categories"][c]["score"] for c in CATEGORIES}
+        cells = ["—" if scores[c] is None else str(round(scores[c] * 100)) for c in CATEGORIES]
+        rows.append(f"| {name} | " + " | ".join(cells) + " |")
+        for audit in data["audits"].values():
+            if audit.get("scoreDisplayMode") == "error":
+                notes.append(f"{name}: {audit['id']} — {audit.get('errorMessage', 'no message')}")
+        accessibility = round((scores["accessibility"] or 0) * 100)
+        if accessibility < MIN_ACCESSIBILITY:
             weak = [a["title"] for a in data["audits"].values() if a.get("score") == 0 and a["id"] in _ids(data)]
-            failed.append(f"{name}: accessibility {scores['accessibility']} < {MIN_ACCESSIBILITY} — " + "; ".join(weak))
+            failed.append(f"{name}: accessibility {accessibility} < {MIN_ACCESSIBILITY} — " + "; ".join(weak))
     print("### Lighthouse (phone)\n")
     print("| Page | Performance | Accessibility | Best practices | SEO |")
     print("|---|---|---|---|---|")
     print("\n".join(rows))
     print("\nMeasured on the CI runner against the development server: performance is indicative only.")
+    for line in notes:
+        print(f"\n- not measured: {line}")
     for line in failed:
         print(f"\n**{line}**")
     return 1 if failed or not rows else 0
