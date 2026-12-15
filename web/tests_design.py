@@ -209,3 +209,32 @@ class LayoutTest(TestCase):
             self.client.get("/about/?lang=ru"),
             '<span class="hide-sm">Мой кабинет</span><span class="show-sm">Кабинет</span>',
         )
+
+    def test_contact_bar_holds_call_and_messengers(self):
+        Business.objects.filter(pk=self.cafe.pk).update(
+            phone="+36 30 123 4567", telegram="varenychna", messengers=["whatsapp", "viber"]
+        )
+        response = self.client.get(f"/b/{self.cafe.id}/?lang=ru")
+        self.assertEqual(
+            [(c["label"], c["url"]) for c in response.context["contact_bar"]],
+            [
+                ("Позвонить", "tel:+36301234567"),
+                ("Telegram", "https://t.me/varenychna"),
+                ("WhatsApp", "https://wa.me/36301234567"),
+                ("Viber", "viber://chat?number=%2B36301234567"),
+            ],
+        )
+        html = response.content.decode()
+        self.assertIn('<body class="has-contact-bar">', html)
+        # панель лежит внутри блока контактов: нажатия на неё считаются в статистике владельца
+        side = html[html.index("data-contact-ping=") : html.index("</aside>")]
+        bar = side[side.index('<div class="contact-bar">') :]
+        self.assertEqual(bar.count("<a "), 4)
+        self.assertIn('<a class="btn" href="tel:+36301234567">Позвонить</a>', bar)
+
+    def test_no_contact_bar_without_quick_contacts(self):
+        Business.objects.filter(pk=self.cafe.pk).update(phone="", telegram="", messengers=[])
+        response = self.client.get(f"/b/{self.cafe.id}/")
+        self.assertEqual(response.context["contact_bar"], [])
+        self.assertNotContains(response, "contact-bar")
+        self.assertContains(response, "<body>")

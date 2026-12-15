@@ -127,6 +127,7 @@ TEXTS = {
     "btn_open_bot": {"uk": "Відкрити в Telegram", "ru": "Открыть в Telegram", "en": "Open in Telegram"},
     "contacts": {"uk": "Контакти", "ru": "Контакты", "en": "Contacts"},
     "phone": {"uk": "Телефон", "ru": "Телефон", "en": "Phone"},
+    "call": {"uk": "Подзвонити", "ru": "Позвонить", "en": "Call"},
     "address": {"uk": "Адреса", "ru": "Адрес", "en": "Address"},
     "hours": {"uk": "Години роботи", "ru": "Часы работы", "en": "Opening hours"},
     "languages": {"uk": "Мови обслуговування", "ru": "Языки обслуживания", "en": "Languages spoken"},

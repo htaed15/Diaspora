@@ -31,7 +31,7 @@
   <script src="{% static 'web/site.js' %}?v={{ assets_v }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% block body_attrs %}{% endblock %}>
   {# первая остановка клавиши Tab: мимо шапки и каталога сразу к содержимому #}
   <a class="skip" href="#main">{{ T.skip_to_content }}</a>
   {% include "web/_icons.html" %}

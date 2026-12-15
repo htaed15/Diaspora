@@ -677,6 +677,19 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .message--warn { background: var(--warn-bg); color: var(--warn-text); }
 .message--warn a { font-weight: 600; white-space: nowrap; }
 
+/* страница объявления на телефоне: звонок и мессенджеры закреплены внизу экрана */
+.contact-bar { display: none; }
+@media (max-width: 760px) {
+  .contact-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: flex; gap: 6px;
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow); }
+  .contact-bar .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 var(--space-1); font-size: .8125rem; }
+  .contact-bar .btn:first-child { flex-grow: 1.25; }
+  /* кнопок три или меньше — места хватает на обычный размер текста */
+  .contact-bar .btn:first-child:nth-last-child(-n+3), .contact-bar .btn:first-child:nth-last-child(-n+3) ~ .btn { font-size: .95rem; }
+  .has-contact-bar .footer { padding-bottom: 84px; }  /* подвал не прячется под панелью */
+}
+
 /* телефон: всё, на что нажимают, — не меньше 44 px в высоту (чипы — 40) */
 @media (max-width: 760px) {
   .btn--small, .loc__button, .cat__button { min-height: 44px; }
