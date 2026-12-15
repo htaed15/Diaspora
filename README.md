@@ -26,12 +26,12 @@ The screenshots show the site running locally with the demo data from `python ma
 ## What it does
 
 - **Catalog.** A three-level category tree (8 groups, 60 sections, 341 subcategories) and five listing types — business or service, job, housing, event, tourist place — each with its own form, filters and display period.
-- **Listings by owners.** Owners add and edit listings in a dashboard, upload photos and videos, see weekly views and contact clicks, and get a reminder with a "Renew" button before a listing expires.
+- **Listings by owners.** Owners add and edit listings in a dashboard, upload photos and videos, see weekly views and contact clicks, get hints on what a listing lacks, and get a reminder with a "Renew" button before a listing expires.
 - **Reviews and trust.** 1–5 star reviews with owner replies, a "Verified" badge, partner listings, complaints, and a rating request a week after a visitor opened a listing's contacts.
 - **Moderation.** Optional pre-moderation; admins approve or reject from Telegram with one tap and a reason.
 - **Sign-in without passwords.** Telegram login confirmed by one tap in the bot. Google sign-in (OpenID Connect) and a 6-digit email code are implemented and switched on per deployment with configuration keys.
 - **Telegram bot.** Site login, owner tools, subscriptions to new listings in a section and city, event reminders, inline search from any chat, and a Mini App that opens the catalog already signed in.
-- **Three languages.** Interface in Ukrainian, Russian and English; listing texts are translated automatically in the background.
+- **Three languages.** Interface in Ukrainian, Russian and English. Listing descriptions and names are translated automatically in the background; in a name only the descriptive part is translated, proper names stay as written.
 - **Countries.** 43 European countries and 271 cities are seeded; the catalog shows only countries that have listings, and a map pin must lie inside the listing's country.
 - **SEO.** Clean city URLs, canonical and `hreflang` links, schema.org markup, a multilingual sitemap, generated Open Graph images.
 
@@ -121,7 +121,7 @@ On Windows the same steps are wrapped in `.bat` helpers in `scripts/windows/` �
 
 ## Tests
 
-About 320 Django tests cover the catalog, the site, sign-in flows, country handling, the bot and its outbound calls. Telegram, the translation API and OpenStreetMap are replaced with prepared answers, so the suite needs no network.
+About 340 Django tests cover the catalog, the site, sign-in flows, country handling, the bot and its outbound calls. Telegram, the translation API and OpenStreetMap are replaced with prepared answers, so the suite needs no network.
 
 ```bash
 pip install -r requirements-dev.txt
@@ -147,12 +147,12 @@ A deploy from a workstation is one script that packs the project, uploads it ove
 
 ## Project status
 
-As of 14 December 2026:
+As of 15 December 2026:
 
 - Live at [diasporain.com](https://diasporain.com) since November 2026, with Hungary as the first country.
 - Sign-in through Telegram is the main path. Google and email sign-in are implemented and covered by tests; each is switched on by adding its keys to the server configuration.
-- 321 tests, 76 % branch coverage, CI on every pull request.
-- Next, in order: content and UX polish, a design refresh, bot onboarding, tests for the bot's full mode. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
+- 343 tests, 77 % branch coverage, CI on every pull request.
+- Next, in order: a design refresh, bot onboarding, tests for the bot's full mode. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
 
 ## License
 
