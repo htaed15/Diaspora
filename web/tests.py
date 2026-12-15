@@ -444,6 +444,33 @@ class AccountTest(TestCase):
         self.assertContains(response, "Нужен хотя бы один контакт")
         self.assertFalse(Business.objects.filter(name="Барбершоп Тест").exists())
 
+    def test_translated_name_is_shown_and_found_in_the_reader_language(self):
+        Business.objects.filter(pk=self.salon.pk).update(
+            name_en="Demo: Coiffure «Оксана»", name_ru="Демо: Цирюльня «Оксана»"
+        )
+        url = f"/b/{self.salon.id}/"
+        english = self.client.get(url + "?lang=en")
+        self.assertContains(english, "<h1>Demo: Coiffure «Оксана»</h1>")
+        self.assertContains(english, "<title>Demo: Coiffure «Оксана» — ")
+        self.assertIn('"name":"Demo: Coiffure «Оксана»"', english.context["ld_json"])
+        # украинского перевода нет — название как написал автор
+        self.assertContains(self.client.get(url + "?lang=uk"), "<h1>Демо: Перукарня «Оксана»</h1>")
+
+        # в поиске объявление находится по любому варианту названия, а показывается на языке читателя
+        self.assertContains(self.client.get("/search/?q=Coiffure&lang=en"), "Demo: Coiffure «Оксана»")
+        self.assertContains(self.client.get("/search/?q=Coiffure&lang=ru"), "Демо: Цирюльня «Оксана»")
+        self.assertContains(self.client.get("/search/?q=Цирюльня&lang=uk"), "Демо: Перукарня «Оксана»")
+
+    def test_renaming_a_listing_drops_the_translations_of_the_old_name(self):
+        Business.objects.filter(pk=self.salon.pk).update(name_en="Demo: Coiffure «Оксана»", name_uk="Старий переклад")
+        self.login(self.owner)
+        data = self.form_data(name="Перукарня Оксана", category=self.salon.category_id, consent="")
+        self.assertRedirects(
+            self.client.post(f"/my/{self.salon.id}/edit/", data), "/my/", fetch_redirect_response=False
+        )
+        self.salon.refresh_from_db()
+        self.assertEqual((self.salon.name, self.salon.name_en, self.salon.name_uk), ("Перукарня Оксана", "", ""))
+
     def test_owner_edit_goes_to_moderation(self):
         self.login(self.owner)
         url = f"/my/{self.salon.id}/edit/"

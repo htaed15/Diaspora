@@ -727,12 +727,17 @@ class FakeTranslator:
     enabled = True
 
     def __init__(self, error=""):
-        self.error, self.last_error, self.calls = error, "", 0
+        self.error, self.last_error, self.calls, self.name_calls = error, "", 0, 0
 
     async def translate(self, text, source, target):
         self.calls += 1
         self.last_error = self.error
         return None if self.error else f"[{target}] {text}"
+
+    async def translate_name(self, name, source, target):
+        self.name_calls += 1
+        self.last_error = self.error
+        return None if self.error else f"{name} ({target})"
 
 
 class TranslationRetryTest(TestCase):
@@ -790,6 +795,76 @@ class TranslationRetryTest(TestCase):
         hidden = self.listing("Скрытый")
         Business.objects.filter(pk=hidden.pk).update(status="hidden", translation_status="failed")
         self.assertEqual(run(worker._requeue_failed_translations, force=True), 0)
+
+
+class NameTranslationTest(TestCase):
+    """Воркер переводит названия опубликованных объявлений на остальные языки сайта."""
+
+    NAME = "Салон красоты «Оксана»"
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_hu", verbosity=0)
+        cls.budapest = City.objects.get(slug="budapest")
+
+    def listing(self, **fields):
+        category = Category.objects.get(slug="hairdressers")
+        business = Business(city=self.budapest, category=category, name=self.NAME, **fields)
+        business.set_description("Стрижки и окрашивание", "ru")
+        business.approve()
+        business.save()
+        return business
+
+    def names(self, business):
+        business.refresh_from_db()
+        return business.name_uk, business.name_ru, business.name_en
+
+    def test_published_listing_gets_its_name_in_three_languages(self):
+        business = self.listing()
+        translator = FakeTranslator()
+        run(worker.process_name_translations, translator)
+        # язык оригинала получает название как написано, остальные — перевод
+        self.assertEqual(self.names(business), (f"{self.NAME} (uk)", self.NAME, f"{self.NAME} (en)"))
+        self.assertEqual(translator.name_calls, 2)
+        self.assertEqual(business.get_name("en"), f"{self.NAME} (en)")
+        self.assertEqual(business.name, self.NAME)
+
+        run(worker.process_name_translations, translator)  # всё переведено — новых запросов нет
+        self.assertEqual(translator.name_calls, 2)
+
+    def test_translation_corrected_by_admin_is_kept(self):
+        business = self.listing(name_en="Oksana Beauty Salon")
+        run(worker.process_name_translations, FakeTranslator())
+        self.assertEqual(self.names(business), (f"{self.NAME} (uk)", self.NAME, "Oksana Beauty Salon"))
+
+    def test_listing_that_is_not_published_waits(self):
+        business = self.listing()
+        Business.objects.filter(pk=business.pk).update(status="pending")
+        translator = FakeTranslator()
+        run(worker.process_name_translations, translator)
+        self.assertEqual(translator.name_calls, 0)
+        self.assertEqual(self.names(business), ("", "", ""))
+
+    def test_failure_saves_nothing_and_pauses_for_an_hour(self):
+        business = self.listing()
+        failing = FakeTranslator(error="HTTP 401: invalid x-api-key")
+        with self.assertLogs("bot.worker", level="WARNING") as logs:
+            run(worker.process_name_translations, failing)
+        self.assertIn("HTTP 401: invalid x-api-key", logs.output[0])
+        self.assertEqual(self.names(business), ("", "", ""))
+        self.assertEqual(failing.name_calls, 1)  # после первой неудачи остальные языки не пробуем
+
+        working = FakeTranslator()
+        run(worker.process_name_translations, working)  # идёт пауза: в API не стучимся
+        self.assertEqual(working.name_calls, 0)
+        BotState.set(worker.NAME_RETRY_KEY, (timezone.now() - timedelta(minutes=1)).isoformat())
+        run(worker.process_name_translations, working)  # пауза кончилась
+        self.assertEqual(self.names(business), (f"{self.NAME} (uk)", self.NAME, f"{self.NAME} (en)"))
+
+    def test_name_changed_while_it_was_translated_gets_no_stale_translation(self):
+        business = self.listing()
+        run(worker._save_names, business.id, "Прежнее название", {"en": "Former name"})
+        self.assertEqual(self.names(business), ("", "", ""))
 
 
 class StaleConnectionsTest(TestCase):

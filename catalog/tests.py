@@ -401,6 +401,24 @@ class BusinessFlowTest(TestCase):
     def test_description_fallback(self):
         self.assertEqual(self.business.get_description("en"), "Стрижки и окрашивание, запись в Telegram")
 
+    def test_name_is_shown_in_the_reader_language_once_translated(self):
+        original = self.business.name
+        self.assertEqual(self.business.get_name("en"), original)  # перевода ещё нет — как написал автор
+        self.business.name_en = "Beauty salon «Оксана»"
+        self.assertEqual(self.business.get_name("en"), "Beauty salon «Оксана»")
+        self.assertEqual(self.business.get_name("uk"), original)
+        self.assertEqual(self.business.get_name("de"), original)  # такого языка на сайте нет
+        self.assertEqual(self.business.missing_name_languages(), ["uk", "ru"])
+
+    def test_new_name_clears_its_translations(self):
+        self.business.name_en, self.business.name_uk = "Beauty salon", "Салон краси"
+        self.business.set_name(self.business.name)  # название то же — переводы остаются
+        self.assertEqual((self.business.name_en, self.business.name_uk), ("Beauty salon", "Салон краси"))
+        self.business.set_name("Барбершоп «Борода»")
+        self.assertEqual(
+            (self.business.name, self.business.name_en, self.business.name_uk), ("Барбершоп «Борода»", "", "")
+        )
+
     def test_new_description_clears_translations(self):
         self.business.description_en = "Haircuts"
         self.business.set_description("Нове описание салона для клиентов", "uk")
