@@ -26,6 +26,6 @@ omit = ["*/migrations/*", "*/tests*.py", "core/asgi.py", "core/wsgi.py"]
 
 [tool.coverage.report]
 # Ниже этого CI не пропускает: новый код приходит вместе с тестами.
-fail_under = 75
+fail_under = 85
 show_missing = true
 skip_covered = true
