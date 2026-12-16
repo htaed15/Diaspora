@@ -64,6 +64,14 @@ jobs:
       DB_ENGINE: ${{ matrix.db }}
       POSTGRES_HOST: localhost
       POSTGRES_PASSWORD: ci-only-password
+      # A working machine keeps real keys in .env. These made-up ones stand in for them:
+      # the settings must ignore service keys during tests, so no test can call out with them.
+      TELEGRAM_BOT_TOKEN: "1:made-up-token"
+      TELEGRAM_BOT_USERNAME: made_up_bot
+      ANTHROPIC_API_KEY: made-up-key
+      GOOGLE_CLIENT_ID: made-up-id
+      GOOGLE_CLIENT_SECRET: made-up-secret
+      EMAIL_API_KEY: made-up-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
