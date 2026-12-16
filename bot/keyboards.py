@@ -337,6 +337,19 @@ def companion_menu(lang, app_url="", site_url="", add_url=""):
     return builder.as_markup()
 
 
+def open_catalog(lang, app_url="", site_url=""):
+    """Одна кнопка под приветствием: каталог внутри Telegram (нужен адрес с https), иначе ссылка на сайт.
+    Пока у сайта нет адреса, кнопки нет."""
+    builder = InlineKeyboardBuilder()
+    if app_url:
+        builder.button(text=t(lang, "btn_catalog"), web_app=WebAppInfo(url=app_url))
+    elif site_url:
+        builder.button(text=t(lang, "btn_open_site"), url=site_url)
+    else:
+        return None
+    return builder.as_markup()
+
+
 def url_button(text, url):
     if not url:
         return None

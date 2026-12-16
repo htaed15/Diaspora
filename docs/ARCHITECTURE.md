@@ -198,10 +198,10 @@ The image is built on the server from the uploaded sources ([`Dockerfile`](../Do
 
 ## Testing
 
-About 370 tests, all runnable without a network: Telegram, the translation API, Google and OpenStreetMap are replaced with prepared answers.
+About 440 tests, all runnable without a network: Telegram, the translation API, Google and OpenStreetMap are replaced with prepared answers.
 
 - **Site** — Django's test client against real templates and a seeded catalog ([`web/tests.py`](../web/tests.py), `tests_site.py`, `tests_countries.py`, `tests_login.py`, `tests_telegram.py`).
-- **Bot** — handlers are called directly with a recording fake bot; a second set of tests feeds real Telegram updates through the aiogram dispatcher to check routing ([`bot/tests_companion.py`](../bot/tests_companion.py), [`bot/tests_routing.py`](../bot/tests_routing.py)).
+- **Bot** — handlers are called directly with a recording fake bot; a second set of tests feeds real Telegram updates through the aiogram dispatcher to check routing ([`bot/tests_companion.py`](../bot/tests_companion.py), [`bot/tests_routing.py`](../bot/tests_routing.py)). The full mode has its own module, [`bot/tests_full.py`](../bot/tests_full.py): the listing form step by step, search, reviews and the owner's edits; [`bot/tests_start.py`](../bot/tests_start.py) covers the first screen of both modes and what the bot tells Telegram about itself.
 - **Outbound calls** — the translator, message delivery and geocoding against fake transports ([`bot/tests_outbound.py`](../bot/tests_outbound.py)).
 
 CI runs the suite on PostgreSQL 16 and on SQLite, because the two behave differently: a connection closed inside a transaction went unnoticed on in-memory SQLite and broke 23 tests on PostgreSQL. See [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).

@@ -3,7 +3,7 @@
 **A multilingual directory of services, jobs, housing and events for people living abroad — a Django site with a Telegram bot as its companion.**
 
 [![CI](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml/badge.svg)](https://github.com/htaed15/Diaspora/actions/workflows/ci.yml)
-[![Coverage: at least 75 %](https://img.shields.io/badge/coverage-%E2%89%A5%2075%25-brightgreen)](pyproject.toml)
+[![Coverage: at least 85 %](https://img.shields.io/badge/coverage-%E2%89%A5%2085%25-brightgreen)](pyproject.toml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Django 6.1](https://img.shields.io/badge/django-6.1-092E20?logo=django&logoColor=white)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -134,7 +134,7 @@ coverage run manage.py test && coverage report    # or: make cov
 Every pull request goes through GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)):
 
 - **Lint** — `ruff check` and `ruff format --check`.
-- **Tests** — the suite runs twice, on the two setups the project lives on: Python 3.12 with PostgreSQL 16 and Python 3.14 with SQLite. The same job checks that migrations are committed and that branch coverage stays at 75 % or higher; the coverage table is shown on the run page.
+- **Tests** — the suite runs twice, on the two setups the project lives on: Python 3.12 with PostgreSQL 16 and Python 3.14 with SQLite. The same job checks that migrations are committed and that branch coverage stays at 85 % or higher; the coverage table is shown on the run page.
 - **Docker image** — builds the image the server builds, runs Django's system check inside it and validates `docker-compose.yml` against `.env.example`.
 - **Screenshots and Lighthouse** — starts the site with demo data, photographs five pages on a desktop and a phone in the light and the dark theme, and runs Lighthouse on the home page and a listing. Pictures and reports are attached to the run as the `pages` artifact; the job fails when the accessibility score drops below 95.
 
@@ -150,12 +150,13 @@ A deploy from a workstation is one script that packs the project, uploads it ove
 
 ## Project status
 
-As of 15 December 2026:
+As of 16 December 2026:
 
 - Live at [diasporain.com](https://diasporain.com) since November 2026, with Hungary as the first country.
 - Sign-in through Telegram is the main path. Google and email sign-in are implemented and covered by tests; each is switched on by adding its keys to the server configuration.
-- 368 tests, 77 % branch coverage, CI on every pull request.
-- Next, in order: bot onboarding, tests for the bot's full mode. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
+- 442 tests, 89 % branch coverage (CI fails below 85 %), CI on every pull request.
+- Both modes of the bot are covered, including the full mode that is switched off in production.
+- Next: the optional engineering items. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
 
 ## License
 

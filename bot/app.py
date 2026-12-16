@@ -67,11 +67,13 @@ def _commands(lang):
             BotCommand(command="my", description=t(lang, "cmd_my")),
             BotCommand(command="subs", description=t(lang, "cmd_subs")),
             BotCommand(command="lang", description=t(lang, "cmd_lang")),
+            BotCommand(command="help", description=t(lang, "cmd_help")),
             BotCommand(command="privacy", description=t(lang, "cmd_privacy")),
         ]
     return [
         BotCommand(command="start", description=t(lang, "cmd_start")),
         BotCommand(command="cancel", description=t(lang, "cmd_cancel")),
+        BotCommand(command="help", description=t(lang, "cmd_help")),
         BotCommand(command="privacy", description=t(lang, "cmd_privacy")),
     ]
 
@@ -80,6 +82,23 @@ async def set_commands(bot):
     for lang in LANGS:
         await bot.set_my_commands(_commands(lang), language_code=lang)
     await bot.set_my_commands(_commands("uk"))
+
+
+async def set_descriptions(bot):
+    """Текст в пустом чате до кнопки «Старт» и строка в профиле бота — на трёх языках; без кода языка
+    Telegram показывает украинский, как и список команд. Отказ Telegram запуску не мешает:
+    описание — витрина, а не работа бота."""
+    try:
+        for code in [*LANGS, None]:
+            lang = code or "uk"
+            await bot.set_my_description(
+                description=t(lang, "bot_description", name=settings.PROJECT_NAME), language_code=code
+            )
+            await bot.set_my_short_description(
+                short_description=t(lang, "bot_short_description", name=settings.PROJECT_NAME), language_code=code
+            )
+    except TelegramAPIError as error:
+        logger.warning("Описание бота не обновлено: %s", error)
 
 
 async def set_menu_button(bot):
@@ -101,6 +120,7 @@ async def run_bot():
     bot = create_bot()
     dp = create_dispatcher()
     await set_commands(bot)
+    await set_descriptions(bot)
     await set_menu_button(bot)
     me = await bot.get_me()
     logger.info(

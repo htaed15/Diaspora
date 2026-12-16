@@ -194,12 +194,12 @@ pip install -r requirements-dev.txt
 python manage.py test
 ```
 
-Тестов около 370, сеть им не нужна: Telegram, API перевода и карты OpenStreetMap подменены подготовленными ответами. На Windows тесты запускают `scripts\windows\setup.bat` и `update.bat`.
+Тестов около 440, сеть им не нужна: Telegram, API перевода и карты OpenStreetMap подменены подготовленными ответами. На Windows тесты запускают `scripts\windows\setup.bat` и `update.bat`.
 
 Каждый Pull Request проходит GitHub Actions (`.github/workflows/ci.yml`):
 
 - **Lint** — `ruff check` и `ruff format --check`.
-- **Tests** — тесты идут дважды: Python 3.12 с PostgreSQL 16 (как на сервере) и Python 3.14 с SQLite (как на ноутбуке). Там же проверяется, что миграции закоммичены и что покрытие с учётом ветвлений не ниже 75 %.
+- **Tests** — тесты идут дважды: Python 3.12 с PostgreSQL 16 (как на сервере) и Python 3.14 с SQLite (как на ноутбуке). Там же проверяется, что миграции закоммичены и что покрытие с учётом ветвлений не ниже 85 %.
 - **Docker image** — собирается тот же образ, что на сервере, внутри него запускается `manage.py check`, а `docker-compose.yml` проверяется с `.env.example`.
 - **Screenshots and Lighthouse** — сайт поднимается с демо-данными, пять страниц снимаются на компьютере и телефоне в светлой и тёмной теме, для главной и страницы объявления запускается Lighthouse. Снимки и отчёты лежат в артефакте `pages` прогона; задание падает, если оценка доступности ниже 95.
 

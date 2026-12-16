@@ -23,6 +23,25 @@ def welcome_text(lang):
     return t(lang, "welcome", name=escape(settings.PROJECT_NAME))
 
 
+async def send_welcome(message: Message, lang: str):
+    """Приветствие в две строки; под ним первая кнопка — каталог внутри Telegram."""
+    await message.answer(welcome_text(lang), reply_markup=kb.open_catalog(lang, db.app_url(), db.site_url()))
+
+
+def help_text(lang):
+    """Названия кнопок берутся из самих кнопок меню."""
+    return t(
+        lang,
+        "help_full",
+        name=escape(settings.PROJECT_NAME),
+        search=t(lang, "btn_search"),
+        add=t(lang, "btn_add"),
+        my=t(lang, "btn_my"),
+        city=t(lang, "btn_city"),
+        language=t(lang, "btn_lang"),
+    )
+
+
 def parse_payload(payload):
     """Ссылки с сайта: t.me/<бот>?start=biz_12 | review_12 | add → (действие, id)."""
     payload = (payload or "").strip()
@@ -74,7 +93,7 @@ async def cmd_start(message: Message, user: db.UserCtx, state: FSMContext, bot: 
         return
     if command.args and await run_payload(message, user, state, bot, command.args):
         return
-    await message.answer(welcome_text(user.lang))
+    await send_welcome(message, user.lang)
     if not user.city_id:
         await ask_city(message, user)
         return
@@ -103,6 +122,12 @@ async def cmd_privacy(message: Message, user: db.UserCtx):
     await message.answer(privacy_text(user.lang))
 
 
+@router.message(Command("help"))
+async def cmd_help(message: Message, user: db.UserCtx, state: FSMContext):
+    await state.clear()
+    await message.answer(help_text(user.lang), reply_markup=kb.main_menu(user.lang))
+
+
 @router.message(Command("lang"))
 @router.message(F.text.in_(variants("btn_lang")))
 async def ask_language(message: Message, state: FSMContext):
@@ -123,7 +148,7 @@ async def on_language(callback: CallbackQuery, callback_data: kb.LangCb, user: d
         if await run_payload(callback.message, user, state, bot, payload):
             return
     if not user.city_id:
-        await callback.message.answer(welcome_text(lang))
+        await send_welcome(callback.message, lang)
         await ask_city(callback.message, user)
         return
     await show_menu(callback.message, user)
