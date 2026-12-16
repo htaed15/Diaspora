@@ -151,6 +151,22 @@ HOME_STATS_SECONDS = 5 * 60
 SIMILAR_ON_PAGE = 4  # похожих объявлений под страницей объявления
 
 
+def _phone_href(phone):
+    return "tel:" + "".join(ch for ch in phone if ch.isdigit() or ch == "+") if phone else ""
+
+
+def _contact_bar(obj, lang):
+    """Панель внизу экрана телефона на странице объявления: то, чем связываются в одно нажатие, —
+    звонок, Telegram, WhatsApp, Viber. Остальные контакты остаются в блоке «Контакты»."""
+    items = []
+    if obj.phone:
+        items.append({"label": tr(lang, "call"), "url": _phone_href(obj.phone), "web": False})
+    if obj.telegram:
+        items.append({"label": "Telegram", "url": f"https://t.me/{obj.telegram}", "web": True})
+    items += [{"label": m["label"], "url": m["url"], "web": m["web"]} for m in obj.messenger_links()]
+    return items
+
+
 def home_stats(country):
     """Числа под заголовком главной: сколько в стране объявлений, городов и разделов с объявлениями.
     Считаются одним запросом и хранятся пять минут: главную открывают чаще, чем меняется каталог."""
@@ -432,6 +448,7 @@ def business(request, pk):
         {
             "id": r.id,
             "stars": _stars(r.rating),
+            "rating": r.rating,  # число — для тех, кто слушает страницу, а не смотрит на звёзды
             "author": r.author_name(),
             "text": r.text,
             "date": r.created_at,
@@ -475,9 +492,10 @@ def business(request, pk):
         "website_url": obj.website if obj.website.lower().startswith(("http://", "https://")) else "",
         "telegram_url": f"https://t.me/{obj.telegram}" if obj.telegram else "",
         "instagram_url": f"https://instagram.com/{obj.instagram}" if obj.instagram else "",
-        "phone_href": "tel:" + "".join(ch for ch in obj.phone if ch.isdigit() or ch == "+") if obj.phone else "",
+        "phone_href": _phone_href(obj.phone),
         # «WhatsApp» и «Viber» — если владелец отметил их у своего номера
         "messenger_links": obj.messenger_links(),
+        "contact_bar": _contact_bar(obj, lang),
         # что уйдёт в «Поделиться» вместе со ссылкой: «Название — раздел, город»
         "share_text": f"{obj.get_name(lang)} — {obj.category.get_name(lang)}, {obj.city.get_name(lang)}",
         "reviews": reviews,

@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# светлая и тёмная тема — по настройке системы; цвет панели браузера совпадает с шапкой (--surface в site.css) #}
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#181d25" media="(prefers-color-scheme: dark)">
   <title>{% block title %}{{ brand }} — {{ T.hero_title }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{% if seo_description %}{{ seo_description }}{% else %}{{ T.hero_sub }}{% endif %}{% endblock %}">
   {# адрес страницы без фильтров и её версии на трёх языках (?lang=); без параметра — язык браузера #}
@@ -21,17 +25,27 @@
   {% block meta %}{% endblock %}
   {% if ld_json %}<script type="application/ld+json" nonce="{{ csp_nonce }}">{{ ld_json|safe }}</script>{% endif %}
   <link rel="icon" type="image/svg+xml" href="{% static 'web/favicon.svg' %}">
+  {# тема: свой выбор из кабинета (site.js кладёт его в localStorage), иначе тема Telegram в Mini App (app.html), иначе системная. #}
+  {# Ставится до отрисовки, чтобы страница не мигала; встроенный скрипт разрешён только с nonce. #}
+  <script nonce="{{ csp_nonce }}">try{var l=localStorage.getItem("theme"),t=l==="dark"||l==="light"?l:sessionStorage.getItem("theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>
+  {# шрифты нужны первому же экрану: браузер начинает качать их вместе со стилями, а не после разбора site.css #}
+  <link rel="preload" href="{% static 'web/fonts/inter-400.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'web/fonts/inter-600.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'web/site.css' %}?v={{ assets_v }}">
   <script src="{% static 'web/site.js' %}?v={{ assets_v }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% block body_attrs %}{% endblock %}>
+  {# первая остановка клавиши Tab: мимо шапки и каталога сразу к содержимому #}
+  <a class="skip" href="#main">{{ T.skip_to_content }}</a>
+  {% include "web/_icons.html" %}
   <header class="topbar">
     <div class="wrap topbar__row">
       <a class="logo" href="/"><span class="logo__mark" aria-hidden="true">◎</span>{{ brand }}</a>
       <div class="topbar__tools">
         {% include "web/_cities.html" %}
         {% include "web/_catalog.html" with cur=cat_current cur_group=cat_group group_page=cat_group_page %}
+        <a class="topbar__link" href="/map/">{{ T.nav_map }}</a>
       </div>
       {% block header_search %}
       <form class="topbar__search" action="/search/" method="get" role="search">
@@ -39,13 +53,12 @@
       </form>
       {% endblock %}
       <nav class="topbar__nav">
-        <a class="topbar__link" href="/map/">{{ T.nav_map }}</a>
         <a class="topbar__link hide-sm" href="/for-business/">{{ T.nav_for_business }}</a>
         <div class="langs">
           {% for l in lang_links %}<a href="{{ l.url }}" class="{% if l.active %}is-active{% endif %}" hreflang="{{ l.code }}">{{ l.code|upper }}</a>{% endfor %}
         </div>
         {% if site_user %}
-          <a class="btn btn--small" href="/my/">{{ T.nav_cabinet }}</a>
+          <a class="btn btn--small" href="/my/"><span class="hide-sm">{{ T.nav_cabinet }}</span><span class="show-sm">{{ T.nav_cabinet_short }}</span></a>
         {% else %}
           <a class="btn btn--small btn--ghost" href="{{ nav_login_url }}">{{ T.nav_login }}</a>
         {% endif %}
@@ -59,7 +72,7 @@
   </div>
   {% endif %}
 
-  <main>{% block content %}{% endblock %}</main>
+  <main id="main">{% block content %}{% endblock %}</main>
 
   <footer class="footer">
     <div class="wrap footer__row">
@@ -72,9 +85,6 @@
         <a href="/rules/">{{ T.rules_title }}</a>
         {% if bot_url %}<a href="{{ bot_url }}">Telegram</a>{% endif %}
         <a href="{{ privacy_url }}">{{ T.footer_privacy }}</a>
-        {% if site_user %}
-        <form class="inline-form" action="/logout/" method="post">{% csrf_token %}<button class="link-button" type="submit">{{ T.nav_logout }}</button></form>
-        {% endif %}
       </div>
     </div>
   </footer>

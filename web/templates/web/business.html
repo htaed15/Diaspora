@@ -6,6 +6,7 @@
 {# превью ссылки: первое фото, а у объявления без фото — картинка с названием, разделом и городом #}
 {% block og_image %}{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}{% endblock %}
 {% block head %}{% if point %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endif %}{% endblock %}
+{% block body_attrs %}{% if contact_bar %} class="has-contact-bar"{% endif %}{% endblock %}
 {% block content %}
 <div class="wrap">
   <nav class="crumbs"><a href="/">{{ brand }}</a>{% for c in crumbs %} › <a href="{{ c.url }}">{{ c.label }}</a>{% endfor %}{% if category_slug %} › <a href="/c/{{ category_slug }}/">{{ item.category }}</a>{% endif %}</nav>
@@ -18,7 +19,7 @@
       </div>
       <h1>{{ item.name }}</h1>
       <p class="card__meta">{{ categories_label|default:item.category }} · {{ item.city }}</p>
-      {% if b.rating_count %}<p class="rating rating--big"><span class="rating__stars">{{ item.stars }}</span> {{ item.rating_avg }} <span class="muted">· {{ reviews_count }}</span></p>{% endif %}
+      {% if b.rating_count %}<p class="rating rating--big"><span class="rating__stars" aria-hidden="true">{{ item.stars }}</span> {{ item.rating_avg }} <span class="muted">· {{ reviews_count }}</span></p>{% endif %}
     </header>
 
     {% if photos or videos %}
@@ -71,7 +72,7 @@
           {% endif %}
           {% for r in reviews %}
           <div class="review" id="review-{{ r.id }}">
-            <p class="review__head"><span class="rating__stars">{{ r.stars }}</span> <strong>{{ r.author }}</strong> <span class="muted">{{ r.date|date:"d.m.Y" }}</span></p>
+            <p class="review__head"><span class="rating__stars" role="img" aria-label="{{ r.rating }}/5">{{ r.stars }}</span> <strong>{{ r.author }}</strong> <span class="muted">{{ r.date|date:"d.m.Y" }}</span></p>
             {% if r.text %}<p>{{ r.text|linebreaksbr }}</p>{% endif %}
             {% if r.reply %}<div class="review__reply"><strong>{{ T.reply_title }}</strong> <span class="muted">{{ r.reply_at|date:"d.m.Y" }}</span><p>{{ r.reply|linebreaksbr }}</p></div>{% endif %}
             {% if is_owner %}
@@ -125,6 +126,12 @@
           {# бот напомнит о событии за день до начала #}
           {% if remind_url %}<a class="btn btn--ghost" href="{{ remind_url }}" target="_blank" rel="noopener" data-no-ping>🔔 {{ T.remind_btn }}</a>{% endif %}
         </div>
+        {% if contact_bar %}
+        {# телефон: звонок и мессенджеры закреплены внизу экрана (site.css); нажатия считаются так же, как в блоке выше #}
+        <div class="contact-bar">
+          {% for c in contact_bar %}<a class="btn{% if not forloop.first %} btn--ghost{% endif %}" href="{{ c.url }}"{% if c.web %} target="_blank" rel="noopener"{% endif %}>{{ c.label }}</a>{% endfor %}
+        </div>
+        {% endif %}
       </aside>
     </div>
   </article>

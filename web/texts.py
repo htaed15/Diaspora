@@ -127,6 +127,7 @@ TEXTS = {
     "btn_open_bot": {"uk": "Відкрити в Telegram", "ru": "Открыть в Telegram", "en": "Open in Telegram"},
     "contacts": {"uk": "Контакти", "ru": "Контакты", "en": "Contacts"},
     "phone": {"uk": "Телефон", "ru": "Телефон", "en": "Phone"},
+    "call": {"uk": "Подзвонити", "ru": "Позвонить", "en": "Call"},
     "address": {"uk": "Адреса", "ru": "Адрес", "en": "Address"},
     "hours": {"uk": "Години роботи", "ru": "Часы работы", "en": "Opening hours"},
     "languages": {"uk": "Мови обслуговування", "ru": "Языки обслуживания", "en": "Languages spoken"},
@@ -177,6 +178,8 @@ TEXTS = {
     "nav_login": {"uk": "Увійти", "ru": "Войти", "en": "Sign in"},
     "nav_logout": {"uk": "Вийти", "ru": "Выйти", "en": "Sign out"},
     "nav_cabinet": {"uk": "Мій кабінет", "ru": "Мой кабинет", "en": "My account"},
+    "nav_cabinet_short": {"uk": "Кабінет", "ru": "Кабинет", "en": "Account"},  # в шапке на телефоне
+    "skip_to_content": {"uk": "Перейти до вмісту", "ru": "Перейти к содержимому", "en": "Skip to content"},
     "login_title": {"uk": "Вхід", "ru": "Вход", "en": "Sign in"},
     "login_tg_title": {"uk": "Через Telegram", "ru": "Через Telegram", "en": "With Telegram"},
     "login_text": {
@@ -285,6 +288,16 @@ TEXTS = {
     },
     # --- кабинет: способы входа ---
     "methods_title": {"uk": "Способи входу", "ru": "Способы входа", "en": "Sign-in methods"},
+    # кабинет: тема оформления
+    "theme_title": {"uk": "Оформлення", "ru": "Оформление", "en": "Appearance"},
+    "theme_auto": {"uk": "Як у системі", "ru": "Как в системе", "en": "System"},
+    "theme_light": {"uk": "Світла", "ru": "Светлая", "en": "Light"},
+    "theme_dark": {"uk": "Темна", "ru": "Тёмная", "en": "Dark"},
+    "theme_note": {
+        "uk": "Вибір запам'ятовується на цьому пристрої.",
+        "ru": "Выбор запоминается на этом устройстве.",
+        "en": "The choice is remembered on this device.",
+    },
     "methods_note": {
         "uk": "Сповіщення про ваші оголошення надходять у Telegram, а якщо його не прив'язано — на пошту.",
         "ru": "Уведомления о ваших объявлениях приходят в Telegram, а если он не привязан — на почту.",

@@ -34,6 +34,7 @@ The screenshots show the site running locally with the demo data from `python ma
 - **Three languages.** Interface in Ukrainian, Russian and English. Listing descriptions and names are translated automatically in the background; in a name only the descriptive part is translated, proper names stay as written.
 - **Countries.** 43 European countries and 271 cities are seeded; the catalog shows only countries that have listings, and a map pin must lie inside the listing's country.
 - **SEO.** Clean city URLs, canonical and `hreflang` links, schema.org markup, a multilingual sitemap, generated Open Graph images.
+- **Interface.** Light and dark theme (the system setting, Telegram's theme inside the Mini App, or the visitor's own choice in the dashboard), line icons for the catalog groups, a contact bar that stays at the bottom of a listing on phones, self-hosted Inter in two 30 KB files. No frontend framework and no build step: one stylesheet, two scripts.
 
 ## Architecture
 
@@ -84,6 +85,7 @@ Everything below is in the code; the links point to where.
 - **A restart-safe worker.** One loop runs every 30 seconds: translations, moderation results, expiry reminders, subscription mailings, event reminders, channel posts, weekly reports. All of its state is in the database, so it can be stopped at any moment and delivers each message once. → [`bot/worker.py`](bot/worker.py), [`catalog/companion.py`](catalog/companion.py)
 - **Handlers that never touch the ORM.** Bot handlers are async; database work is synchronous functions wrapped once and returning plain dataclasses. The same domain functions serve the site and the bot. → [`bot/db.py`](bot/db.py), [`bot/store.py`](bot/store.py), [`catalog/services.py`](catalog/services.py)
 - **SEO as part of the model.** Job, event and business pages carry schema.org JSON-LD (`JobPosting`, `Event`, `LocalBusiness` with ratings); every page has canonical and `hreflang` links; removed listings answer HTTP 410 with similar ones instead of a bare 404; filtered pages are `noindex`. → [`web/seo.py`](web/seo.py), [`web/views.py`](web/views.py)
+- **A palette that is tested.** Every colour is a CSS variable with a second value for the dark theme. A test reads `site.css` and checks each text/background pair the styles use against WCAG AA in both themes, so a new shade cannot quietly become unreadable; CI also runs Lighthouse on real pages and fails below 95 for accessibility.
 - **CI that mirrors the real environments.** Tests run on Python 3.12 with PostgreSQL 16 (the server) and Python 3.14 with SQLite (the laptop). The PostgreSQL run caught a bug the SQLite run could not see: the bot closed its database connection inside an open transaction. → [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`bot/db.py`](bot/db.py) (`close_stale_connections`)
 
 ## Tech stack
@@ -134,6 +136,7 @@ Every pull request goes through GitHub Actions ([`ci.yml`](.github/workflows/ci.
 - **Lint** — `ruff check` and `ruff format --check`.
 - **Tests** — the suite runs twice, on the two setups the project lives on: Python 3.12 with PostgreSQL 16 and Python 3.14 with SQLite. The same job checks that migrations are committed and that branch coverage stays at 75 % or higher; the coverage table is shown on the run page.
 - **Docker image** — builds the image the server builds, runs Django's system check inside it and validates `docker-compose.yml` against `.env.example`.
+- **Screenshots and Lighthouse** — starts the site with demo data, photographs five pages on a desktop and a phone in the light and the dark theme, and runs Lighthouse on the home page and a listing. Pictures and reports are attached to the run as the `pages` artifact; the job fails when the accessibility score drops below 95.
 
 Code style is configured in `pyproject.toml`. `make lint` runs the same checks locally, and `pre-commit install` runs them before every commit.
 
@@ -151,8 +154,8 @@ As of 15 December 2026:
 
 - Live at [diasporain.com](https://diasporain.com) since November 2026, with Hungary as the first country.
 - Sign-in through Telegram is the main path. Google and email sign-in are implemented and covered by tests; each is switched on by adding its keys to the server configuration.
-- 343 tests, 77 % branch coverage, CI on every pull request.
-- Next, in order: a design refresh, bot onboarding, tests for the bot's full mode. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
+- 368 tests, 77 % branch coverage, CI on every pull request.
+- Next, in order: bot onboarding, tests for the bot's full mode. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
 
 ## License
 

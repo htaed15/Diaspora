@@ -9,7 +9,11 @@
       <a class="btn" href="/my/new/">+ {{ T.cabinet_add }}</a>
     </div>
   </div>
-  <p class="muted">{{ logged_in_as }}</p>
+  {# выход — здесь, рядом с именем аккаунта, а не в подвале каждой страницы #}
+  <div class="account-line">
+    <p class="muted">{{ logged_in_as }}</p>
+    <form action="/logout/" method="post">{% csrf_token %}<button class="btn btn--ghost btn--small" type="submit">{{ T.nav_logout }}</button></form>
+  </div>
   {% if need_telegram %}
   {# письма сайт не отправляет: без Telegram владельцу не узнать об отзыве или о конце срока показа #}
   <p class="message message--warn">{{ T.methods_need_tg }} <a href="/my/link/telegram/">{{ T.link_tg_title }}</a></p>
@@ -103,6 +107,17 @@
       {% endif %}
     </ul>
     <p class="muted">{% if mail_enabled %}{{ T.methods_note }}{% else %}{{ T.methods_note_tg }}{% endif %}</p>
+  </section>
+
+  {# оформление: как в системе, светлое или тёмное. Выбор хранит браузер (site.js), поэтому без скриптов блок скрыт #}
+  <section class="block" id="appearance" data-theme-switch hidden>
+    <div class="row-head"><h2>{{ T.theme_title }}</h2></div>
+    <div class="segmented" role="group" aria-label="{{ T.theme_title }}">
+      <button class="segmented__btn" type="button" data-theme-choice="auto" aria-pressed="true">{{ T.theme_auto }}</button>
+      <button class="segmented__btn" type="button" data-theme-choice="light" aria-pressed="false">{{ T.theme_light }}</button>
+      <button class="segmented__btn" type="button" data-theme-choice="dark" aria-pressed="false">{{ T.theme_dark }}</button>
+    </div>
+    <p class="muted">{{ T.theme_note }}</p>
   </section>
 
   {% if saved %}

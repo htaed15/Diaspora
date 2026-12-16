@@ -10,7 +10,7 @@
     <h3 class="card__title">{{ it.name }}</h3>
     <p class="card__meta">{{ it.category }} · {{ it.city }}{% if it.languages %} · {{ it.languages }}{% endif %}</p>
     {% if it.fact %}<p class="card__fact">{{ it.fact }}</p>{% endif %}
-    {% if it.rating_count %}<p class="rating"><span class="rating__stars">{{ it.stars }}</span> {{ it.rating_avg }} <span class="muted">({{ it.rating_count }})</span></p>{% endif %}
+    {% if it.rating_count %}<p class="rating"><span class="rating__stars" aria-hidden="true">{{ it.stars }}</span> {{ it.rating_avg }} <span class="muted">({{ it.rating_count }})</span></p>{% endif %}
     {% if it.is_partner and it.partner_offer %}<p class="card__offer">{{ it.partner_offer }}</p>{% endif %}
     {% if it.description %}<p class="card__text">{{ it.description }}</p>{% endif %}
   </div>
