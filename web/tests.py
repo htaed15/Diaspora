@@ -1,5 +1,6 @@
 """Тесты сайта. Запуск: python manage.py test web"""
 
+import re
 import shutil
 import tempfile
 from datetime import timedelta
@@ -12,6 +13,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from catalog import queries
 from catalog.models import Ad, Business, BusinessPhoto, Category, CategoryGroup, City, Review, SiteLogin, TelegramUser
@@ -995,8 +997,15 @@ class FiltersMapPagesTest(TestCase):
         self.assertNotContains(page, "Telegram-бот")
         # цен платных услуг на странице нет: условия сообщаем в ответ на заявку
         for lang in ("ru", "uk", "en"):
-            text = self.client.get(f"/for-business/?lang={lang}").content.decode()
-            self.assertNotIn("Ft", text, lang)
+            response = self.client.get(f"/for-business/?lang={lang}")
+            text = response.content.decode()
+            # Цену ищем в том, что читает посетитель, а не во всей разметке: в ней есть одноразовый код
+            # скриптов (nonce) — случайная строка, и «Ft» время от времени попадается в ней само.
+            nonce = re.search(r"'nonce-([^']+)'", response.headers["Content-Security-Policy"]).group(1)
+            self.assertIn(f'nonce="{nonce}"', text)
+            visible = strip_tags(text)
+            self.assertNotIn(nonce, visible)
+            self.assertNotIn("Ft", visible, lang)
             self.assertNotIn(
                 'offer__price">',
                 text.replace('offer__price">Бесплатно', "")
