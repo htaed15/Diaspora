@@ -6,6 +6,7 @@
 
 from types import SimpleNamespace
 
+from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
@@ -52,6 +53,20 @@ class Telegram(Bot):
         if caption is not None:
             self.sent.append((chat_id, caption, reply_markup))
         return SimpleNamespace(photo=None, video=None)
+
+
+class Offline(Telegram):
+    """Связи с Telegram нет: сообщение не уходит никому."""
+
+    async def send_message(self, chat_id, text, reply_markup=None, **kwargs):
+        raise TelegramNetworkError(method=None, message="нет связи")
+
+
+class Blocked(Telegram):
+    """Получатель остановил бота."""
+
+    async def send_message(self, chat_id, text, reply_markup=None, **kwargs):
+        raise TelegramForbiddenError(method=None, message="Forbidden: bot was blocked by the user")
 
 
 def data_of(markup):
@@ -387,6 +402,16 @@ class SearchTest(FullBotCase):
             run(search.show_public_card, bot, 8001, user, business_id)
             self.assertEqual(bot.sent, [(8001, t("ru", "business_unavailable"), None)])
 
+    def test_section_without_subcategories_opens_its_list_at_once(self):
+        salon = self.listing()
+        chat, user = self.person()
+        run(search.on_browse, chat.press(), kb.CatCb(id=self.hair.id, ctx="s"), user)
+        self.assertIn(kb.BizCb(id=salon.id).pack(), data_of(chat.last[2]))
+        # кнопка из старого сообщения у человека, который с тех пор сбросил город
+        nomad_chat, nomad = self.person(8040, city=False)
+        run(search.on_category_list, nomad_chat.press(), kb.CatCb(id=self.hair.id, ctx="sa"), nomad)
+        self.assertEqual(self.answers(nomad_chat)[0], t("ru", "need_city"))
+
     def test_buttons_that_do_nothing_only_stop_the_spinner(self):
         chat, _user = self.person()
         run(search.on_noop, chat.press("noop"))
@@ -483,6 +508,13 @@ class ReviewsTest(FullBotCase):
         run(reviews.on_review_skip, self.chat.press(kb.REVIEW_SKIP), self.user, self.state, self.bot)
         self.assertEqual(Review.objects.filter(business=self.salon).count(), 1)
         self.assertEqual(self.bot.sent, [])
+
+    def test_owner_who_stopped_the_bot_does_not_break_the_review(self):
+        self.rate(5)
+        with self.assertLogs("bot.handlers.reviews", level="INFO"):
+            run(reviews.on_review_skip, self.chat.press(kb.REVIEW_SKIP), self.user, self.state, Blocked())
+        self.assertEqual(Review.objects.filter(business=self.salon).count(), 1)
+        self.assertEqual(self.chat.last[1], t("ru", "review_thanks"))
 
     def test_reading_reviews(self):
         show = kb.ReviewCb(id=self.salon.id, action="list")
@@ -595,6 +627,15 @@ class MyBusinessTest(FullBotCase):
         self.assertEqual((self.state.state, self.state.data), (None, {}))
         self.assertEqual(self.chat.last[1], t("ru", "edited"))
         self.assertEqual([chat_id for chat_id, _text, _markup in self.bot.sent], [ADMIN_ID])  # заявка админу
+
+    def test_request_that_did_not_reach_the_admins_is_queued_for_the_worker(self):
+        Business.objects.filter(pk=self.salon.pk).update(admin_notified=True)
+        self.bot = Offline()
+        with self.assertLogs("bot.sender", level="WARNING"):
+            self.edit("phone", "+36 70 555 12 12")
+        self.assertEqual(self.chat.last[1], t("ru", "edited"))  # владельцу ответ уже дан
+        # отметка снята — воркер отправит заявку админам ещё раз
+        self.assertEqual((self.salon.status, self.salon.admin_notified), ("pending", False))
 
     def test_every_field_is_saved_in_its_place(self):
         Business.objects.filter(pk=self.salon.pk).update(name_en="Oksana Salon", description_en="Haircuts")
