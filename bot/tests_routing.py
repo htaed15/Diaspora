@@ -112,7 +112,9 @@ class RoutingTest(TestCase):
     def test_commands_buttons_and_free_text(self):
         requests = self.say("/start")
         self.assertIn("SetChatMenuButton", [name for name, _ in requests])
-        self.assertIn("Это бот сайта Diasporain", self.texts(requests)[0])
+        self.assertIn("Это бот каталога Diasporain", self.texts(requests)[0])
+        # подробности переехали из приветствия в /help; команда не должна попасть в «всё остальное»
+        self.assertIn("Что он делает", self.texts(self.say("/help"))[0])
 
         self.assertIn("пока нет объявлений", self.texts(self.say("/my"))[0])
         self.assertIn("пока нет подписок", self.texts(self.press(kb.MENU_SUBS))[0])

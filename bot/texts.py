@@ -14,10 +14,35 @@ TEXTS = {
         "en": "Language set: English.",
     },
     "welcome": {
-        "uk": "Привіт! Це {name} — тут можна знайти заклади й послуги поруч, де вас зрозуміють вашою мовою, від перукаря до доставки суші.",
-        "ru": "Привет! Это {name} — здесь можно найти заведения и услуги рядом, где вас поймут на вашем языке, от парикмахера до доставки суши.",
-        "en": "Hi! This is {name} — find places and services nearby that speak your language, from hairdressers to sushi delivery.",
+        "uk": "Привіт! Це {name} — заклади й послуги поруч, де вас зрозуміють вашою мовою, "
+        "від перукаря до доставки суші.\nЩо вміє бот — /help.",
+        "ru": "Привет! Это {name} — заведения и услуги рядом, где вас поймут на вашем языке, "
+        "от парикмахера до доставки суши.\nЧто умеет бот — /help.",
+        "en": "Hi! This is {name} — places and services nearby that speak your language, "
+        "from hairdressers to sushi delivery.\nWhat the bot can do: /help.",
     },
+    # /help полного бота: названия кнопок подставляются из самих кнопок, чтобы подсказка не расходилась с меню
+    "help_full": {
+        "uk": "Що вміє бот {name}:\n"
+        "• «{search}» — знайти заклад чи послугу у вашому місті;\n"
+        "• «{add}» — розмістити своє оголошення, це безкоштовно;\n"
+        "• «{my}» — ваші оголошення та відгуки на них;\n"
+        "• «{city}» і «{language}» — змінити місто та мову.\n\n"
+        "/cancel перериває анкету, /privacy — політика конфіденційності.",
+        "ru": "Что умеет бот {name}:\n"
+        "• «{search}» — найти заведение или услугу в вашем городе;\n"
+        "• «{add}» — разместить своё объявление, это бесплатно;\n"
+        "• «{my}» — ваши объявления и отзывы на них;\n"
+        "• «{city}» и «{language}» — сменить город и язык.\n\n"
+        "/cancel прерывает анкету, /privacy — политика конфиденциальности.",
+        "en": "What the {name} bot can do:\n"
+        "• “{search}” — find a place or a service in your city;\n"
+        "• “{add}” — post your own listing, it is free;\n"
+        "• “{my}” — your listings and their reviews;\n"
+        "• “{city}” and “{language}” — change the city and the language.\n\n"
+        "/cancel stops a form, /privacy shows the privacy policy.",
+    },
+    "cmd_help": {"uk": "Що вміє бот", "ru": "Что умеет бот", "en": "What the bot can do"},
     "country_prompt": {"uk": "Оберіть країну:", "ru": "Выберите страну:", "en": "Choose your country:"},
     "country_saved": {"uk": "Країна: {country}", "ru": "Страна: {country}", "en": "Country: {country}"},
     "btn_other_country": {"uk": "Інша країна", "ru": "Другая страна", "en": "Another country"},
@@ -475,25 +500,43 @@ TEXTS = {
         "en": "All businesses are in the bot: {bot_link}",
     },
     # === бот-помощник сайта (BOT_MODE=auth): меню, объявления владельца, подписки, напоминания, оценки ===
+    # /start: две-три строки и кнопки; подробности — по /help
     "companion_start": {
+        "uk": "Це бот каталогу {name}: заклади, послуги, робота й житло поруч — вашою мовою.\n"
+        "Тут вхід на сайт без пароля та сповіщення про ваші оголошення й підписки.\n"
+        "Що вміє бот — /help.",
+        "ru": "Это бот каталога {name}: заведения, услуги, работа и жильё рядом — на вашем языке.\n"
+        "Здесь вход на сайт без пароля и уведомления о ваших объявлениях и подписках.\n"
+        "Что умеет бот — /help.",
+        "en": "This is the bot of the {name} directory: places, services, jobs and housing nearby, in your language.\n"
+        "It signs you in to the website without a password and notifies you about your listings and subscriptions.\n"
+        "What the bot can do: /help.",
+    },
+    "companion_help": {
         "uk": "Це бот сайту {name}.\n\nЩо він робить:\n"
         "• допомагає додати оголошення: кнопка «Додати оголошення» відкриє анкету просто в Telegram, без пароля;\n"
         "• підтверджує вхід на сайт;\n"
         "• повідомляє про ваші оголошення: опубліковано, відхилено, закінчується строк, новий відгук;\n"
         "• надсилає нові оголошення з розділів, на які ви підписані;\n"
-        "• нагадує про події за день до початку.\n\nКаталог і оголошення — на сайті.",
+        "• нагадує про події за день до початку.\n\n"
+        "Команди: /my — мої оголошення, /subs — підписки, /lang — мова, /privacy — конфіденційність.\n\n"
+        "Каталог і оголошення — на сайті.",
         "ru": "Это бот сайта {name}.\n\nЧто он делает:\n"
         "• помогает добавить объявление: кнопка «Добавить объявление» откроет анкету прямо в Telegram, без пароля;\n"
         "• подтверждает вход на сайт;\n"
         "• сообщает о ваших объявлениях: опубликовано, отклонено, кончается срок, новый отзыв;\n"
         "• присылает новые объявления из разделов, на которые вы подписаны;\n"
-        "• напоминает о событиях за день до начала.\n\nКаталог и объявления — на сайте.",
+        "• напоминает о событиях за день до начала.\n\n"
+        "Команды: /my — мои объявления, /subs — подписки, /lang — язык, /privacy — конфиденциальность.\n\n"
+        "Каталог и объявления — на сайте.",
         "en": "This is the {name} website bot.\n\nWhat it does:\n"
         "• helps you add a listing: the “Add a listing” button opens the form right in Telegram, no password needed;\n"
         "• confirms your sign-in to the website;\n"
         "• tells you about your listings: published, rejected, about to expire, new review;\n"
         "• sends new listings from the sections you follow;\n"
-        "• reminds you about events a day before they start.\n\nThe directory and listings are on the website.",
+        "• reminds you about events a day before they start.\n\n"
+        "Commands: /my — my listings, /subs — subscriptions, /lang — language, /privacy — privacy.\n\n"
+        "The directory and listings are on the website.",
     },
     "companion_add": {
         "uk": "Розміщення в {name} безкоштовне. Натисніть кнопку нижче — анкета відкриється просто в Telegram, "

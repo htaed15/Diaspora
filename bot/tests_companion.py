@@ -184,8 +184,8 @@ class CompanionBotTest(TestCase):
         bot = Bot()
         self.start(chat, user, bot=bot)
         _kind, text, markup = chat.last
-        self.assertIn("Це бот сайту Diasporain", text)
-        self.assertIn("Додати оголошення", text)
+        self.assertIn("Це бот каталогу Diasporain", text)
+        self.assertIn("/help", text)  # что умеет бот, теперь рассказывает /help, а не приветствие
         catalog, add, mine, my_subs, language = buttons(markup)
         self.assertEqual(catalog.web_app.url, "https://example.test/app/")  # сайт внутри Telegram, уже со входом
         # анкета тоже внутри Telegram: /app/ входит на сайт сам и открывает /my/new/
@@ -240,7 +240,7 @@ class CompanionBotTest(TestCase):
         run(auth_only.on_language, chat.press(), kb.LangCb(code="en"), user, bot)
         self.assertEqual(TelegramUser.objects.get(telegram_id=5003).language, "en")
         self.assertIn("Language set: English.", chat.texts())
-        self.assertIn("This is the Diasporain website bot.", chat.last[1])
+        self.assertIn("This is the bot of the Diasporain directory", chat.last[1])
         self.assertEqual(bot.menu_buttons[0]["menu_button"].text, "Directory")
 
     def test_login_link_asks_to_confirm(self):

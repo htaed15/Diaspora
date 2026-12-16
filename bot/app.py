@@ -67,11 +67,13 @@ def _commands(lang):
             BotCommand(command="my", description=t(lang, "cmd_my")),
             BotCommand(command="subs", description=t(lang, "cmd_subs")),
             BotCommand(command="lang", description=t(lang, "cmd_lang")),
+            BotCommand(command="help", description=t(lang, "cmd_help")),
             BotCommand(command="privacy", description=t(lang, "cmd_privacy")),
         ]
     return [
         BotCommand(command="start", description=t(lang, "cmd_start")),
         BotCommand(command="cancel", description=t(lang, "cmd_cancel")),
+        BotCommand(command="help", description=t(lang, "cmd_help")),
         BotCommand(command="privacy", description=t(lang, "cmd_privacy")),
     ]
 

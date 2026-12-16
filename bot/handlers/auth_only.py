@@ -140,6 +140,13 @@ async def cmd_privacy(message: Message, user: db.UserCtx):
     await message.answer(privacy_text(pick_lang(user, message.from_user.language_code)))
 
 
+@router.message(Command("help"))
+async def cmd_help(message: Message, user: db.UserCtx, state: FSMContext):
+    """Что делает бот — подробно; приветствие по /start короткое и отсылает сюда."""
+    await state.clear()
+    await show_menu(message, pick_lang(user, message.from_user.language_code), key="companion_help")
+
+
 # --- всё остальное: эти два обработчика должны идти последними --------------------------------
 
 
