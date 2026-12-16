@@ -17,7 +17,30 @@ except ImportError:  # pragma: no cover
     pass
 
 
+TESTING = sys.argv[1:2] == ["test"]
+
+# Ключи внешних сервисов. В тестах они не читаются вовсе: на рабочем ноутбуке в .env лежат настоящие,
+# и тест, который забыл подменить настройку, пошёл бы с ними в Telegram, к переводчику или в почту.
+# То, что тесту нужно, он задаёт сам через override_settings.
+SECRETS = frozenset(
+    {
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_BOT_USERNAME",
+        "ANTHROPIC_API_KEY",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_API_KEY",
+        "EMAIL_HOST",
+        "EMAIL_HOST_USER",
+        "EMAIL_HOST_PASSWORD",
+        "SENTRY_DSN",
+    }
+)
+
+
 def env(name, default=""):
+    if TESTING and name in SECRETS:
+        return default
     return os.environ.get(name, default)
 
 
@@ -233,7 +256,6 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 GEOCODING_ENABLED = env_bool("GEOCODING_ENABLED", True)
 # Метка на карте должна стоять в стране объявления. Точный ответ даёт сервис карт (страна в точке);
 # в тестах к нему не ходим — там работает только грубая проверка по рамке страны.
-TESTING = sys.argv[1:2] == ["test"]
 PIN_COUNTRY_LOOKUP = env_bool("PIN_COUNTRY_LOOKUP", GEOCODING_ENABLED and not TESTING)
 
 # --- Вход на сайт без Telegram: Google и код из письма ----------------------------
