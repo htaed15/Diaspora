@@ -1,7 +1,9 @@
 """Первый экран бота в обоих режимах: /start, /help, список команд и описание в Telegram."""
 
+import re
 from types import SimpleNamespace
 
+from aiogram.exceptions import TelegramAPIError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
@@ -15,6 +17,7 @@ from .tests_companion import Bot, Chat, State, buttons, labels, run
 from .texts import t
 
 SITE = "https://example.test"
+EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f]")
 
 
 def reply_labels(markup):
@@ -26,7 +29,15 @@ class Telegram:
     """Вместо Telegram при запуске бота: записывает, что бот о себе сообщил."""
 
     def __init__(self, error=None):
-        self.error, self.commands = error, {}
+        self.error, self.descriptions, self.short, self.commands = error, {}, {}, {}
+
+    async def set_my_description(self, description, language_code=None):
+        if self.error:
+            raise self.error
+        self.descriptions[language_code] = description
+
+    async def set_my_short_description(self, short_description, language_code=None):
+        self.short[language_code] = short_description
 
     async def set_my_commands(self, commands, language_code=None):
         self.commands[language_code] = [command.command for command in commands]
@@ -159,7 +170,7 @@ class FullStartTest(TestCase):
 
 
 class CommandsAndDescriptionTest(TestCase):
-    """Список команд, который бот сообщает Telegram при запуске."""
+    """То, что бот сообщает Telegram о себе при запуске."""
 
     def test_help_is_in_the_command_list_of_both_modes(self):
         for mode in ("auth", "full"):
@@ -170,3 +181,25 @@ class CommandsAndDescriptionTest(TestCase):
                 for commands in telegram.commands.values():
                     self.assertIn("help", commands, mode)
                     self.assertEqual(commands[0], "start", mode)
+
+    @override_settings(PROJECT_NAME="Diasporain")
+    def test_description_is_set_in_three_languages_within_telegram_limits(self):
+        telegram = Telegram()
+        run(app.set_descriptions, telegram)
+        self.assertEqual(set(telegram.descriptions), {*LANGS, None})
+        self.assertEqual(set(telegram.short), {*LANGS, None})
+        for language in LANGS:
+            description, short = telegram.descriptions[language], telegram.short[language]
+            self.assertIn("Diasporain", description)
+            self.assertLessEqual(len(description), 512, language)  # предел Telegram
+            self.assertLessEqual(len(short), 120, language)
+            self.assertIsNone(EMOJI.search(description + short), language)  # решение владельца: без смайликов
+        self.assertEqual(len(set(telegram.descriptions[language] for language in LANGS)), len(LANGS))
+        # без кода языка Telegram показывает то же, что и украинцам, — как со списком команд
+        self.assertEqual(telegram.descriptions[None], telegram.descriptions["uk"])
+
+    def test_refusal_from_telegram_does_not_stop_the_start(self):
+        telegram = Telegram(error=TelegramAPIError(method=None, message="Too Many Requests: retry after 600"))
+        with self.assertLogs("bot.app", level="WARNING") as logs:
+            run(app.set_descriptions, telegram)
+        self.assertIn("Описание бота не обновлено", logs.output[0])

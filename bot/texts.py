@@ -43,6 +43,24 @@ TEXTS = {
         "/cancel stops a form, /privacy shows the privacy policy.",
     },
     "cmd_help": {"uk": "Що вміє бот", "ru": "Что умеет бот", "en": "What the bot can do"},
+    # Описание бота в Telegram: первое видно в пустом чате до кнопки «Старт» (до 512 знаков),
+    # второе — в профиле бота и в ссылках на него (до 120). Без смайликов (решение от 26.11.2026).
+    "bot_description": {
+        "uk": "{name} — каталог закладів, послуг, роботи та житла для тих, хто переїхав.\n\n"
+        "Бот відкриває каталог просто в Telegram, виконує вхід на сайт без пароля, повідомляє про відгуки "
+        "та строки ваших оголошень і надсилає нове з розділів, на які ви підписані.",
+        "ru": "{name} — каталог заведений, услуг, работы и жилья для тех, кто переехал.\n\n"
+        "Бот открывает каталог прямо в Telegram, выполняет вход на сайт без пароля, сообщает об отзывах "
+        "и сроках ваших объявлений и присылает новое из разделов, на которые вы подписаны.",
+        "en": "{name} is a directory of places, services, jobs and housing for people who have moved abroad.\n\n"
+        "The bot opens the directory right in Telegram, signs you in to the website without a password, "
+        "tells you about reviews and expiry dates of your listings and sends what is new in the sections you follow.",
+    },
+    "bot_short_description": {
+        "uk": "{name}: заклади, послуги, робота й житло поруч — вашою мовою.",
+        "ru": "{name}: заведения, услуги, работа и жильё рядом — на вашем языке.",
+        "en": "{name}: places, services, jobs and housing nearby, in your language.",
+    },
     "country_prompt": {"uk": "Оберіть країну:", "ru": "Выберите страну:", "en": "Choose your country:"},
     "country_saved": {"uk": "Країна: {country}", "ru": "Страна: {country}", "en": "Country: {country}"},
     "btn_other_country": {"uk": "Інша країна", "ru": "Другая страна", "en": "Another country"},
