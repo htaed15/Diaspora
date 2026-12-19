@@ -331,8 +331,8 @@ h2 { font-size: 1.3rem; }
 .lead { font-size: 1.15rem; color: var(--text-soft); }
 
 /* --- кабинет --- */
-/* кабинет: кто вошёл и кнопка выхода одной строкой */
-.account-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+/* кабинет: кто вошёл и кнопка выхода одной строкой, с отступом от кнопок над ней */
+.account-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 var(--space-4); }
 .account-line p, .account-line form { margin: 0; }
 /* кабинет: выбор темы — три кнопки в одной рамке, нажатая выделена */
 .segmented { display: inline-flex; max-width: 100%; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
@@ -645,6 +645,11 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .gone .page-title { margin-top: 0; }
 .gone__reason { font-size: 1.05rem; margin: 6px 0 16px; }
 .page-head__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* кабинет на телефоне: две кнопки делят строку пополам на любом языке; на самом узком экране встают друг под друга */
+@media (max-width: 760px) {
+  .page-head__actions--pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); width: 100%; }
+  .page-head__actions--pair .btn { padding-inline: var(--space-3); }
+}
 .save-btn.is-saved { color: var(--partner-text); border-color: var(--partner); }
 .review__reply { margin: 8px 0 0 14px; padding: 8px 12px; border-left: 3px solid var(--link); background: var(--bg); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .review__reply p { margin: 4px 0 0; }

@@ -392,6 +392,7 @@ TEXTS = {
         "en": "You have no listings yet. Add your first one — it's free.",
     },
     "cabinet_add": {"uk": "Додати оголошення", "ru": "Добавить объявление", "en": "Add a listing"},
+    "cabinet_add_short": {"uk": "Додати", "ru": "Добавить", "en": "Add"},  # в кабинете на телефоне
     "cabinet_expires": {"uk": "Показується до {date}", "ru": "Показывается до {date}", "en": "Shown until {date}"},
     "cabinet_expired": {
         "uk": "Термін показу минув {date} — продовжте, щоб оголошення знову було видно.",

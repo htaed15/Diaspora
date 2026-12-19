@@ -4,9 +4,10 @@
 <div class="wrap">
   <div class="page-head">
     <h1 class="page-title">{{ T.cabinet_title }}</h1>
-    <div class="page-head__actions">
+    {# на телефоне две кнопки делят строку пополам на любом языке — поэтому у второй там короткая подпись #}
+    <div class="page-head__actions page-head__actions--pair">
       <a class="btn btn--ghost" href="/saved/">★ {{ T.saved_title }}</a>
-      <a class="btn" href="/my/new/">+ {{ T.cabinet_add }}</a>
+      <a class="btn" href="/my/new/"><span class="hide-sm">+ {{ T.cabinet_add }}</span><span class="show-sm">+ {{ T.cabinet_add_short }}</span></a>
     </div>
   </div>
   {# выход — здесь, рядом с именем аккаунта, а не в подвале каждой страницы #}

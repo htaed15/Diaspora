@@ -267,6 +267,32 @@ class LayoutTest(TestCase):
         self.assertRedirects(self.client.post("/logout/"), "/", fetch_redirect_response=False)
         self.assertEqual(self.client.get("/my/").status_code, 302)
 
+    def test_dashboard_buttons_keep_their_places_in_every_language(self):
+        user = TelegramUser.objects.create(telegram_id=6304, first_name="Ира", language="ru")
+        session = self.client.session
+        session["tg_user_id"] = user.id
+        session.save()
+        # На телефоне «Сохранённые» и «Добавить» делят строку пополам. С полной подписью русские кнопки
+        # в строку не помещались и вставали друг под друга, а украинские и английские — нет.
+        for lang, saved, full, short in (
+            ("ru", "Сохранённые", "Добавить объявление", "Добавить"),
+            ("uk", "Збережені", "Додати оголошення", "Додати"),
+            ("en", "Saved", "Add a listing", "Add"),
+        ):
+            html = self.client.get(f"/my/?lang={lang}").content.decode()
+            pair = html[
+                html.index('<div class="page-head__actions page-head__actions--pair">') : html.index(
+                    '<div class="account-line">'
+                )
+            ]
+            self.assertIn(f'<a class="btn btn--ghost" href="/saved/">★ {saved}</a>', pair, lang)
+            self.assertIn(f'<span class="hide-sm">+ {full}</span><span class="show-sm">+ {short}</span>', pair, lang)
+        css = CSS.read_text(encoding="utf-8")
+        phone = css[css.index("/* кабинет на телефоне") :]
+        self.assertRegex(phone[: phone.index("}\n}") + 3], r"\.page-head__actions--pair \{ display: grid; [^}]*1fr\)")
+        # строка «Вы вошли как …» с кнопкой выхода не прижата к кнопкам над ней
+        self.assertRegex(css, r"\.account-line \{[^}]*margin: var\(--space-3\) 0 var\(--space-4\);")
+
     def test_contact_bar_holds_call_and_messengers(self):
         Business.objects.filter(pk=self.cafe.pk).update(
             phone="+36 30 123 4567", telegram="varenychna", messengers=["whatsapp", "viber"]
