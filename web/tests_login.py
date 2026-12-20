@@ -2,8 +2,10 @@
 
 import base64
 import hashlib
+import io
 import json
 import time
+import urllib.error
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
@@ -499,6 +501,43 @@ class GoogleLoginTest(LoginBase):
         for broken in ({}, {"id_token": "garbage"}, {"id_token": "a.!!!.c"}):
             with mock.patch("web.google._exchange", return_value=broken), self.assertRaises(google.GoogleError):
                 google.identity("code", "https://example.test/cb", "n1")
+
+    def test_code_exchange_request_and_refusals(self):
+        answer = mock.MagicMock()
+        answer.__enter__.return_value.read.return_value = b'{"id_token": "x.y.z"}'
+        with mock.patch("web.google.urllib.request.urlopen", return_value=answer) as urlopen:
+            self.assertEqual(google._exchange("4/code", "https://example.test/cb"), {"id_token": "x.y.z"})
+        request = urlopen.call_args.args[0]
+        self.assertEqual((request.full_url, request.get_method()), (google.TOKEN_URL, "POST"))
+        self.assertEqual(
+            parse_qs(request.data.decode()),
+            {
+                "code": ["4/code"],
+                "client_id": [SETTINGS["GOOGLE_CLIENT_ID"]],
+                "client_secret": [SETTINGS["GOOGLE_CLIENT_SECRET"]],
+                "redirect_uri": ["https://example.test/cb"],
+                "grant_type": ["authorization_code"],
+            },
+        )
+        # Отказ Google приходит JSON в несколько строк. В журнале сервера от него была видна только первая
+        # строка — «401 {», без самой причины; теперь он записывается одной строкой.
+        body = b'{\n  "error": "invalid_client",\n  "error_description": "Unauthorized"\n}'
+        refusal = urllib.error.HTTPError(google.TOKEN_URL, 401, "Unauthorized", None, io.BytesIO(body))
+        with (
+            mock.patch("web.google.urllib.request.urlopen", side_effect=refusal),
+            self.assertRaises(google.GoogleError) as caught,
+        ):
+            google._exchange("4/code", "https://example.test/cb")
+        self.assertEqual(
+            str(caught.exception),
+            'Google отклонил код: 401 { "error": "invalid_client", "error_description": "Unauthorized" }',
+        )
+        with (
+            mock.patch("web.google.urllib.request.urlopen", side_effect=OSError("timed out")),
+            self.assertRaises(google.GoogleError) as caught,
+        ):
+            google._exchange("4/code", "https://example.test/cb")
+        self.assertEqual(str(caught.exception), "нет ответа Google: timed out")
 
 
 class LinkTest(LoginBase):

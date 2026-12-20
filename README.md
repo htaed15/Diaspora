@@ -154,7 +154,7 @@ As of 16 December 2026:
 
 - Live at [diasporain.com](https://diasporain.com) since November 2026, with Hungary as the first country.
 - Sign-in through Telegram is the main path. Google and email sign-in are implemented and covered by tests; each is switched on by adding its keys to the server configuration.
-- 451 tests, 89 % branch coverage (CI fails below 85 %), CI on every pull request.
+- 452 tests, 89 % branch coverage (CI fails below 85 %), CI on every pull request.
 - Both modes of the bot are covered, including the full mode that is switched off in production.
 - Next: the optional engineering items. The working checklist is [docs/ROADMAP.md](docs/ROADMAP.md) (in Russian).
 
