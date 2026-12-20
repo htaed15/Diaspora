@@ -20,7 +20,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from catalog import accounts, companion, mail
 from catalog.models import EmailLogin, SiteLogin
 
-from . import google, telegram
+from . import brand, google, telegram
 from .auth import log_in, login_required, safe_next
 from .texts import tr
 from .views_account import LINK_SESSION, LOGIN_SESSION, NEXT_SESSION, _remember_language, link_note, login_context
@@ -184,6 +184,18 @@ def google_callback(request):
         return redirect(back)  # человек сам отказался на странице Google
     state, code = request.GET.get("state", ""), request.GET.get("code", "")
     if not code or not state or not constant_time_compare(state, saved.get("state", "-")):
+        # Причина нужна в журнале: человеку во всех случаях показана одна и та же фраза.
+        if request.GET.get("error"):
+            reason = "Google вернул ошибку " + "".join(
+                ch for ch in request.GET["error"][:60] if ch.isalnum() or ch == "_"
+            )
+        elif not saved:
+            reason = "в сессии нет начатого входа — возврат пришёл без cookie или повторно"
+        elif not code:
+            reason = "в адресе возврата нет кода"
+        else:
+            reason = "метка входа (state) не совпала"
+        logger.warning("Вход через Google не удался: %s", reason)
         messages.error(request, tr(lang, "login_google_failed"))
         return redirect(back)
     try:
@@ -212,5 +224,12 @@ def link_telegram(request):
     request.session[LOGIN_SESSION] = login.token
     request.session[LINK_SESSION] = login.token
     return render(
-        request, "web/login.html", {"link": True, "bot_url": telegram.bot_link(f"login_{login.token}"), "noindex": True}
+        request,
+        "web/login.html",
+        {
+            "link": True,
+            "bot_url": telegram.bot_link(f"login_{login.token}"),
+            "icons": brand.icons(),
+            "noindex": True,
+        },
     )

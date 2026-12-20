@@ -687,6 +687,11 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 .login__form .btn { margin: 0; }
 .login__code { max-width: 180px; text-align: center; font-size: 1.3rem; letter-spacing: .25em; }
 .btn.is-off { opacity: .5; cursor: default; }
+/* кнопки входа через сервис: значок сервиса слева (файлы — в static/web/brand/, из официальных наборов),
+   у кнопки Google нейтральный текст вместо цвета ссылки */
+.btn--provider { gap: 10px; }
+.btn--ghost.btn--provider { color: var(--text); }
+.btn__brand { width: 20px; height: 20px; flex: none; }
 .methods__list { list-style: none; margin: 0 0 10px; padding: 0; }
 .methods__list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .methods__name { flex: 0 0 110px; font-weight: 600; }

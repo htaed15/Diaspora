@@ -11,7 +11,7 @@
       <section class="login__way">
         {% if not link %}<h2>{{ T.login_tg_title }}</h2>{% endif %}
         <p>{% if link %}{{ T.link_tg_text }}{% else %}{{ T.login_text }}{% endif %}</p>
-        <a class="btn btn--big" href="{{ bot_url }}" target="_blank" rel="noopener">{{ T.login_button }}</a>
+        <a class="btn btn--big btn--provider" href="{{ bot_url }}" target="_blank" rel="noopener">{% if icons.telegram %}<img class="btn__brand" src="{{ icons.telegram }}" alt="" width="20" height="20">{% endif %}{{ T.login_button }}</a>
         <p class="muted" id="login-status">{{ T.login_waiting }}</p>
       </section>
       <script nonce="{{ csp_nonce }}">
@@ -37,10 +37,10 @@
       <section class="login__way">
         {% if in_app %}
           {# во встроенном браузере Instagram, Threads, Facebook Google вход не разрешает — не отправляем человека на страницу с ошибкой #}
-          <p class="btn btn--ghost btn--big is-off">{{ T.login_google }}</p>
+          <p class="btn btn--ghost btn--big btn--provider is-off">{% if icons.google %}<img class="btn__brand" src="{{ icons.google }}" alt="" width="20" height="20">{% endif %}{{ T.login_google }}</p>
           <p class="muted">{{ T.login_google_inapp }}</p>
         {% else %}
-          <a class="btn btn--ghost btn--big" href="/login/google/" rel="nofollow">{{ T.login_google }}</a>
+          <a class="btn btn--ghost btn--big btn--provider" href="/login/google/" rel="nofollow">{% if icons.google %}<img class="btn__brand" src="{{ icons.google }}" alt="" width="20" height="20">{% endif %}{{ T.login_google }}</a>
         {% endif %}
       </section>
       {% endif %}
