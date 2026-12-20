@@ -62,9 +62,9 @@ def _exchange(code, redirect_uri):
         with urllib.request.urlopen(request, timeout=8) as response:  # noqa: S310 — адрес фиксированный
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
-        raise GoogleError(
-            f"Google отклонил код: {error.code} {error.read().decode('utf-8', 'replace')[:200]}"
-        ) from error
+        # Google отвечает JSON в несколько строк, а журнал сервера читают построчно: причина идёт одной строкой
+        answer = " ".join(error.read().decode("utf-8", "replace").split())
+        raise GoogleError(f"Google отклонил код: {error.code} {answer[:200]}") from error
     except (OSError, ValueError) as error:
         raise GoogleError(f"нет ответа Google: {error}") from error
 
