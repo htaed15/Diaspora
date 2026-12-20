@@ -8,3 +8,6 @@ Dockerfile text eol=lf
 *.mp4 binary
 Makefile text eol=lf
 *.toml text eol=lf
+# официальные логотипы на кнопках входа лежат байт в байт, как их отдал сервис
+web/static/web/brand/*.svg -text
+web/static/web/brand/*.png binary
