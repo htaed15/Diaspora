@@ -39,7 +39,7 @@ from catalog.models import (
     TelegramUser,
 )
 
-from . import google, telegram
+from . import brand, google, telegram
 from .auth import log_in, log_out, login_required, safe_next
 from .forms import (
     MAX_PHOTOS,
@@ -77,6 +77,7 @@ def login_context(request):
         "google_enabled": google.enabled(),
         "mail_enabled": mail.enabled(),
         "in_app": bool(IN_APP_BROWSER.search(request.META.get("HTTP_USER_AGENT", ""))),
+        "icons": brand.icons(),
         "noindex": True,
     }
     if telegram.bot_username():

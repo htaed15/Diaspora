@@ -20,7 +20,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from catalog import accounts, companion, mail
 from catalog.models import EmailLogin, SiteLogin
 
-from . import google, telegram
+from . import brand, google, telegram
 from .auth import log_in, login_required, safe_next
 from .texts import tr
 from .views_account import LINK_SESSION, LOGIN_SESSION, NEXT_SESSION, _remember_language, link_note, login_context
@@ -224,5 +224,12 @@ def link_telegram(request):
     request.session[LOGIN_SESSION] = login.token
     request.session[LINK_SESSION] = login.token
     return render(
-        request, "web/login.html", {"link": True, "bot_url": telegram.bot_link(f"login_{login.token}"), "noindex": True}
+        request,
+        "web/login.html",
+        {
+            "link": True,
+            "bot_url": telegram.bot_link(f"login_{login.token}"),
+            "icons": brand.icons(),
+            "noindex": True,
+        },
     )

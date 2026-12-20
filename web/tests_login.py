@@ -4,10 +4,12 @@ import base64
 import json
 import time
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 from asgiref.sync import async_to_sync
+from django.conf import settings
 from django.core import mail as django_mail
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -18,7 +20,7 @@ from bot.sender import Postman
 from catalog import accounts, mail
 from catalog.models import Business, Category, City, EmailLogin, Review, SavedListing, SiteLogin, TelegramUser
 
-from . import google
+from . import brand, google
 
 CHROME = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 INSTAGRAM = (
@@ -167,6 +169,56 @@ class LoginPageTest(LoginBase):
             self.assertNotContains(response, 'href="/login/google/"')
             self.assertContains(response, "Вход через Google не работает во встроенном браузере")
             self.assertContains(response, 'action="/login/email/"')  # почта и Telegram там работают
+
+
+class ProviderIconsTest(LoginBase):
+    """Значки на кнопках входа: логотипы сервисов в репозитории не лежат, их кладёт владелец сайта."""
+
+    def page(self, files, agent=CHROME, url="/login/?lang=en"):
+        # что «лежит» в web/static/web/brand/ на время этой страницы
+        brand.icons.cache_clear()
+        self.addCleanup(brand.icons.cache_clear)
+        with mock.patch("web.brand.finders.find", side_effect=lambda path: path if path in files else None):
+            return self.client.get(url, HTTP_USER_AGENT=agent).content.decode()
+
+    def test_buttons_have_no_icon_until_the_files_are_there(self):
+        html = self.page(set())
+        self.assertNotIn("btn__brand", html)
+        self.assertIn('class="btn btn--big btn--provider" href="https://t.me/test_bot?start=login_', html)
+        self.assertIn(
+            '<a class="btn btn--ghost btn--big btn--provider" href="/login/google/" rel="nofollow">Sign in', html
+        )
+
+    def test_icon_stands_before_the_label_once_its_file_is_there(self):
+        html = self.page({"web/brand/google.svg", "web/brand/telegram.png"})
+        google_icon = '<img class="btn__brand" src="/static/web/brand/google.svg" alt="" width="20" height="20">'
+        telegram_icon = '<img class="btn__brand" src="/static/web/brand/telegram.png" alt="" width="20" height="20">'
+        self.assertIn(f'rel="nofollow">{google_icon}Sign in with Google</a>', html)
+        self.assertIn(f'rel="noopener">{telegram_icon}Open Telegram</a>', html)
+        # один сервис без файла другому не мешает; svg важнее png
+        html = self.page({"web/brand/google.png", "web/brand/google.svg"})
+        self.assertIn("/static/web/brand/google.svg", html)
+        self.assertNotIn("google.png", html)
+        self.assertNotIn("brand/telegram", html)
+
+    def test_icon_is_also_on_the_disabled_button_and_on_the_linking_page(self):
+        files = {"web/brand/google.svg", "web/brand/telegram.svg"}
+        html = self.page(files, agent=INSTAGRAM)
+        self.assertIn('is-off"><img class="btn__brand" src="/static/web/brand/google.svg"', html)
+        owner, _created = accounts.by_google("g-1", "ann@example.com", "Ann", "en")
+        session = self.client.session
+        session["tg_user_id"] = owner.id
+        session.save()
+        html = self.page(files, url="/my/link/telegram/?lang=en")
+        self.assertIn('<img class="btn__brand" src="/static/web/brand/telegram.svg"', html)
+        self.assertNotIn("brand/google", html)
+
+    def test_repository_holds_no_logo_files(self):
+        folder = Path(settings.BASE_DIR) / "web" / "static" / "web" / "brand"
+        self.assertTrue((folder / "README.md").is_file())  # там сказано, откуда брать официальные файлы
+        css = (folder.parent / "site.css").read_text(encoding="utf-8")
+        self.assertIn(".btn__brand { width: 20px; height: 20px; flex: none; }", css)
+        self.assertIn(".btn--ghost.btn--provider { color: var(--text); }", css)
 
 
 class EmailLoginTest(LoginBase):
