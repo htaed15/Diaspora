@@ -691,7 +691,12 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
    у кнопки Google нейтральный текст вместо цвета ссылки */
 .btn--provider { gap: 10px; }
 .btn--ghost.btn--provider { color: var(--text); }
-.btn__brand { width: 20px; height: 20px; flex: none; }
+.btn__brand { width: 24px; height: 24px; flex: none; }
+/* Google отдаёт свой знак только внутри готовой кнопки 40×40: знак 20×20 стоит в её середине на белом.
+   Файл не меняем — показываем его середину в натуральную величину. Белый круг под знаком нужен тёмной теме:
+   по правилам Google знак стоит на белом */
+.btn__brand--google { border-radius: 50%; overflow: hidden; }
+.btn__brand--google img { width: 40px; height: 40px; max-width: none; margin: -8px; }
 .methods__list { list-style: none; margin: 0 0 10px; padding: 0; }
 .methods__list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .methods__name { flex: 0 0 110px; font-weight: 600; }
