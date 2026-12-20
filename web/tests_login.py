@@ -375,6 +375,36 @@ class GoogleLoginTest(LoginBase):
         self.assertContains(response, "Не удалось войти через Google")
         self.assertEqual(TelegramUser.objects.count(), 0)
 
+    def test_every_refusal_leaves_its_reason_in_the_log(self):
+        # человеку всегда показана одна фраза — найти причину можно только по журналу
+        def refused(params, session=True):
+            query = self.start() if session else {"state": ["none"]}
+            params = {key: (query["state"][0] if value == "<state>" else value) for key, value in params.items()}
+            with self.assertLogs("web.views_login", "WARNING") as log:
+                self.client.get("/login/google/callback/", params)
+            return log.output[0]
+
+        self.assertIn("метка входа (state) не совпала", refused({"code": "1", "state": "forged"}))
+        self.assertIn("в адресе возврата нет кода", refused({"state": "<state>"}))
+        self.assertIn("в сессии нет начатого входа", refused({"code": "1", "state": "x"}, session=False))
+        line = refused({"error": "invalid_request\nfake line", "state": "<state>"})
+        self.assertIn("Google вернул ошибку invalid_requestfakeline", line)
+        self.assertNotIn("\n", line)
+        # отказ самого человека ошибкой не считается и в журнал не идёт
+        query = self.start()
+        with self.assertNoLogs("web.views_login", "WARNING"):
+            self.client.get("/login/google/callback/", {"error": "access_denied", "state": query["state"][0]})
+        # сбой после обмена кода записывался и раньше
+        query = self.start()
+        with (
+            mock.patch(
+                "web.google._exchange", side_effect=google.GoogleError("Google отклонил код: 401 invalid_client")
+            ),
+            self.assertLogs("web.views_login", "WARNING") as log,
+        ):
+            self.client.get("/login/google/callback/", {"code": "1", "state": query["state"][0]})
+        self.assertIn("Google отклонил код: 401 invalid_client", log.output[0])
+
     def test_unverified_google_email_is_not_trusted(self):
         TelegramUser.objects.create(email="olena@gmail.com", first_name="Хозяйка")
         self.finish(self.start(), email_verified=False)
