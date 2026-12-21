@@ -53,6 +53,7 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
   --map-filter: none;
@@ -424,7 +425,8 @@ h2 { font-size: 1.3rem; }
   .hide-sm { display: none; }
   .show-sm { display: inline; }
   /* шапка в две строки: логотип, языки и вход; ниже — город, каталог и карта */
-  .topbar__row { flex-wrap: wrap; gap: var(--space-1) 10px; padding: 6px 0; min-height: 0; }
+  .wrap { padding: 0 var(--space-5); }
+  .topbar__row { flex-wrap: wrap; gap: var(--space-1) 10px; padding: 6px var(--space-5); min-height: 0; }
   .logo { font-size: 1.1rem; min-height: 44px; }
   .topbar__nav { gap: 6px; }
   .my-item { grid-template-columns: 72px 1fr; }
@@ -468,7 +470,7 @@ h2 { font-size: 1.3rem; }
   .topbar .loc__country, .topbar .loc__sep { display: none; }
   .topbar .loc__button strong { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
   .topbar .loc { position: static; }
-  .topbar .loc__panel { top: calc(100% + 1px); left: 16px; right: 16px; width: auto; border-radius: 0 0 var(--radius) var(--radius); }
+  .topbar .loc__panel { top: calc(100% + 1px); left: var(--space-5); right: var(--space-5); width: auto; border-radius: 0 0 var(--radius) var(--radius); }
   .loc__panel { grid-template-columns: 1fr; }
   .loc__list { max-height: 220px; }
   .loc__col--countries .loc__list { max-height: 140px; }
@@ -512,6 +514,11 @@ h2 { font-size: 1.3rem; }
 .cat--inline .cat__button:hover { border-color: var(--link); }
 .cat--inline .cat__caret { color: var(--muted); }
 .cat--inline .cat__panel { top: calc(100% + 8px); left: 0; right: auto; width: min(760px, calc(100vw - 32px)); border-radius: var(--radius); }
+/* телефон: панель каталога — по полям страницы, как и панель города */
+@media (max-width: 760px) {
+  .cat__panel { left: var(--space-5); right: var(--space-5); }
+  .cat--inline .cat__panel { width: calc(100vw - 2 * var(--space-5)); }
+}
 
 /* компьютер с мышью: надразделы слева, справа разделы выбранного надраздела колонками с подкатегориями */
 @media (hover: hover) and (min-width: 761px) {

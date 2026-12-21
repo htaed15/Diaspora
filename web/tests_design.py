@@ -194,6 +194,23 @@ class RatingForScreenReaderTest(TestCase):
         self.assertContains(response, 'class="rating__stars" aria-hidden="true"')
 
 
+class AlignmentTest(SimpleTestCase):
+    """То, что стоит рядом, — одной высоты и ширины; у страницы на телефоне есть поля по бокам."""
+
+    def setUp(self):
+        self.css = CSS.read_text(encoding="utf-8")
+
+    def test_phone_page_has_side_margins_and_the_header_keeps_them(self):
+        self.assertIn("--space-5: 20px;", self.css)
+        self.assertIn("  .wrap { padding: 0 var(--space-5); }\n", self.css)
+        # раньше отступы шапки на телефоне обнулялись, и логотип с кнопкой входа стояли вплотную к краям экрана
+        self.assertRegex(self.css, r"\.topbar__row \{ flex-wrap: wrap; [^}]*padding: 6px var\(--space-5\);")
+        self.assertNotIn("padding: 6px 0;", self.css)
+        # выпадающие панели города и каталога стоят по тем же полям
+        self.assertIn(".loc__panel { top: calc(100% + 1px); left: var(--space-5); right: var(--space-5);", self.css)
+        self.assertIn("  .cat__panel { left: var(--space-5); right: var(--space-5); }\n", self.css)
+
+
 class LayoutTest(TestCase):
     @classmethod
     def setUpTestData(cls):
