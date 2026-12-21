@@ -461,6 +461,12 @@ h2 { font-size: 1.3rem; }
 .topbar .loc { margin: 0; }
 .topbar .loc__button { padding: 8px 14px; white-space: nowrap; }
 .topbar .loc__panel { top: calc(100% + 10px); }
+/* на компьютере то, что стоит в одну строку, — одной высоты: город, каталог, поиск и вход в шапке; поля и кнопка фильтров */
+@media (min-width: 761px) {
+  .topbar .loc__button, .topbar .cat__button, .topbar__search input, .topbar__nav .btn {
+    height: 40px; padding-top: 0; padding-bottom: 0; }
+  .filters select, .filters .filters__number, .filters .btn { height: 36px; padding-top: 0; padding-bottom: 0; }
+}
 @media (min-width: 761px) and (max-width: 1000px) {
   .topbar .loc__country, .topbar .loc__sep { display: none; }
 }
@@ -698,6 +704,7 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 /* кнопки входа через сервис: значок сервиса слева (файлы — в static/web/brand/, из официальных наборов),
    у кнопки Google нейтральный текст вместо цвета ссылки */
 .btn--provider { gap: 10px; }
+.login .btn--provider { width: 100%; max-width: 280px; }  /* обе кнопки входа одной ширины */
 .btn--ghost.btn--provider { color: var(--text); }
 .btn__brand { width: 24px; height: 24px; flex: none; }
 /* Google отдаёт свой знак только внутри готовой кнопки 40×40: знак 20×20 стоит в её середине на белом.

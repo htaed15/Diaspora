@@ -217,6 +217,16 @@ class AlignmentTest(SimpleTestCase):
         self.assertIn(".loc__panel { top: calc(100% + 1px); left: var(--space-5); right: var(--space-5);", self.css)
         self.assertIn("  .cat__panel { left: var(--space-5); right: var(--space-5); }\n", self.css)
 
+    def test_sign_in_buttons_have_one_width(self):
+        self.assertIn(".login .btn--provider { width: 100%; max-width: 280px; }", self.css)
+
+    def test_controls_in_one_row_have_one_height(self):
+        desktop = self.css[self.css.index("/* на компьютере то, что стоит в одну строку") :]
+        desktop = desktop[: desktop.index("}\n}") + 3]
+        self.assertIn(".topbar .loc__button, .topbar .cat__button, .topbar__search input, .topbar__nav .btn {", desktop)
+        self.assertIn("height: 40px; padding-top: 0; padding-bottom: 0; }", desktop)
+        self.assertIn(".filters select, .filters .filters__number, .filters .btn { height: 36px;", desktop)
+
 
 class LayoutTest(TestCase):
     @classmethod
