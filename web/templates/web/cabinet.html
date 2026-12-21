@@ -36,11 +36,11 @@
         {% if it.expiry %}<p class="{% if it.expired %}error-text{% else %}muted{% endif %}">{{ it.expiry }}</p>{% endif %}
         <p class="muted">{{ it.views }}{% if it.b.rating_count %} · ★ {{ it.b.rating_avg|floatformat:1 }} ({{ it.b.rating_count }}){% endif %}</p>
         <p class="muted">{{ T.cabinet_month }}: {{ it.month_views }} · {{ T.cabinet_contacts }}: {{ it.month_contacts }} · <a href="/my/{{ it.b.id }}/stats/">{{ T.stats_link }}</a></p>
-        {% for hint in it.hints %}<p class="muted">💡 {{ hint }} <a href="/my/{{ it.b.id }}/edit/">{{ T.cabinet_edit }}</a></p>{% endfor %}
+        {% for hint in it.hints %}<p class="muted">{{ hint }} <a href="/my/{{ it.b.id }}/edit/">{{ T.cabinet_edit }}</a></p>{% endfor %}
         {% if it.promo_verified or it.promo_partner %}
         <form class="promo" action="/my/{{ it.b.id }}/promo/" method="post">{% csrf_token %}
-          {% if it.promo_verified %}<button class="link-button" type="submit" name="kind" value="verified">✅ {{ T.promo_verified_btn }}</button>{% endif %}
-          {% if it.promo_partner %}<button class="link-button" type="submit" name="kind" value="partner">⭐ {{ T.promo_partner_btn }}</button>{% endif %}
+          {% if it.promo_verified %}<button class="link-button" type="submit" name="kind" value="verified">{{ T.promo_verified_btn }}</button>{% endif %}
+          {% if it.promo_partner %}<button class="link-button" type="submit" name="kind" value="partner">{{ T.promo_partner_btn }}</button>{% endif %}
         </form>
         {% endif %}
         {% if it.promo_waiting %}<p class="muted">{{ T.promo_waiting }}</p>{% endif %}

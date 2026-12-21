@@ -6,7 +6,7 @@
   <div class="page-head">
     <h1 class="page-title">{{ title }}{% if city_name %} <span class="page-title__place">· {{ city_name }}</span>{% endif %}</h1>
     {# бот пришлёт новые объявления этого раздела (и выбранного города) в Telegram #}
-    {% if subscribe_url %}<a class="btn btn--ghost btn--small" href="{{ subscribe_url }}" target="_blank" rel="noopener" title="{{ T.subscribe_hint }}">🔔 {{ T.subscribe_btn }}</a>{% endif %}
+    {% if subscribe_url %}<a class="btn btn--ghost btn--small" href="{{ subscribe_url }}" target="_blank" rel="noopener" title="{{ T.subscribe_hint }}"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>{{ T.subscribe_btn }}</a>{% endif %}
   </div>
   {% if chips %}
   <div class="chips chips--sub">

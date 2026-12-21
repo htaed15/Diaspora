@@ -194,6 +194,24 @@ class RatingForScreenReaderTest(TestCase):
         self.assertContains(response, 'class="rating__stars" aria-hidden="true"')
 
 
+class NoEmojiTest(SimpleTestCase):
+    """На сайте нет смайликов — решение владельца. Звёзды рейтинга, галочка и стрелки смайликами не считаются."""
+
+    EMOJI = re.compile("[\U0001f000-\U0001ffff\u2600-\u2604\u2607-\u26ff\u2700-\u2712\u2714-\u27bf\u2b00-\u2bff\ufe0f]")
+
+    def test_templates_texts_and_scripts_have_no_emoji(self):
+        files = [*(WEB / "templates").rglob("*.html"), WEB / "texts.py", *(WEB / "static" / "web").glob("*.js")]
+        found = {
+            str(path.relative_to(WEB)): sorted(set(self.EMOJI.findall(path.read_text(encoding="utf-8"))))
+            for path in files
+        }
+        self.assertEqual({name: chars for name, chars in found.items() if chars}, {})
+        # колокольчик на кнопках «Подписаться» и «Напомнить» — рисунок из набора значков, а не смайлик
+        bell = '<svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>'
+        for name in ("list.html", "business.html"):
+            self.assertIn(bell, (WEB / "templates" / "web" / name).read_text(encoding="utf-8"), name)
+
+
 class AlignmentTest(SimpleTestCase):
     """То, что стоит рядом, — одной высоты и ширины; у страницы на телефоне есть поля по бокам."""
 
@@ -240,7 +258,7 @@ class LayoutTest(TestCase):
 
     def test_every_catalogue_group_has_its_own_icon(self):
         drawn = set(re.findall(r'<symbol id="i-([a-z]+)"', ICONS.read_text(encoding="utf-8")))
-        self.assertEqual(drawn, GROUP_ICONS | {"other"})
+        self.assertEqual(drawn, GROUP_ICONS | {"other", "bell"})  # колокольчик — на кнопках подписки
         # новый надраздел в seed_data без рисунка получил бы запасной значок — пусть об этом скажет тест
         self.assertEqual(set(CategoryGroup.objects.values_list("slug", flat=True)) - GROUP_ICONS, set())
 
