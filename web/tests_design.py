@@ -200,6 +200,13 @@ class AlignmentTest(SimpleTestCase):
     def setUp(self):
         self.css = CSS.read_text(encoding="utf-8")
 
+    def test_filled_and_outlined_buttons_have_one_height(self):
+        # у заливной кнопки прозрачная рамка той же толщины, что видимая у контурной: иначе контурная выше на 2 px
+        self.assertRegex(self.css, r"\.btn \{[^}]*border: 1px solid transparent;")
+        self.assertIn(
+            ".btn--ghost { background: var(--surface); color: var(--link); border-color: var(--line); }", self.css
+        )
+
     def test_phone_page_has_side_margins_and_the_header_keeps_them(self):
         self.assertIn("--space-5: 20px;", self.css)
         self.assertIn("  .wrap { padding: 0 var(--space-5); }\n", self.css)

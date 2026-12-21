@@ -167,12 +167,13 @@ h2 { font-size: 1.3rem; }
 .langs a:hover { text-decoration: none; color: var(--text); }
 
 /* кнопки */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 18px; border-radius: var(--radius-md); border: 0;
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 17px; border-radius: var(--radius-md);
+  border: 1px solid transparent;  /* у контурной кнопки рамка видна; так обе одной высоты */
   background: var(--brand); color: var(--on-brand); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--brand-dark); text-decoration: none; }
-.btn--small { padding: 7px 12px; font-size: .9rem; }
+.btn--small { padding: 6px 11px; font-size: .9rem; }
 .btn[hidden] { display: none; }  /* «Поделиться» появляется только с JavaScript */
-.btn--ghost { background: var(--surface); color: var(--link); border: 1px solid var(--line); }
+.btn--ghost { background: var(--surface); color: var(--link); border-color: var(--line); }
 .btn--ghost:hover { background: var(--bg); }
 .btn--light { background: var(--on-brand); color: var(--brand); }
 .btn--light:hover { background: var(--on-brand-soft); }
@@ -305,7 +306,7 @@ h2 { font-size: 1.3rem; }
   .biz { padding: 16px; }
   .biz__layout { grid-template-columns: 1fr; }
   .hero { padding: 32px 0 20px; }
-  .search .btn { padding: 10px 14px; }
+  .search .btn { padding: 9px 13px; }
 }
 
 /* --- навигация, сообщения --- */
@@ -316,7 +317,7 @@ h2 { font-size: 1.3rem; }
 .inline-form { display: inline; margin: 0; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
-.btn--big { padding: 14px 22px; font-size: 1.05rem; }
+.btn--big { padding: 13px 21px; font-size: 1.05rem; }
 
 /* --- общие блоки --- */
 .narrow { max-width: 760px; }
