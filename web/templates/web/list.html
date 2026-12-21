@@ -70,8 +70,10 @@
       </select>
     </label>
     {% endif %}
-    <button class="btn btn--small" type="submit">{{ T.filter_apply }}</button>
-    {% if filters.active %}<a class="filters__reset" href="{{ filters.reset_url }}">{{ T.filter_reset }}</a>{% endif %}
+    <div class="filters__actions">
+      <button class="btn btn--small" type="submit">{{ T.filter_apply }}</button>
+      {% if filters.active %}<a class="filters__reset" href="{{ filters.reset_url }}">{{ T.filter_reset }}</a>{% endif %}
+    </div>
   </form>
 
   <p class="muted found">{{ found }}{% if city_name %} · {{ city_name }}{% endif %}</p>

@@ -226,6 +226,10 @@ class AlignmentTest(SimpleTestCase):
         self.assertIn(".topbar .loc__button, .topbar .cat__button, .topbar__search input, .topbar__nav .btn {", desktop)
         self.assertIn("height: 40px; padding-top: 0; padding-bottom: 0; }", desktop)
         self.assertIn(".filters select, .filters .filters__number, .filters .btn { height: 36px;", desktop)
+        # на телефоне фильтры — ровная форма: подписи одной ширины, поля до правого края, кнопка во всю ширину
+        self.assertIn("grid-template-columns: 7.5em 1fr; grid-auto-flow: column; }", self.css)
+        self.assertIn(".filters select, .filters .filters__number { width: 100%; min-height: 44px; }", self.css)
+        self.assertIn("  .filters__actions { flex: 1 1 100%; }\n  .filters__actions .btn { flex: 1; }\n", self.css)
 
 
 class LayoutTest(TestCase):
@@ -239,6 +243,19 @@ class LayoutTest(TestCase):
         self.assertEqual(drawn, GROUP_ICONS | {"other"})
         # новый надраздел в seed_data без рисунка получил бы запасной значок — пусть об этом скажет тест
         self.assertEqual(set(CategoryGroup.objects.values_list("slug", flat=True)) - GROUP_ICONS, set())
+
+    def test_filter_apply_and_reset_stay_together(self):
+        # «Применить» и «Сбросить» — одна группа: на телефоне они делят строку, а не занимают две
+        html = self.client.get(f"/c/{self.cafe.category.slug}/?lang=ru&verified=1").content.decode()
+        self.assertRegex(
+            html,
+            r'<div class="filters__actions">\s*<button class="btn btn--small" type="submit">Применить</button>'
+            r'\s*<a class="filters__reset" href="[^"]+">Сбросить</a>\s*</div>',
+        )
+        # без выбранных фильтров сбрасывать нечего
+        plain = self.client.get(f"/c/{self.cafe.category.slug}/?lang=ru").content.decode()
+        self.assertIn('<div class="filters__actions">', plain)
+        self.assertNotIn("filters__reset", plain)
 
     def test_home_shows_groups_as_tiles(self):
         response = self.client.get("/")
