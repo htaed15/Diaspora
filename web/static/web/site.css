@@ -53,6 +53,7 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
   --map-filter: none;
@@ -148,6 +149,7 @@ h2 { font-size: 1.3rem; }
 /* значки: рисунок лежит в _icons.html, здесь — размер, цвет линии и её толщина */
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.btn .icon { width: 1.15em; height: 1.15em; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--space-4); }
 .muted { color: var(--muted); }
 
@@ -166,12 +168,13 @@ h2 { font-size: 1.3rem; }
 .langs a:hover { text-decoration: none; color: var(--text); }
 
 /* кнопки */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 18px; border-radius: var(--radius-md); border: 0;
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 17px; border-radius: var(--radius-md);
+  border: 1px solid transparent;  /* у контурной кнопки рамка видна; так обе одной высоты */
   background: var(--brand); color: var(--on-brand); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--brand-dark); text-decoration: none; }
-.btn--small { padding: 7px 12px; font-size: .9rem; }
+.btn--small { padding: 6px 11px; font-size: .9rem; }
 .btn[hidden] { display: none; }  /* «Поделиться» появляется только с JavaScript */
-.btn--ghost { background: var(--surface); color: var(--link); border: 1px solid var(--line); }
+.btn--ghost { background: var(--surface); color: var(--link); border-color: var(--line); }
 .btn--ghost:hover { background: var(--bg); }
 .btn--light { background: var(--on-brand); color: var(--brand); }
 .btn--light:hover { background: var(--on-brand-soft); }
@@ -304,7 +307,7 @@ h2 { font-size: 1.3rem; }
   .biz { padding: 16px; }
   .biz__layout { grid-template-columns: 1fr; }
   .hero { padding: 32px 0 20px; }
-  .search .btn { padding: 10px 14px; }
+  .search .btn { padding: 9px 13px; }
 }
 
 /* --- навигация, сообщения --- */
@@ -315,7 +318,7 @@ h2 { font-size: 1.3rem; }
 .inline-form { display: inline; margin: 0; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
-.btn--big { padding: 14px 22px; font-size: 1.05rem; }
+.btn--big { padding: 13px 21px; font-size: 1.05rem; }
 
 /* --- общие блоки --- */
 .narrow { max-width: 760px; }
@@ -394,6 +397,7 @@ h2 { font-size: 1.3rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface); border-radius: var(--radius); padding: 10px 14px; margin: 10px 0; box-shadow: var(--shadow); }
 .filters__item { display: flex; align-items: center; gap: 8px; font-size: .92rem; }
 .filters select { width: auto; padding: 6px 10px; }
+.filters__actions { display: flex; align-items: center; gap: 16px; }  /* «Применить» и «Сбросить» держатся вместе */
 .filters__reset { font-size: .9rem; }
 
 /* --- отзывы на сайте --- */
@@ -424,7 +428,8 @@ h2 { font-size: 1.3rem; }
   .hide-sm { display: none; }
   .show-sm { display: inline; }
   /* шапка в две строки: логотип, языки и вход; ниже — город, каталог и карта */
-  .topbar__row { flex-wrap: wrap; gap: var(--space-1) 10px; padding: 6px 0; min-height: 0; }
+  .wrap { padding: 0 var(--space-5); }
+  .topbar__row { flex-wrap: wrap; gap: var(--space-1) 10px; padding: 6px var(--space-5); min-height: 0; }
   .logo { font-size: 1.1rem; min-height: 44px; }
   .topbar__nav { gap: 6px; }
   .my-item { grid-template-columns: 72px 1fr; }
@@ -458,6 +463,12 @@ h2 { font-size: 1.3rem; }
 .topbar .loc { margin: 0; }
 .topbar .loc__button { padding: 8px 14px; white-space: nowrap; }
 .topbar .loc__panel { top: calc(100% + 10px); }
+/* на компьютере то, что стоит в одну строку, — одной высоты: город, каталог, поиск и вход в шапке; поля и кнопка фильтров */
+@media (min-width: 761px) {
+  .topbar .loc__button, .topbar .cat__button, .topbar__search input, .topbar__nav .btn {
+    height: 40px; padding-top: 0; padding-bottom: 0; }
+  .filters select, .filters .filters__number, .filters .btn { height: 36px; padding-top: 0; padding-bottom: 0; }
+}
 @media (min-width: 761px) and (max-width: 1000px) {
   .topbar .loc__country, .topbar .loc__sep { display: none; }
 }
@@ -468,7 +479,7 @@ h2 { font-size: 1.3rem; }
   .topbar .loc__country, .topbar .loc__sep { display: none; }
   .topbar .loc__button strong { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
   .topbar .loc { position: static; }
-  .topbar .loc__panel { top: calc(100% + 1px); left: 16px; right: 16px; width: auto; border-radius: 0 0 var(--radius) var(--radius); }
+  .topbar .loc__panel { top: calc(100% + 1px); left: var(--space-5); right: var(--space-5); width: auto; border-radius: 0 0 var(--radius) var(--radius); }
   .loc__panel { grid-template-columns: 1fr; }
   .loc__list { max-height: 220px; }
   .loc__col--countries .loc__list { max-height: 140px; }
@@ -512,6 +523,11 @@ h2 { font-size: 1.3rem; }
 .cat--inline .cat__button:hover { border-color: var(--link); }
 .cat--inline .cat__caret { color: var(--muted); }
 .cat--inline .cat__panel { top: calc(100% + 8px); left: 0; right: auto; width: min(760px, calc(100vw - 32px)); border-radius: var(--radius); }
+/* телефон: панель каталога — по полям страницы, как и панель города */
+@media (max-width: 760px) {
+  .cat__panel { left: var(--space-5); right: var(--space-5); }
+  .cat--inline .cat__panel { width: calc(100vw - 2 * var(--space-5)); }
+}
 
 /* компьютер с мышью: надразделы слева, справа разделы выбранного надраздела колонками с подкатегориями */
 @media (hover: hover) and (min-width: 761px) {
@@ -690,6 +706,7 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
 /* кнопки входа через сервис: значок сервиса слева (файлы — в static/web/brand/, из официальных наборов),
    у кнопки Google нейтральный текст вместо цвета ссылки */
 .btn--provider { gap: 10px; }
+.login .btn--provider { width: 100%; max-width: 280px; }  /* обе кнопки входа одной ширины */
 .btn--ghost.btn--provider { color: var(--text); }
 .btn__brand { width: 24px; height: 24px; flex: none; }
 /* Google отдаёт свой знак только внутри готовой кнопки 40×40: знак 20×20 стоит в её середине на белом.
@@ -733,5 +750,11 @@ video.lightbox__item { width: min(1200px, calc(100vw - 32px)); }  /* небол�
   .complain summary, .reply-form summary { padding: 10px 0; }
   .star-input label { padding: 6px 4px; }
   .check { min-height: 44px; }
+  /* фильтры: поле с подписью занимает строку, подписи одной ширины, поля кончаются у правого края; галочки — в ряд;
+     «Применить» — на всю оставшуюся ширину, «Сбросить» — справа от неё */
+  .filters__item:not(.check) { flex: 1 1 100%; display: grid; grid-template-columns: 7.5em 1fr; grid-auto-flow: column; }
+  .filters select, .filters .filters__number { width: 100%; min-height: 44px; }
+  .filters__actions { flex: 1 1 100%; }
+  .filters__actions .btn { flex: 1; }
   .checks, .subcats .checks { row-gap: 0; }
 }

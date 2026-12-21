@@ -194,6 +194,62 @@ class RatingForScreenReaderTest(TestCase):
         self.assertContains(response, 'class="rating__stars" aria-hidden="true"')
 
 
+class NoEmojiTest(SimpleTestCase):
+    """На сайте нет смайликов — решение владельца. Звёзды рейтинга, галочка и стрелки смайликами не считаются."""
+
+    EMOJI = re.compile("[\U0001f000-\U0001ffff\u2600-\u2604\u2607-\u26ff\u2700-\u2712\u2714-\u27bf\u2b00-\u2bff\ufe0f]")
+
+    def test_templates_texts_and_scripts_have_no_emoji(self):
+        files = [*(WEB / "templates").rglob("*.html"), WEB / "texts.py", *(WEB / "static" / "web").glob("*.js")]
+        found = {
+            str(path.relative_to(WEB)): sorted(set(self.EMOJI.findall(path.read_text(encoding="utf-8"))))
+            for path in files
+        }
+        self.assertEqual({name: chars for name, chars in found.items() if chars}, {})
+        # колокольчик на кнопках «Подписаться» и «Напомнить» — рисунок из набора значков, а не смайлик
+        bell = '<svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>'
+        for name in ("list.html", "business.html"):
+            self.assertIn(bell, (WEB / "templates" / "web" / name).read_text(encoding="utf-8"), name)
+
+
+class AlignmentTest(SimpleTestCase):
+    """То, что стоит рядом, — одной высоты и ширины; у страницы на телефоне есть поля по бокам."""
+
+    def setUp(self):
+        self.css = CSS.read_text(encoding="utf-8")
+
+    def test_filled_and_outlined_buttons_have_one_height(self):
+        # у заливной кнопки прозрачная рамка той же толщины, что видимая у контурной: иначе контурная выше на 2 px
+        self.assertRegex(self.css, r"\.btn \{[^}]*border: 1px solid transparent;")
+        self.assertIn(
+            ".btn--ghost { background: var(--surface); color: var(--link); border-color: var(--line); }", self.css
+        )
+
+    def test_phone_page_has_side_margins_and_the_header_keeps_them(self):
+        self.assertIn("--space-5: 20px;", self.css)
+        self.assertIn("  .wrap { padding: 0 var(--space-5); }\n", self.css)
+        # раньше отступы шапки на телефоне обнулялись, и логотип с кнопкой входа стояли вплотную к краям экрана
+        self.assertRegex(self.css, r"\.topbar__row \{ flex-wrap: wrap; [^}]*padding: 6px var\(--space-5\);")
+        self.assertNotIn("padding: 6px 0;", self.css)
+        # выпадающие панели города и каталога стоят по тем же полям
+        self.assertIn(".loc__panel { top: calc(100% + 1px); left: var(--space-5); right: var(--space-5);", self.css)
+        self.assertIn("  .cat__panel { left: var(--space-5); right: var(--space-5); }\n", self.css)
+
+    def test_sign_in_buttons_have_one_width(self):
+        self.assertIn(".login .btn--provider { width: 100%; max-width: 280px; }", self.css)
+
+    def test_controls_in_one_row_have_one_height(self):
+        desktop = self.css[self.css.index("/* на компьютере то, что стоит в одну строку") :]
+        desktop = desktop[: desktop.index("}\n}") + 3]
+        self.assertIn(".topbar .loc__button, .topbar .cat__button, .topbar__search input, .topbar__nav .btn {", desktop)
+        self.assertIn("height: 40px; padding-top: 0; padding-bottom: 0; }", desktop)
+        self.assertIn(".filters select, .filters .filters__number, .filters .btn { height: 36px;", desktop)
+        # на телефоне фильтры — ровная форма: подписи одной ширины, поля до правого края, кнопка во всю ширину
+        self.assertIn("grid-template-columns: 7.5em 1fr; grid-auto-flow: column; }", self.css)
+        self.assertIn(".filters select, .filters .filters__number { width: 100%; min-height: 44px; }", self.css)
+        self.assertIn("  .filters__actions { flex: 1 1 100%; }\n  .filters__actions .btn { flex: 1; }\n", self.css)
+
+
 class LayoutTest(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -202,9 +258,22 @@ class LayoutTest(TestCase):
 
     def test_every_catalogue_group_has_its_own_icon(self):
         drawn = set(re.findall(r'<symbol id="i-([a-z]+)"', ICONS.read_text(encoding="utf-8")))
-        self.assertEqual(drawn, GROUP_ICONS | {"other"})
+        self.assertEqual(drawn, GROUP_ICONS | {"other", "bell"})  # колокольчик — на кнопках подписки
         # новый надраздел в seed_data без рисунка получил бы запасной значок — пусть об этом скажет тест
         self.assertEqual(set(CategoryGroup.objects.values_list("slug", flat=True)) - GROUP_ICONS, set())
+
+    def test_filter_apply_and_reset_stay_together(self):
+        # «Применить» и «Сбросить» — одна группа: на телефоне они делят строку, а не занимают две
+        html = self.client.get(f"/c/{self.cafe.category.slug}/?lang=ru&verified=1").content.decode()
+        self.assertRegex(
+            html,
+            r'<div class="filters__actions">\s*<button class="btn btn--small" type="submit">Применить</button>'
+            r'\s*<a class="filters__reset" href="[^"]+">Сбросить</a>\s*</div>',
+        )
+        # без выбранных фильтров сбрасывать нечего
+        plain = self.client.get(f"/c/{self.cafe.category.slug}/?lang=ru").content.decode()
+        self.assertIn('<div class="filters__actions">', plain)
+        self.assertNotIn("filters__reset", plain)
 
     def test_home_shows_groups_as_tiles(self):
         response = self.client.get("/")

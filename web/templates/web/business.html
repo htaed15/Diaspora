@@ -124,7 +124,7 @@
           {# «Поделиться»: системное меню телефона, на компьютере — ссылка в буфер обмена (site.js); без JavaScript кнопки нет #}
           <button class="btn btn--ghost" type="button" data-share data-share-url="/b/{{ b.id }}/" data-share-text="{{ share_text }}" data-share-done="{{ T.share_copied }}" hidden>↗ {{ T.share_btn }}</button>
           {# бот напомнит о событии за день до начала #}
-          {% if remind_url %}<a class="btn btn--ghost" href="{{ remind_url }}" target="_blank" rel="noopener" data-no-ping>🔔 {{ T.remind_btn }}</a>{% endif %}
+          {% if remind_url %}<a class="btn btn--ghost" href="{{ remind_url }}" target="_blank" rel="noopener" data-no-ping><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>{{ T.remind_btn }}</a>{% endif %}
         </div>
         {% if contact_bar %}
         {# телефон: звонок и мессенджеры закреплены внизу экрана (site.css); нажатия считаются так же, как в блоке выше #}
